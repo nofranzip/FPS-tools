@@ -205,8 +205,8 @@ const UI = {
     const qs = el(`<button class="ib" id="bQuick" title="Pincel / borrador" style="width:40px;height:40px"></button>`); qs.onclick = () => this.setTool(S.tool === 'brush' ? 'eraser' : 'brush');
     sl.append(el('<div class="vsep"></div>'), qs, pk);
     // dock (teléfono)
-    $('#dock').innerHTML = `<button class="ib" id="dTool" title="Herramientas"></button><button class="ib" id="dSize" title="Pinceles"><div class="sizeb"><i></i><span>10</span></div></button><button class="ib" id="dColor" title="Color"><div class="swatch"></div></button><button class="ib lyrb" id="dLayers" title="Capas">${ic('layers')}<b>1</b></button><button class="ib" id="dFx" title="Filtros">${ic('fx')}</button><button class="ib" id="dBack" title="Galería">${ic('grid')}</button>`;
-    $('#dTool').onclick = () => this.openTools(); $('#dSize').onclick = () => this.togglePanel('brush'); $('#dColor').onclick = () => this.togglePanel('color'); $('#dLayers').onclick = () => this.togglePanel('layers'); $('#dFx').onclick = () => FX.open(); $('#dBack').onclick = () => this.exitEditor();
+    $('#dock').innerHTML = `<button class="ib" id="dTool" title="Herramientas"></button><button class="ib" id="dSize" title="Pinceles"><div class="sizeb"><i></i><span>10</span></div></button><button class="ib" id="dColor" title="Color"><div class="swatch"></div></button><button class="ib" id="dHarm" title="Armonía de color">${ic('harm')}</button><button class="ib lyrb" id="dLayers" title="Capas">${ic('layers')}<b>1</b></button><button class="ib" id="dFx" title="Filtros">${ic('fx')}</button><button class="ib" id="dBack" title="Galería">${ic('grid')}</button>`;
+    $('#dTool').onclick = () => this.openTools(); $('#dSize').onclick = () => this.togglePanel('brush'); $('#dColor').onclick = () => this.togglePanel('color'); $('#dLayers').onclick = () => this.togglePanel('layers'); $('#dHarm').onclick = () => this.togglePanel('harm'); $('#dFx').onclick = () => FX.open(); $('#dBack').onclick = () => this.exitEditor();
     // riel (PC)
     const rail = $('#rail'); rail.innerHTML = `<div class="logo-mark" title="Volver a la galería" style="cursor:pointer">${LOGO}</div>`; rail.firstChild.onclick = () => this.exitEditor();
     for (const [id, name, icn, key] of TOOLS) { const b = el(`<button class="ib" data-tool="${id}" title="${name} (${key})">${ic(icn)}</button>`); b.onclick = () => id === 'frame' ? this.openFrameMenu() : this.setTool(id); rail.appendChild(b); }
@@ -217,9 +217,9 @@ const UI = {
     const ra = el(`<button class="ib" title="Asistente IA">${ic('ai')}</button>`); ra.onclick = () => this.openAI(); rail.appendChild(ra);
     const rt = el(`<button class="ib" title="Opciones de la herramienta">${ic('sliders')}</button>`); rt.onclick = () => this.openTools(); rail.appendChild(rt);
     // panel lateral / inferior
-    const p = $('#panel'); p.innerHTML = `<div class="grab"></div><div class="tabs seg"><button data-t="brush">Pincel</button><button data-t="color">Color</button><button data-t="layers">Capas</button></div><div class="sh-head"><h3 id="pTitle">Pincel</h3><span id="pExtra"></span><button class="ib pclose">${ic('close')}</button></div><div class="sh-body"><div class="psec" data-s="brush"></div><div class="psec" data-s="color"></div><div class="psec" data-s="layers"></div></div>`;
+    const p = $('#panel'); p.innerHTML = `<div class="grab"></div><div class="tabs seg"><button data-t="brush">Pincel</button><button data-t="color">Color</button><button data-t="layers">Capas</button><button data-t="harm">Armonía</button></div><div class="sh-head"><h3 id="pTitle">Pincel</h3><span id="pExtra"></span><button class="ib pclose">${ic('close')}</button></div><div class="sh-body"><div class="psec" data-s="brush"></div><div class="psec" data-s="color"></div><div class="psec" data-s="layers"></div><div class="psec" data-s="harm"></div></div>`;
     p.querySelector('.pclose').onclick = () => this.closePanel(); $$('.tabs button', p).forEach(b => b.onclick = () => this.openPanel(b.dataset.t));
-    this.buildBrushSec(); this.buildColorSec(); this.buildLayerSec();
+    this.buildBrushSec(); this.buildColorSec(); this.buildLayerSec(); this.buildHarmSec && this.buildHarmSec();
   },
   updRot() { const deg = Math.round(V.r * 180 / Math.PI); if (this._rotRow) this._rotRow.set(deg); const z = $('#bRotReset'); if (z) z.classList.toggle('hidden', !deg); },
   updZoom() { const z = $('#zoomLbl'); if (z) z.textContent = Math.round(V.s * 100) + '%'; },
@@ -247,7 +247,7 @@ const UI = {
   togglePanel(t) { const p = $('#panel'); if (!this.isWide() && p.classList.contains('open') && this.panelTab === t) this.closePanel(); else this.openPanel(t); },
   openPanel(t) {
     this.panelTab = t; const p = $('#panel'); $$('.psec', p).forEach(s => s.classList.toggle('on', s.dataset.s === t)); $$('.tabs button', p).forEach(b => b.classList.toggle('on', b.dataset.t === t));
-    $('#pTitle').textContent = { brush: this.brushTitle(), color: 'Color', layers: 'Capas' }[t]; $('#pExtra').innerHTML = '';
+    $('#pTitle').textContent = { brush: this.brushTitle(), color: 'Color', layers: 'Capas', harm: 'Armonía de color' }[t]; $('#pExtra').innerHTML = ''; if (t === 'harm') this.renderHarm && this.renderHarm(true);
     if (t === 'brush') { const m = el(`<button class="ib" title="Importar / exportar pinceles">${ic('dots')}</button>`); m.onclick = () => this.brushMenu(); $('#pExtra').appendChild(m); this.refreshBrushList(); this.syncPanelSliders(); }
     if (t === 'layers') { this._layersStale = false; const m = el(`<button class="ib" title="Más opciones de capa">${ic('dots')}</button>`); m.onclick = () => this.layerMenu(); $('#pExtra').appendChild(m); this.refreshLayers(); }
     if (t === 'color') this.onColor();
@@ -372,10 +372,10 @@ const UI = {
     this.hue.set(S.hsv[0]);
     this.rgbS.forEach((r, i) => { r.set(S.color[i]); const a = S.color.slice(), b = S.color.slice(); a[i] = 0; b[i] = 255; r.slider.track.style.background = `linear-gradient(90deg,${hex(...a)},${hex(...b)})`; });
     this.hsbS.forEach((r, i) => r.set(i ? S.hsv[i] * 100 : S.hsv[0]));
-    this.renderRecent(); if (this.panelTab === 'brush') this.drawBrushPreview();
+    this.renderRecent(); if (this.panelTab === 'brush') this.drawBrushPreview(); if (this.panelTab === 'harm') { clearTimeout(this._hmT); this._hmT = setTimeout(() => this.renderHarm(), 120); }
     if (S.textObj && !this._noTextColor) { }
   },
-  addRecent(c) { const hx = hex(...c); S.prevColor = c.slice(); S.recent = [hx, ...S.recent.filter(x => x !== hx)].slice(0, 16); store.set('recent', S.recent); this.renderRecent(); },
+  addRecent(c) { const hx = hex(...c); S.prevColor = c.slice(); S.recent = [hx, ...S.recent.filter(x => x !== hx)].slice(0, 16); store.set('recent', S.recent); this.renderRecent(); if (this.panelTab === 'harm') { clearTimeout(this._hmT); this._hmT = setTimeout(() => this.renderHarm(), 120); } },
   renderRecent() { const r = $('#recentPal'); if (!r) return; r.innerHTML = ''; for (const c of S.recent) { const b = el(`<button style="background:${c}" title="${c}"></button>`); b.onclick = () => setColor(parseHex(c)); r.appendChild(b); } },
   renderPalette() {
     const pane = $('.cpane[data-c="pal"]'); if (!pane) return; pane.innerHTML = ''; const p = PAL.list[PAL.cur];
