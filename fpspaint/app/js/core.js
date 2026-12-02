@@ -106,7 +106,7 @@ const S = {
   tool: 'brush', prevTool: 'brush',
   cfg: { brush: { id: 'pluma', sizes: {}, op: 1 }, eraser: { id: 'rotulador', sizes: {}, op: 1 }, smudge: { size: 40, op: .6 }, blur: { size: 50, op: .6 }, shape: { size: 6, op: 1 }, select: { size: 1, op: 1 }, fill: { size: 1, op: 1 } },
   color: [24, 26, 32], hsv: [228, .25, .12], prevColor: [24, 26, 32], recent: store.get('recent', []),
-  stab: store.get('stab2', 1), rotGesture: store.get('rotGesture', true), quality: store.get('quality', 1), soften: store.get('soften', 0), taper: store.get('taper', { on: false, start: .4, end: .4 }),
+  stab: store.get('stab2', 1), rotGesture: store.get('rotGesture', true), quality: store.get('quality', 1), lpPick: store.get('lpPick', 'touch'), quick: store.get('quickView', ['grid', 'flip']), soften: store.get('soften', 0), taper: store.get('taper', { on: false, start: .4, end: .4 }),
   shape: 'line', shapeFill: false, fillTol: 32, fillAll: true, fillGrow: 1,
   sym: { mode: 'off', n: 6 }, ruler: { mode: 'off', a: null, b: null, c: null },
   grid: { on: false, size: 64 }, smoothZoom: true, selMode: 'rect',
@@ -661,7 +661,7 @@ function startToolOp(e, p, s) {
   if (S.frameTool) { op = { kind: 'framecut', ...base, a: p, b: p }; return; }
   if (t === 'brush' || t === 'eraser') {
     if (!canEdit()) return; startStroke(p, t); Object.assign(op, base);
-    clearTimeout(lpTimer); if (t === 'brush') lpTimer = setTimeout(() => { if (op && op.kind === 'stroke' && op.pid === base.pid && Math.hypot(op.lsx - op.sx0, op.lsy - op.sy0) < 8) { op = { kind: 'pick', ...base, scr: { x: op.lsx, y: op.lsy } }; pickMove(op.scr); requestRender(); } }, 520);
+    clearTimeout(lpTimer); if (t === 'brush' && (S.lpPick === 'always' || (S.lpPick === 'touch' && e.pointerType === 'touch'))) lpTimer = setTimeout(() => { if (op && op.kind === 'stroke' && op.pid === base.pid && Math.hypot(op.lsx - op.sx0, op.lsy - op.sy0) < 6) { op = { kind: 'pick', ...base, scr: { x: op.lsx, y: op.lsy } }; pickMove(op.scr); requestRender(); } }, 650);
     op.lsx = s.sx; op.lsy = s.sy; return;
   }
   if (t === 'smudge' || t === 'blur') { if (!canEdit()) return; ensureTmp(); const l = AL(); op = { kind: t, live: false, ...base, layer: l, backup: cloneCanvas(l.canvas), b: { id: t, spacing: .12 }, size: toolSize(t), opacity: toolOp(t), sm: { x: p.x, y: p.y, pr: p.pr }, last: null, since: 0, dist: 0, bb: [1e9, 1e9, -1e9, -1e9], dabs: [], start: p }; addStroke(p); return; }

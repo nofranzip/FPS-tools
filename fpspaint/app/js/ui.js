@@ -189,9 +189,9 @@ const UI = {
   buildEditorChrome() {
     // barra superior
     $('#tbLeft').innerHTML = `<button class="ib" id="bUndo" title="Deshacer (Ctrl+Z)">${ic('undo')}</button><button class="ib" id="bRedo" title="Rehacer (Ctrl+Shift+Z)">${ic('redo')}</button>`;
-    $('#tbRight').innerHTML = `<button class="ib" id="bStab" title="Trazo: estabilizador y atenuación">${ic('stab')}</button><button class="ib" id="bRuler" title="Regla y simetría">${ic('ruler')}</button><button class="ib" id="bSelect" title="Selección">${ic('select')}</button><button class="ib" id="bView" title="Vista y ventana de referencia">${ic('view')}</button><button class="ib hidden" id="bRotReset" title="Enderezar el lienzo">${ic('rotate')}</button><button class="ib" id="zoomLbl" title="Ajustar a pantalla (0)">100%</button><button class="ib" id="bMenu" title="Menú">${ic('dots')}</button>`;
+    $('#tbRight').innerHTML = `<button class="ib" id="bStab" title="Trazo: estabilizador y atenuación">${ic('stab')}</button><button class="ib" id="bRuler" title="Regla y simetría">${ic('ruler')}</button><button class="ib" id="bSelect" title="Selección">${ic('select')}</button><span id="qv"></span><button class="ib" id="bView" title="Opciones de vista">${ic('eye')}</button><button class="ib hidden" id="bRotReset" title="Enderezar el lienzo">${ic('rotate')}</button><button class="ib" id="zoomLbl" title="Ajustar a pantalla (0)">100%</button><button class="ib" id="bMenu" title="Menú">${ic('dots')}</button>`;
     $('#bUndo').onclick = () => undo(); $('#bRedo').onclick = () => redo();
-    $('#bStab').onclick = () => this.openStab(); $('#bRuler').onclick = () => this.openRuler(); $('#bSelect').onclick = () => this.openSelect(); $('#bView').onclick = () => this.openViewOpts(); $('#bMenu').onclick = () => this.openMenu(); $('#zoomLbl').onclick = () => fitView(); $('#bRotReset').onclick = () => rotateView(0);
+    $('#bStab').onclick = () => this.openStab(); $('#bRuler').onclick = () => this.openRuler(); $('#bSelect').onclick = () => this.openSelect(); $('#bView').onclick = () => this.openViewOpts(); this.renderQuick(); $('#bMenu').onclick = () => this.openMenu(); $('#zoomLbl').onclick = () => fitView(); $('#bRotReset').onclick = () => rotateView(0);
     // deslizadores verticales
     const sl = $('#sliders'); sl.innerHTML = '';
     this.vSize = Slider({ vertical: true, min: .5, max: 1000, value: 10, ...SIZE_T, onInput: v => { setToolSize(this.isPixelBrush() ? Math.round(v) : v); this.updSizeLbl(); this.updDock(); this.syncPanelSliders(); hover.on = true; const r = stageRect(); if (!hover.x) { hover.x = r.width / 2; hover.y = r.height / 2; } requestRender(); }, onEnd: () => { if (!matchMedia('(hover:hover)').matches) { hover.on = false; requestRender(); } } });
@@ -664,6 +664,12 @@ const UI = {
     });
   },
   onSel() { $('#bSelect').classList.toggle('on', !!S.sel); },
+  /* ---------- vista: interruptores rápidos ---------- */
+  renderQuick() {
+    const q = $('#qv'); if (!q) return; q.innerHTML = '';
+    for (const id of ['ref', ...S.quick.filter(x => x !== 'ref')]) { const d = QV[id]; if (!d || (d.only && !d.only())) continue; const b = el(`<button class="ib qvb ${d.get() ? 'on' : ''}" title="${d.name} (${d.key})">${ic(d.icon)}</button>`); b.onclick = () => this.toggleQV(id); q.appendChild(b); }
+  },
+  toggleQV(id) { const d = QV[id]; if (!d) return; const v = !d.get(); d.set(v); requestRender(); this.renderQuick(); this.toast(d.name + (v ? ': activado' : ': desactivado')); if (this.sheetStack.includes('view')) { this.closeSheet('view'); this.openViewOpts(); } },
   /* ---------- vista ---------- */
   openViewOpts() {
     this.sheet('view', 'Vista', body => {
@@ -680,8 +686,14 @@ const UI = {
       const r3 = el('<div class="row"><span class="lbl">Voltear la vista (espejo)</span></div>'); r3.appendChild(Toggle(V.flip, v => { const c = toDoc(V.w / 2, V.h / 2); V.flip = v; const q = toScr(c.x, c.y); V.x += V.w / 2 - q.x; requestRender(); })); b.appendChild(r3);
       body.appendChild(b); body.appendChild(el('<div class="sec-t">Mostrar al hacer zoom</div>'));
       body.appendChild(Seg([['1', 'Suave'], ['0', 'Pixelado']], S.smoothZoom ? '1' : '0', v => { S.smoothZoom = v === '1'; requestRender(); }));
+      body.appendChild(el('<div class="sec-t">Botones rápidos en la barra</div>'));
+      const qc = el('<div class="hm-chips" style="margin-bottom:6px"></div>');
+      for (const [id, q] of Object.entries(QV)) { if ((q.only && !q.only()) || id === 'ref') continue; const bt = el(`<button class="${S.quick.includes(id) ? 'on' : ''}">${q.name} <span style="opacity:.6">(${q.key})</span></button>`); bt.onclick = () => { S.quick = S.quick.includes(id) ? S.quick.filter(x => x !== id) : [...S.quick, id]; store.set('quickView', S.quick); bt.classList.toggle('on', S.quick.includes(id)); this.renderQuick(); }; qc.appendChild(bt); }
+      body.appendChild(qc); body.appendChild(el('<div class="hm-note" style="margin:0 2px 6px">La ventana de referencia siempre está arriba. Toca uno para que también aparezca como botón de encender/apagar. En teclado: Q cuadrícula · W rejilla de píxeles · F espejo · Y simetría · N referencia.</div>'));
+      body.appendChild(el('<div class="sec-t">Gotero al mantener presionado</div>'));
+      body.appendChild(Seg([['off', 'Nunca'], ['touch', 'Solo con el dedo'], ['always', 'También con lápiz']], S.lpPick, v => { S.lpPick = v; store.set('lpPick', v); }));
       body.appendChild(el('<div class="sec-t">Gestos</div>'));
-      body.appendChild(el('<div class="box" style="font-size:13.5px;color:var(--tx2);line-height:1.6">Dos dedos: mover, zoom y girar · Toque con dos dedos: deshacer · Con tres dedos: rehacer · Mantén presionado con el pincel: gotero</div>'));
+      body.appendChild(el('<div class="box" style="font-size:13.5px;color:var(--tx2);line-height:1.6">Dos dedos: mover, zoom y girar · Toque con dos dedos: deshacer · Con tres dedos: rehacer · Mantén presionado con el pincel: gotero (según el ajuste de arriba)</div>'));
     });
   },
   /* ---------- menú ---------- */
@@ -964,7 +976,7 @@ const UI = {
   markPlayFrame(i) { $$('#tlFrames .fr').forEach((d, j) => d.classList.toggle('on', i < 0 ? j === doc.frame : j === i)); },
 
   /* ---------- ventana de referencia ---------- */
-  renderRef() { REF.render(); },
+  async renderRef() { await REF.render(); this.renderQuick(); },
   savedBlip() { const d = $('#saveDot'); d.classList.add('show'); setTimeout(() => d.classList.remove('show'), 1200); },
 
   /* ---------- teclado ---------- */
@@ -988,6 +1000,7 @@ const UI = {
       if (k === '[' || k === ']') { const s = toolSize(); setToolSize(k === ']' ? s * 1.15 + .5 : s / 1.15 - .2); this.updDock(); this.syncPanelSliders(); requestRender(); return; }
       if (k === '0') { fitView(); return; } if (k === '+' || k === '=') { zoomAt(1.25, V.w / 2, V.h / 2); return; } if (k === '-') { zoomAt(.8, V.w / 2, V.h / 2); return; }
       if (k === 'x' || k === 'X') { const p = S.prevColor.slice(); S.prevColor = S.color.slice(); setColor(p); return; }
+      const qk = Object.entries(QV).find(([, q]) => q.key.toLowerCase() === k.toLowerCase() && !e.altKey); if (qk && (!qk[1].only || qk[1].only())) { this.toggleQV(qk[0]); return; }
       if (doc.anim && (k === ',' || k === '.')) { ANIM.go(doc.frame + (k === '.' ? 1 : -1)); return; }
       if (doc.anim && k === 'Enter') { ANIM.play(); return; }
       const t = TOOLS.find(x => x[3].toLowerCase() === k.toLowerCase()); if (t) { t[0] === 'frame' ? this.openFrameMenu() : this.setTool(t[0]); }
@@ -1013,6 +1026,13 @@ window.fpsSaveAll = async function () { try { if (S.textObj) TXT.commit(); if (S
 window.fpsPause = function () { if (doc && S.dirty && !$('#editor').classList.contains('hidden')) saveDoc(true); };
 
 /* ---------- ventana de referencia ---------- */
+const QV = {
+  grid: { name: 'Cuadrícula', icon: 'view', key: 'Q', get: () => S.grid.on, set: v => { S.grid.on = v; } },
+  pix: { name: 'Rejilla de píxeles', icon: 'pixel', key: 'W', get: () => S.pixGrid !== false, set: v => { S.pixGrid = v; }, only: () => doc && doc.pixel },
+  flip: { name: 'Espejo', icon: 'flip', key: 'F', get: () => V.flip, set: v => { const c = toDoc(V.w / 2, V.h / 2); V.flip = v; const q = toScr(c.x, c.y); V.x += V.w / 2 - q.x; } },
+  sym: { name: 'Simetría', icon: 'sym', key: 'Y', get: () => S.sym.mode !== 'off', set: v => { if (v) S.sym.mode = S._lastSym || 'v'; else { S._lastSym = S.sym.mode; S.sym.mode = 'off'; } UI.updTool && UI.updTool(); } },
+  ref: { name: 'Ventana de referencia', icon: 'image', key: 'N', get: () => !!REF.on, set: v => { REF.on = v; UI.renderRef(); } },
+};
 const REF = {
   on: false, imgs: [], i: -1, live: true, pos: store.get('refPos', { x: null, y: 120, w: 220 }),
   async loadImgs() { if (this.loaded) return; this.loaded = true; const arr = await DB.get('kv', 'refs') || []; for (const b of arr) { this.imgs.push({ blob: b, url: URL.createObjectURL(b) }); } },
@@ -1029,7 +1049,7 @@ const REF = {
   drawLive() { const w = $('#refWin'); if (!w || !(this.live || !this.imgs.length) || !doc) return; const cv = w.querySelector('canvas'); const k = Math.min(1, (this.pos.w * 2) / doc.w); const c = compositeFrame(doc.frame, true, k); cv.width = c.width; cv.height = c.height; cv.getContext('2d').drawImage(c, 0, 0); },
   bind(w) {
     w.querySelector('.rh').onclick = async e => { const b = e.target.closest('.ib'); if (!b) return; const a = b.dataset.a;
-      if (a === 'x') { this.on = false; this.render(); }
+      if (a === 'x') { this.on = false; UI.renderRef(); }
       if (a === 'add') { const f = await UI.pickFile('image/*', true); for (const file of f) { this.imgs.push({ blob: file, url: URL.createObjectURL(file) }); } if (f.length) { this.i = this.imgs.length - 1; this.live = false; this.persist(); this.render(); } }
       if (a === 'live') { this.live = !this.live || !this.imgs.length; if (!this.live && this.i < 0) this.i = 0; this.render(); }
       if (a === 'prev' || a === 'next') { this.i = (this.i + (a === 'next' ? 1 : -1) + this.imgs.length) % this.imgs.length; this.render(); }

@@ -2,7 +2,7 @@ Unicode true
 SetCompressor /SOLID lzma
 !include "MUI2.nsh"
 !define APP "FPSpaint"
-!define VER "1.1.9"
+!define VER "1.2.0"
 Name "${APP}"
 OutFile "dist\FPSpaint-Setup-${VER}.exe"
 InstallDir "$LOCALAPPDATA\Programs\${APP}"
