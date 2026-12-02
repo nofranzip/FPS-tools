@@ -106,7 +106,7 @@ const S = {
   tool: 'brush', prevTool: 'brush',
   cfg: { brush: { id: 'pluma', sizes: {}, op: 1 }, eraser: { id: 'rotulador', sizes: {}, op: 1 }, smudge: { size: 40, op: .6 }, blur: { size: 50, op: .6 }, shape: { size: 6, op: 1 }, select: { size: 1, op: 1 }, fill: { size: 1, op: 1 } },
   color: [24, 26, 32], hsv: [228, .25, .12], prevColor: [24, 26, 32], recent: store.get('recent', []),
-  stab: store.get('stab2', 1), rotGesture: store.get('rotGesture', true), quality: store.get('quality', 1), lpPick: store.get('lpPick', 'touch'), quick: store.get('quickView', ['grid', 'flip']), soften: store.get('soften', 0), taper: store.get('taper', { on: false, start: .4, end: .4 }),
+  stab: store.get('stab2', 1), rotGesture: store.get('rotGesture', true), quality: store.get('quality', 1), lpPick: store.get('lpPick2', 'off'), quick: store.get('quickView', ['grid', 'flip']), soften: store.get('soften', 0), taper: store.get('taper', { on: false, start: .4, end: .4 }),
   shape: 'line', shapeFill: false, fillTol: 32, fillAll: true, fillGrow: 1,
   sym: { mode: 'off', n: 6 }, ruler: { mode: 'off', a: null, b: null, c: null },
   grid: { on: false, size: 64 }, smoothZoom: true, selMode: 'rect',

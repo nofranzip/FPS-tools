@@ -691,7 +691,7 @@ const UI = {
       for (const [id, q] of Object.entries(QV)) { if ((q.only && !q.only()) || id === 'ref') continue; const bt = el(`<button class="${S.quick.includes(id) ? 'on' : ''}">${q.name} <span style="opacity:.6">(${q.key})</span></button>`); bt.onclick = () => { S.quick = S.quick.includes(id) ? S.quick.filter(x => x !== id) : [...S.quick, id]; store.set('quickView', S.quick); bt.classList.toggle('on', S.quick.includes(id)); this.renderQuick(); }; qc.appendChild(bt); }
       body.appendChild(qc); body.appendChild(el('<div class="hm-note" style="margin:0 2px 6px">La ventana de referencia siempre está arriba. Toca uno para que también aparezca como botón de encender/apagar. En teclado: Q cuadrícula · W rejilla de píxeles · F espejo · Y simetría · N referencia.</div>'));
       body.appendChild(el('<div class="sec-t">Gotero al mantener presionado</div>'));
-      body.appendChild(Seg([['off', 'Nunca'], ['touch', 'Solo con el dedo'], ['always', 'También con lápiz']], S.lpPick, v => { S.lpPick = v; store.set('lpPick', v); }));
+      body.appendChild(Seg([['off', 'Nunca'], ['touch', 'Solo con el dedo'], ['always', 'También con lápiz']], S.lpPick, v => { S.lpPick = v; store.set('lpPick2', v); }));
       body.appendChild(el('<div class="sec-t">Gestos</div>'));
       body.appendChild(el('<div class="box" style="font-size:13.5px;color:var(--tx2);line-height:1.6">Dos dedos: mover, zoom y girar · Toque con dos dedos: deshacer · Con tres dedos: rehacer · Mantén presionado con el pincel: gotero (según el ajuste de arriba)</div>'));
     });
