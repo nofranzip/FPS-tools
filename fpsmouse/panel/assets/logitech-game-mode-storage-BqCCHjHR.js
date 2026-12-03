@@ -1,0 +1,1 @@
+function n(e,t){if(!e)return null;try{const r=JSON.parse(localStorage.getItem(`openmouse:logitech:game-mode:${e}`)??"null");if(Array.isArray(r))return r.filter(o=>typeof o=="number"&&o!==0&&t.includes(o))}catch{}return null}function a(e,t){if(e)try{localStorage.setItem(`openmouse:logitech:game-mode:${e}`,JSON.stringify(t))}catch{}}export{n as r,a as s};

@@ -1,0 +1,27 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('cheats', {
+  state: () => ipcRenderer.invoke('cheats:state'),
+  saveProfile: (id, profile) => ipcRenderer.invoke('cheats:save-profile', id, profile),
+  setActive: (id) => ipcRenderer.invoke('cheats:set-active', id),
+  setMaster: (on) => ipcRenderer.invoke('cheats:set-master', on),
+  setPanic: (acc) => ipcRenderer.invoke('cheats:set-panic', acc),
+  copyProfile: (from, to) => ipcRenderer.invoke('cheats:copy-profile', from, to),
+  resetProfile: (id) => ipcRenderer.invoke('cheats:reset-profile', id),
+  createProfile: (name, icon, from) => ipcRenderer.invoke('cheats:create-profile', name, icon, from),
+  editProfile: (id, name, icon) => ipcRenderer.invoke('cheats:edit-profile', id, name, icon),
+  deleteProfile: (id) => ipcRenderer.invoke('cheats:delete-profile', id),
+  cursor: () => ipcRenderer.invoke('cheats:cursor'),
+  testRun: (kind, id) => ipcRenderer.invoke('cheats:test-run', kind, id),
+  stopAll: () => ipcRenderer.invoke('cheats:stop-all'),
+  toggleAuto: () => ipcRenderer.invoke('cheats:toggle-auto'),
+  relaunchAdmin: () => ipcRenderer.invoke('cheats:relaunch-admin'),
+  capture: (on) => ipcRenderer.invoke('cheats:capture', on),
+  record: (on) => ipcRenderer.invoke('cheats:record', on),
+  onRec: (fn) => ipcRenderer.on('cheats:rec', (_e, ev) => fn(ev)),
+  onRecording: (fn) => ipcRenderer.on('cheats:recording', (_e, on) => fn(on)),
+  openPanel: () => ipcRenderer.invoke('cheats:open-panel'),
+  resetClicks: (scope) => ipcRenderer.invoke('cheats:reset-clicks', scope),
+  onClicks: (fn) => ipcRenderer.on('cheats:clicks', (_e, c) => fn(c)),
+  onUpdate: (fn) => ipcRenderer.on('cheats:update', (_e, s) => fn(s)),
+});
