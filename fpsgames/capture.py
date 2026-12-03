@@ -11,6 +11,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import threading
 import time
 import urllib.request
@@ -18,6 +19,8 @@ from collections import deque
 from datetime import datetime
 
 IS_WIN = os.name == "nt"
+# carpeta donde esta instalado FPSgames (ahi el instalador deja ffmpeg\bin y tools\PresentMon.exe)
+APP_DIR = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else os.path.dirname(os.path.abspath(__file__))
 NO_WINDOW = 0x08000000 if IS_WIN else 0
 
 try:
@@ -50,6 +53,9 @@ def safe_name(s):
 
 # ------------------------------------------------------------- FFmpeg
 def find_ffmpeg():
+    bundled = os.path.join(APP_DIR, "ffmpeg", "bin", "ffmpeg.exe" if IS_WIN else "ffmpeg")
+    if os.path.isfile(bundled):
+        return bundled
     p = shutil.which("ffmpeg")
     if p:
         return p
@@ -320,6 +326,9 @@ class FpsMeter:
 
     @property
     def exe(self):
+        bundled = os.path.join(APP_DIR, "tools", "PresentMon.exe")
+        if os.path.isfile(bundled):
+            return bundled
         return os.path.join(self.tools_dir, "PresentMon.exe")
 
     def available(self):

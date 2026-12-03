@@ -27,11 +27,13 @@ Biblioteca y launcher de juegos para Windows, de la familia **FPS tools**. Junta
 
 ## Instalar
 
-**Opción fácil:** descarga `FPSgames.exe` desde [Releases](../../releases) y ábrelo.
+**Opción fácil:** descarga **`FPSgames-Setup.exe`** desde [Releases](../../releases) e instálalo. El instalador descarga e instala lo que hace falta (FFmpeg, PresentMon y WebView2), activa el contador de FPS y crea los accesos directos. Al terminar cierra sesión en Windows una vez para que funcione el contador de FPS.
+
+También está **`FPSgames-portable.exe`**, que no se instala (FFmpeg se instala desde *Ajustes*).
 
 **Desde el código:** descarga esta carpeta y abre `Iniciar.bat`. La primera vez instala Python, las librerías y FFmpeg (si faltan). Para armar tu propio `.exe` usa `Crear_exe.bat`.
 
-Para las capturas y clips hace falta **FFmpeg**. Si no lo tienes, en *Ajustes › Capturas* hay un botón para instalarlo.
+Con el instalador, FFmpeg ya queda listo. En la versión portable, *Ajustes › Capturas* tiene un botón para instalarlo.
 
 ## Atajos
 
