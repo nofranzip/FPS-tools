@@ -42,7 +42,7 @@ if IS_WIN:
     import winreg
 
 APP_NAME = "FPSgames"
-VERSION = "1.1.1"
+VERSION = "1.1.2"
 BASE_DIR = getattr(sys, "_MEIPASS", None) or os.path.dirname(os.path.abspath(__file__))
 if IS_WIN:
     DATA_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "FPSgames")
@@ -282,10 +282,13 @@ class App:
         self.chat_window = None
         self.active = None              # id del juego abierto
         self.active_since = None
+        print("[arranque] stats", flush=True)
         self.stats = Stats()
         self.token = secrets.token_hex(16)
+        print("[arranque] ffmpeg", flush=True)
         self.cap = capture.Capture(self.cfg, self.toast)
         self.fps = capture.FpsMeter(os.path.join(DATA_DIR, "herramientas"), self.toast)
+        print("[arranque] musica", flush=True)
         self.music = media.NowPlaying(DATA_DIR)
         self.chat = twitch.TwitchChat()
         self.rpc = discord_link.RichPresence(lambda: self.settings)
@@ -293,6 +296,7 @@ class App:
         if not self.cfg.data["profile"].get("since"):
             self.cfg.data["profile"]["since"] = int(time.time())
             self.cfg.save()
+        print("[arranque] overlays", flush=True)
         self.ov = overlay.Overlays(self)
         if demo:
             import demo as demo_mod
@@ -301,7 +305,9 @@ class App:
         s = self.settings
         self.ov.show_music = s.get("music_mode", False)
         self._apply_stream()
+        print("[arranque] buscando juegos", flush=True)
         self.scan()
+        print(f"[arranque] {len(self.games)} juegos", flush=True)
 
     @property
     def settings(self):
@@ -831,6 +837,7 @@ def make_handler(app):
 
 def main():
     global DATA_DIR, CONFIG_PATH
+    print(f"[arranque] FPSgames {VERSION} · Python {sys.version.split()[0]} · {sys.platform}", flush=True)
     demo = "--demo" in sys.argv
     if demo:
         import demo as demo_mod
@@ -841,6 +848,7 @@ def main():
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_address[1]}/?t={app.token}"
 
+    print("[arranque] atajos", flush=True)
     if IS_WIN:
         capture.start_hotkeys({
             "shot": lambda: app.api_capture({"what": "shot"}),
@@ -859,6 +867,7 @@ def main():
         except KeyboardInterrupt:
             return
 
+    print("[arranque] ventana", flush=True)
     import webview
     app.window = webview.create_window(APP_NAME, url, width=1440, height=880, min_size=(1000, 640),
                                        background_color="#0d0e10")
@@ -870,7 +879,9 @@ def main():
             app.window.destroy()
         threading.Thread(target=_smoke, daemon=True).start()
     try:
+        print("[arranque] webview.start", flush=True)
         webview.start(func=app._apply_stream)
+        print("[arranque] ventana cerrada", flush=True)
     finally:
         app.cap.shutdown()
         app.fps.stop()
@@ -901,6 +912,13 @@ if __name__ == "__main__":
             _log = open(os.devnull, "w")
         sys.stdout = sys.stdout or _log
         sys.stderr = sys.stderr or _log
+    try:
+        import faulthandler
+        os.makedirs(DATA_DIR, exist_ok=True)
+        _crashf = open(os.path.join(DATA_DIR, "crash.log"), "w", encoding="utf-8")
+        faulthandler.enable(_crashf, all_threads=True)
+    except Exception:
+        pass
     try:
         main()
     except SystemExit:

@@ -135,7 +135,10 @@ class NowPlaying:
         while True:
             try:
                 d = loop.run_until_complete(self._read())
-            except Exception:
+            except Exception as e:
+                if not getattr(self, "_warned", False):
+                    print(f"[musica] no se pudo leer lo que suena: {e!r}", flush=True)
+                    self._warned = True
                 d = None
             if d and d["title"]:
                 title, artist = clean(d["title"], d["artist"])
