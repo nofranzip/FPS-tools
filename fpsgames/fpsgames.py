@@ -42,7 +42,7 @@ if IS_WIN:
     import winreg
 
 APP_NAME = "FPSgames"
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 BASE_DIR = getattr(sys, "_MEIPASS", None) or os.path.dirname(os.path.abspath(__file__))
 if IS_WIN:
     DATA_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "FPSgames")
@@ -862,13 +862,50 @@ def main():
     import webview
     app.window = webview.create_window(APP_NAME, url, width=1440, height=880, min_size=(1000, 640),
                                        background_color="#0d0e10")
-    app._apply_stream()
+    if "--smoke" in sys.argv:            # prueba automatica: abre, espera y se cierra sola
+        def _smoke():
+            time.sleep(15)
+            ok = app.api_games({}) is not None
+            print("SMOKE OK" if ok else "SMOKE FALLO", flush=True)
+            app.window.destroy()
+        threading.Thread(target=_smoke, daemon=True).start()
     try:
-        webview.start(icon=os.path.join(BASE_DIR, "assets", "icon.png"))
+        webview.start(func=app._apply_stream)
     finally:
         app.cap.shutdown()
         app.fps.stop()
 
 
+def _crash(exc_text):
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        with open(os.path.join(DATA_DIR, "error.log"), "a", encoding="utf-8") as f:
+            f.write(time.strftime("%Y-%m-%d %H:%M:%S") + "\n" + exc_text + "\n")
+    except OSError:
+        pass
+    sys.__stderr__ and sys.__stderr__.write(exc_text)
+    if IS_WIN and "--smoke" not in sys.argv:
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(
+            None, "FPSgames no pudo abrirse.\n\n" + exc_text[-1500:] +
+            "\n\nEl detalle quedó en " + os.path.join(DATA_DIR, "error.log"), "FPSgames", 0x10)
+
+
 if __name__ == "__main__":
-    main()
+    # En el .exe sin consola, stdout/stderr no existen y algunas librerias fallan al escribir ahi
+    if sys.stdout is None or sys.stderr is None:
+        try:
+            os.makedirs(DATA_DIR, exist_ok=True)
+            _log = open(os.path.join(DATA_DIR, "salida.log"), "w", encoding="utf-8", buffering=1)
+        except OSError:
+            _log = open(os.devnull, "w")
+        sys.stdout = sys.stdout or _log
+        sys.stderr = sys.stderr or _log
+    try:
+        main()
+    except SystemExit:
+        raise
+    except BaseException:
+        import traceback
+        _crash(traceback.format_exc())
+        sys.exit(1)
