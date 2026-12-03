@@ -36,13 +36,14 @@ import discord_link
 import media
 import overlay
 import twitch
+import winui
 
 IS_WIN = os.name == "nt"
 if IS_WIN:
     import winreg
 
 APP_NAME = "FPSgames"
-VERSION = "1.1.2"
+VERSION = "1.2.0"
 BASE_DIR = getattr(sys, "_MEIPASS", None) or os.path.dirname(os.path.abspath(__file__))
 if IS_WIN:
     DATA_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "FPSgames")
@@ -66,6 +67,7 @@ DEFAULT_CONFIG = {
         "music_mode": False, "music_corner": "arriba-der",
         "stream_mode": False, "twitch_channel": "", "chat_url": "", "chat_corner": "abajo-izq",
         "discord_rpc": False, "discord_app_id": "", "discord_server_id": "",
+        "ui_mode": "auto",        # auto = ventana propia y, si falla, ventana del navegador | navegador
     },
     "profile": {"name": "", "bio": "", "avatar": "", "banner": "", "color": "#8b7bff",
                 "since": 0, "fav_game": "", "want": []},
@@ -272,6 +274,25 @@ class Stats:
 
 
 # ================================================================ app
+class _Nada:
+    """Reemplazo inofensivo para una pieza que no pudo arrancar."""
+    def __init__(self, **kw):
+        self.__dict__.update(kw)
+
+    def __getattr__(self, name):
+        return lambda *a, **k: None
+
+
+def _safe(nombre, crear, reemplazo):
+    try:
+        print(f"[arranque] {nombre}", flush=True)
+        return crear()
+    except Exception:
+        import traceback
+        print(f"[arranque] {nombre} FALLO, se desactiva:\n{traceback.format_exc()}", flush=True)
+        return reemplazo
+
+
 class App:
     def __init__(self, demo=False):
         self.demo = demo
@@ -279,25 +300,38 @@ class App:
         self.games = {}
         self.toasts = []
         self.window = None
-        self.chat_window = None
+        self.chat_proc = None
+        self.ui_seen = None              # cuando la interfaz cargo por ultima vez
+        self.last_poll = 0
+        self.url = ""
+        self.ui_kind = "ninguna"
         self.active = None              # id del juego abierto
         self.active_since = None
-        print("[arranque] stats", flush=True)
-        self.stats = Stats()
         self.token = secrets.token_hex(16)
-        print("[arranque] ffmpeg", flush=True)
-        self.cap = capture.Capture(self.cfg, self.toast)
-        self.fps = capture.FpsMeter(os.path.join(DATA_DIR, "herramientas"), self.toast)
-        print("[arranque] musica", flush=True)
-        self.music = media.NowPlaying(DATA_DIR)
+        self.ov = _Nada()                # hasta que carguen los overlays
+        # Cada pieza arranca por separado: si una falla en este PC, se desactiva y la app sigue
+        self.stats = _safe("estadisticas", Stats, _Nada(data={"cpu": 0, "ram": 0, "gpu": None, "gpu_temp": None}))
+        self.cap = _safe("capturas", lambda: capture.Capture(self.cfg, self.toast), None)
+        if self.cap is None:
+            self.cap = capture.Capture.__new__(capture.Capture)
+            self.cap.__dict__.update(cfg=self.cfg, notify=self.toast, ff=_Nada(path=None, nvenc=False, ddagrab=False,
+                                     audio_devices=[], pick_audio=lambda s: None, refresh=lambda: None),
+                                     rec_proc=None, rec_file=None, rec_start=0, buf_proc=None,
+                                     buf_dir="", game_name=None, lock=threading.Lock())
+        self.fps = _safe("contador de FPS", lambda: capture.FpsMeter(os.path.join(DATA_DIR, "herramientas"), self.toast),
+                         _Nada(fps=None, low1=None, error=None, available=lambda: False, start=lambda n: None,
+                               stop=lambda: None, download=lambda: None))
+        self.music = _safe("musica", lambda: media.NowPlaying(DATA_DIR),
+                           _Nada(available=False, snapshot=lambda: {"title": None}))
         self.chat = twitch.TwitchChat()
-        self.rpc = discord_link.RichPresence(lambda: self.settings)
+        self.rpc = _safe("discord", lambda: discord_link.RichPresence(lambda: self.settings),
+                         _Nada(status="apagado", set_game=lambda n: None))
         self.widget = discord_link.ServerWidget()
         if not self.cfg.data["profile"].get("since"):
             self.cfg.data["profile"]["since"] = int(time.time())
             self.cfg.save()
-        print("[arranque] overlays", flush=True)
-        self.ov = overlay.Overlays(self)
+        self.ov = _safe("overlays", lambda: overlay.Overlays(self), _Nada(show_perf=False, show_music=False,
+                                                                          show_chat=False, flash=lambda m: None))
         if demo:
             import demo as demo_mod
             demo_mod.patch(self)
@@ -312,6 +346,9 @@ class App:
     @property
     def settings(self):
         return self.cfg.data["settings"]
+
+    def ui_url(self):
+        return self.url
 
     def toast(self, msg):
         self.toasts.append(msg)
@@ -367,17 +404,18 @@ class App:
         self.ov.show_chat = bool(on and s.get("twitch_channel"))
         # chat de otra plataforma: ventanita aparte, siempre encima
         want = bool(on and s.get("chat_url") and not self.demo)
-        if want and not self.chat_window and self.window:
-            import webview
-            self.chat_window = webview.create_window("Chat", s["chat_url"], width=360, height=520, on_top=True,
-                                                     x=16, y=300)
-            self.chat_window.events.closed += lambda: setattr(self, "chat_window", None)
-        elif not want and self.chat_window:
+        alive = self.chat_proc is not None and self.chat_proc.poll() is None
+        if want and not alive:
+            url = s["chat_url"]
+            if url.startswith(("http://", "https://")):
+                self.chat_proc = winui.open_app_window(url, os.path.join(DATA_DIR, "navegador-chat"),
+                                                       width=380, height=560, x=16, y=280)
+        elif not want and alive:
             try:
-                self.chat_window.destroy()
+                self.chat_proc.terminate()
             except Exception:
                 pass
-            self.chat_window = None
+            self.chat_proc = None
 
     # ---------------------------------------------------- modo juego
     def _powercfg(self, *args):
@@ -472,6 +510,7 @@ class App:
 
     # ================================================= API (desde la interfaz)
     def api_games(self, _):
+        self.ui_seen = time.time()
         c = self.cfg.data
         out = []
         for g in self.games.values():
@@ -529,15 +568,13 @@ class App:
             self._open(g["dir"])
         return {"ok": True}
 
-    def _pick_file(self, types):
-        if not self.window:
+    def _pick_file(self, title, filters):
+        if self.demo:
             return None
-        import webview
-        r = self.window.create_file_dialog(webview.OPEN_DIALOG, file_types=types)
-        return r[0] if r else None
+        return winui.open_file(title, filters)
 
     def api_add(self, _):
-        exe = self._pick_file(("Programas (*.exe)", "Todos los archivos (*.*)"))
+        exe = self._pick_file("Elige el juego", [("Programas", "*.exe"), ("Todos los archivos", "*.*")])
         if not exe:
             return {"ok": False}
         name = os.path.splitext(os.path.basename(exe))[0]
@@ -563,7 +600,7 @@ class App:
         return {"ok": True}
 
     def api_cover(self, a):
-        img = self._pick_file(("Imágenes (*.jpg;*.jpeg;*.png;*.webp)",))
+        img = self._pick_file("Elige la portada", [("Imágenes", "*.jpg;*.jpeg;*.png;*.webp")])
         if not img:
             return {"ok": False}
         self.cfg.data["covers"][a["id"]] = img
@@ -735,7 +772,7 @@ class App:
 
     def api_profile_image(self, a):
         what = "banner" if a.get("what") == "banner" else "avatar"
-        img = self._pick_file(("Imágenes (*.jpg;*.jpeg;*.png;*.webp;*.gif)",))
+        img = self._pick_file("Elige la imagen", [("Imágenes", "*.jpg;*.jpeg;*.png;*.webp;*.gif")])
         if not img:
             return {"ok": False}
         self.cfg.data["profile"][what] = img
@@ -743,6 +780,7 @@ class App:
         return {"ok": True}
 
     def api_poll(self, _):
+        self.last_poll = time.time()
         msgs, self.toasts = self.toasts, []
         np = self.music.snapshot()
         return {"stats": self.stats.data, "fps": self.fps.fps, "toasts": msgs, "playing": self.active,
@@ -867,24 +905,78 @@ def main():
         except KeyboardInterrupt:
             return
 
-    print("[arranque] ventana", flush=True)
-    import webview
-    app.window = webview.create_window(APP_NAME, url, width=1440, height=880, min_size=(1000, 640),
-                                       background_color="#0d0e10")
-    if "--smoke" in sys.argv:            # prueba automatica: abre, espera y se cierra sola
-        def _smoke():
-            time.sleep(15)
-            ok = app.api_games({}) is not None
-            print("SMOKE OK" if ok else "SMOKE FALLO", flush=True)
-            app.window.destroy()
-        threading.Thread(target=_smoke, daemon=True).start()
+    app.url = url
+    if "--smoke" in sys.argv:
+        threading.Thread(target=_smoke_watch, args=(app,), daemon=True).start()
     try:
-        print("[arranque] webview.start", flush=True)
-        webview.start(func=app._apply_stream)
-        print("[arranque] ventana cerrada", flush=True)
+        _run_ui(app, url)
     finally:
         app.cap.shutdown()
         app.fps.stop()
+        if app.chat_proc and app.chat_proc.poll() is None:
+            app.chat_proc.terminate()
+    print("[arranque] fin", flush=True)
+
+
+def _smoke_watch(app):
+    """Prueba automatica: la interfaz tiene que cargar de verdad (pide la lista de juegos)."""
+    t0 = time.time()
+    while time.time() - t0 < 80:
+        if app.ui_seen:
+            print(f"SMOKE OK (interfaz: {app.ui_kind})", flush=True)
+            break
+        time.sleep(1)
+    else:
+        print("SMOKE FALLO: la interfaz nunca cargo", flush=True)
+    os._exit(0 if app.ui_seen else 2)
+
+
+def _run_ui(app, url):
+    """Abre la interfaz. Primero la ventana propia (WebView2) en un proceso aparte, asi si se cae
+    no se lleva el resto de la app. Si no carga o se cierra con error, abre la ventana del navegador."""
+    app.ui_kind = "ninguna"
+    mode = app.settings.get("ui_mode", "auto")
+    if "--navegador" in sys.argv:
+        mode = "navegador"
+    if mode != "navegador":
+        print("[ventana] abriendo ventana propia (WebView2)", flush=True)
+        app.ui_kind = "webview"
+        child = subprocess.Popen(winui.self_command() + ["--ui", url, "--data", DATA_DIR])
+        t0 = time.time()
+        while True:
+            rc = child.poll()
+            if rc is not None:
+                break
+            if app.ui_seen is None and time.time() - t0 > 25:
+                print("[ventana] no cargo en 25 s, se cierra", flush=True)
+                child.kill()
+                rc = -1
+                break
+            time.sleep(0.4)
+        if rc == 0 and app.ui_seen:
+            return                                  # el usuario cerro la ventana: fin normal
+        print(f"[ventana] WebView2 fallo (codigo {rc}); se usa la ventana del navegador", flush=True)
+        app.settings["ui_mode"] = "navegador"        # la proxima vez, directo al navegador
+        app.cfg.save()
+        app.ui_seen = None
+    app.ui_kind = "navegador"
+    print(f"[ventana] navegador: {winui.find_browser()}", flush=True)
+    proc = winui.open_app_window(url, os.path.join(DATA_DIR, "navegador"))
+    if proc is None:                                # sin navegador compatible: queda abierta en el predeterminado
+        while True:
+            time.sleep(3600)
+    proc.wait()
+    # algunos navegadores devuelven el control antes de cerrar: esperar a que la ventana deje de pedir datos
+    while app.ui_seen and time.time() - app.last_poll < 8:
+        time.sleep(2)
+
+
+def run_window(url):
+    """Proceso hijo: solo la ventana de WebView2."""
+    import webview
+    webview.create_window(APP_NAME, url, width=1440, height=880, min_size=(1000, 640),
+                          background_color="#0d0e10")
+    webview.start()
 
 
 def _crash(exc_text):
@@ -903,11 +995,15 @@ def _crash(exc_text):
 
 
 if __name__ == "__main__":
+    _child = "--ui" in sys.argv
+    if _child and "--data" in sys.argv:
+        DATA_DIR = sys.argv[sys.argv.index("--data") + 1]
+    _sfx = "-ventana" if _child else ""
     # En el .exe sin consola, stdout/stderr no existen y algunas librerias fallan al escribir ahi
     if sys.stdout is None or sys.stderr is None:
         try:
             os.makedirs(DATA_DIR, exist_ok=True)
-            _log = open(os.path.join(DATA_DIR, "salida.log"), "w", encoding="utf-8", buffering=1)
+            _log = open(os.path.join(DATA_DIR, f"salida{_sfx}.log"), "w", encoding="utf-8", buffering=1)
         except OSError:
             _log = open(os.devnull, "w")
         sys.stdout = sys.stdout or _log
@@ -915,10 +1011,18 @@ if __name__ == "__main__":
     try:
         import faulthandler
         os.makedirs(DATA_DIR, exist_ok=True)
-        _crashf = open(os.path.join(DATA_DIR, "crash.log"), "w", encoding="utf-8")
+        _crashf = open(os.path.join(DATA_DIR, f"crash{_sfx}.log"), "w", encoding="utf-8")
         faulthandler.enable(_crashf, all_threads=True)
     except Exception:
         pass
+    if _child:
+        try:
+            run_window(sys.argv[sys.argv.index("--ui") + 1])
+        except BaseException:
+            import traceback
+            print(traceback.format_exc(), flush=True)
+            sys.exit(3)
+        sys.exit(0)
     try:
         main()
     except SystemExit:
