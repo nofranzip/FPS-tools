@@ -1,0 +1,57 @@
+name: FPSgames (exe de Windows)
+
+# Arma FPSgames.exe con PyInstaller en Windows cada vez que cambia fpsgames/,
+# revisa que el exe arranque y lo publica en la release fpsgames-v<VERSION>
+# (la crea si no existe o le reemplaza el exe si ya existe).
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'fpsgames/**'
+      - '.github/workflows/fpsgames.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: fpsgames
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Dependencias
+        run: python -m pip install -r requirements.txt pyinstaller
+      - name: Revisar que el codigo carga
+        run: python -c "import fpsgames, capture, media, overlay, twitch, discord_link; print('ok', fpsgames.VERSION)"
+      - name: Armar el exe
+        run: >
+          python -m PyInstaller --noconfirm --onefile --windowed --name FPSgames
+          --icon assets/icon.ico --add-data "ui.html;." --add-data "assets;assets"
+          --collect-submodules winrt --collect-submodules webview fpsgames.py
+      - name: Version
+        id: v
+        shell: bash
+        run: echo "version=$(python -c 'import fpsgames; print(fpsgames.VERSION)')" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FPSgames-${{ steps.v.outputs.version }}
+          path: fpsgames/dist/FPSgames.exe
+      - name: Publicar release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="fpsgames-v${{ steps.v.outputs.version }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/FPSgames.exe --clobber
+          else
+            gh release create "$TAG" dist/FPSgames.exe --target "$GITHUB_SHA" \
+              --title "FPSgames ${{ steps.v.outputs.version }}" \
+              --notes "Biblioteca y launcher de juegos de FPS tools. Descarga **FPSgames.exe** y ábrelo. Instrucciones en fpsgames/README.md."
+          fi

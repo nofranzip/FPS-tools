@@ -1,0 +1,874 @@
+"""
+FPSgames - biblioteca y launcher de juegos de la familia FPS tools.
+
+- Detecta juegos de Steam, Epic y GOG leyendo archivos del disco (sin iniciar sesion).
+- Agrega juegos a mano (.exe).
+- Modo juego: plan de energia al maximo, prioridad alta y cierre de apps en segundo plano.
+- Capturas, grabacion de pantalla y clips de los ultimos segundos (FFmpeg + NVENC).
+- Overlay de rendimiento con FPS reales (PresentMon), CPU, GPU y RAM.
+- Modo musica: cancion que suena + letra sincronizada (LRCLIB).
+- Modo stream: chat de Twitch con solo el nombre del canal, u otro chat por URL.
+
+Uso:   python fpsgames.py            abre la app
+       python fpsgames.py --demo     datos de prueba (sirve para probar la interfaz)
+"""
+import glob
+import hashlib
+import json
+import os
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+try:
+    import psutil
+except ImportError:
+    psutil = None
+
+import capture
+import discord_link
+import media
+import overlay
+import twitch
+
+IS_WIN = os.name == "nt"
+if IS_WIN:
+    import winreg
+
+APP_NAME = "FPSgames"
+VERSION = "1.0.0"
+BASE_DIR = getattr(sys, "_MEIPASS", None) or os.path.dirname(os.path.abspath(__file__))
+if IS_WIN:
+    DATA_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "FPSgames")
+else:
+    DATA_DIR = os.path.join(os.path.expanduser("~"), ".config", "fpsgames")
+CONFIG_PATH = os.path.join(DATA_DIR, "config.json")
+NO_WINDOW = 0x08000000 if IS_WIN else 0
+
+STEAM_SKIP = {228980, 1070560, 1391110, 1628350, 1493710, 1826330, 2180100, 2348590, 961940, 1245040}
+STEAM_SKIP_WORDS = ("proton", "steam linux runtime", "steamworks", "redistributable")
+HIGH_PERF_GUID = "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c"
+NEVER_CLOSE = {"obs64.exe", "obs32.exe", "steam.exe", "epicgameslauncher.exe", "fpsgames.exe", "explorer.exe"}
+
+DEFAULT_CONFIG = {
+    "favorites": [], "hidden": [], "manual": [], "covers": {}, "playtime": {}, "last_played": {},
+    "settings": {
+        "game_mode": True, "power_plan": True, "high_priority": True,
+        "close_apps": True, "apps_to_close": ["OneDrive.exe", "msedge.exe", "Teams.exe"], "reopen_apps": True,
+        "clips": True, "clip_seconds": 30, "rec_fps": 60, "audio_device": "auto",
+        "perf_auto": True, "perf_corner": "arriba-izq",
+        "music_mode": False, "music_corner": "arriba-der",
+        "stream_mode": False, "twitch_channel": "", "chat_url": "", "chat_corner": "abajo-izq",
+        "discord_rpc": False, "discord_app_id": "", "discord_server_id": "",
+    },
+    "profile": {"name": "", "bio": "", "avatar": "", "banner": "", "color": "#8b7bff",
+                "since": 0, "fav_game": "", "want": []},
+}
+
+
+class Config:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.data = json.loads(json.dumps(DEFAULT_CONFIG))
+        try:
+            with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+                saved = json.load(f)
+            for k, v in saved.items():
+                if k in ("settings", "profile"):
+                    self.data[k].update(v)
+                else:
+                    self.data[k] = v
+        except (OSError, ValueError):
+            pass
+
+    def save(self):
+        with self.lock:
+            os.makedirs(DATA_DIR, exist_ok=True)
+            tmp = CONFIG_PATH + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(self.data, f, indent=2, ensure_ascii=False)
+            os.replace(tmp, CONFIG_PATH)
+
+
+# ================================================================ detectores
+def parse_vdf(text):
+    tokens = re.findall(r'"((?:[^"\\]|\\.)*)"|([{}])', text)
+    stack, cur, key = [], {}, None
+    for s, brace in tokens:
+        if brace == "{":
+            new = {}
+            if key is not None:
+                cur[key] = new
+            stack.append(cur)
+            cur, key = new, None
+        elif brace == "}":
+            cur = stack.pop() if stack else cur
+            key = None
+        elif key is None:
+            key = s
+        else:
+            cur[key] = s.replace("\\\\", "\\")
+            key = None
+    return cur
+
+
+def read_text(path):
+    with open(path, "r", encoding="utf-8", errors="ignore") as f:
+        return f.read()
+
+
+def steam_root():
+    if IS_WIN:
+        for hive, sub in ((winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam"),
+                          (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Valve\Steam")):
+            for val in ("SteamPath", "InstallPath"):
+                try:
+                    with winreg.OpenKey(hive, sub) as k:
+                        p = winreg.QueryValueEx(k, val)[0]
+                        if p and os.path.isdir(p):
+                            return os.path.normpath(p)
+                except OSError:
+                    pass
+        p = r"C:\Program Files (x86)\Steam"
+        return p if os.path.isdir(p) else None
+    for p in ("~/.local/share/Steam", "~/.steam/steam", "~/.var/app/com.valvesoftware.Steam/data/Steam"):
+        p = os.path.expanduser(p)
+        if os.path.isdir(p):
+            return p
+    return None
+
+
+def steam_art(root, appid, kind):
+    cache = os.path.join(root, "appcache", "librarycache")
+    for pattern in (f"{appid}_{kind}.jpg", f"{appid}/{kind}.jpg", f"{appid}/*/{kind}.jpg",
+                    f"{appid}/{kind}*.jpg", f"{appid}/*/{kind}*.jpg"):
+        hits = glob.glob(os.path.join(cache, pattern))
+        if hits:
+            return hits[0]
+    return None
+
+
+def detect_steam():
+    root = steam_root()
+    if not root:
+        return []
+    libs = {os.path.join(root, "steamapps")}
+    lf = os.path.join(root, "steamapps", "libraryfolders.vdf")
+    if os.path.isfile(lf):
+        try:
+            for v in parse_vdf(read_text(lf)).get("libraryfolders", {}).values():
+                if isinstance(v, dict) and v.get("path"):
+                    libs.add(os.path.join(v["path"], "steamapps"))
+        except Exception:
+            pass
+    games = []
+    for lib in libs:
+        for acf in glob.glob(os.path.join(lib, "appmanifest_*.acf")):
+            try:
+                st = parse_vdf(read_text(acf)).get("AppState", {})
+                appid = int(st.get("appid", 0))
+                name = st.get("name", "")
+                if not appid or appid in STEAM_SKIP or any(w in name.lower() for w in STEAM_SKIP_WORDS):
+                    continue
+                games.append({
+                    "id": f"steam:{appid}", "name": name, "source": "steam",
+                    "dir": os.path.join(lib, "common", st.get("installdir", "")),
+                    "launch": f"steam://rungameid/{appid}",
+                    "cover": steam_art(root, appid, "library_600x900"),
+                    "hero": steam_art(root, appid, "library_hero"),
+                })
+            except Exception:
+                continue
+    return games
+
+
+def detect_epic():
+    if not IS_WIN:
+        return []
+    base = os.path.join(os.environ.get("PROGRAMDATA", r"C:\ProgramData"),
+                        "Epic", "EpicGamesLauncher", "Data", "Manifests")
+    games = []
+    for item in glob.glob(os.path.join(base, "*.item")):
+        try:
+            with open(item, "r", encoding="utf-8") as f:
+                m = json.load(f)
+            cats = [c.lower() for c in m.get("AppCategories", [])]
+            if (cats and "games" not in cats) or m.get("bIsIncompleteInstall"):
+                continue
+            app = m.get("AppName", "")
+            ident = f"{m.get('CatalogNamespace', '')}:{m.get('CatalogItemId', '')}:{app}"
+            games.append({
+                "id": f"epic:{app}", "name": m.get("DisplayName", app), "source": "epic",
+                "dir": m.get("InstallLocation", ""),
+                "launch": "com.epicgames.launcher://apps/" + urllib.parse.quote(ident, safe="") + "?action=launch&silent=true",
+                "cover": None, "hero": None,
+            })
+        except Exception:
+            continue
+    return games
+
+
+def detect_gog():
+    if not IS_WIN:
+        return []
+    games = []
+    try:
+        root = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\GOG.com\Games")
+    except OSError:
+        return games
+    i = 0
+    while True:
+        try:
+            gid = winreg.EnumKey(root, i)
+        except OSError:
+            break
+        i += 1
+        try:
+            with winreg.OpenKey(root, gid) as k:
+                def val(n):
+                    try:
+                        return winreg.QueryValueEx(k, n)[0]
+                    except OSError:
+                        return ""
+                exe = val("exe")
+                if exe and os.path.isfile(exe):
+                    games.append({"id": f"gog:{gid}", "name": val("gameName") or gid, "source": "gog",
+                                  "dir": val("path") or os.path.dirname(exe), "launch": exe,
+                                  "cover": None, "hero": None})
+        except OSError:
+            continue
+    return games
+
+
+# ================================================================ estadisticas
+class Stats:
+    def __init__(self):
+        self.data = {"cpu": 0, "ram": 0, "gpu": None, "gpu_temp": None}
+        self.nvsmi = shutil.which("nvidia-smi") or (r"C:\Windows\System32\nvidia-smi.exe"
+                                                    if IS_WIN and os.path.isfile(r"C:\Windows\System32\nvidia-smi.exe") else None)
+        threading.Thread(target=self._loop, daemon=True).start()
+
+    def _loop(self):
+        while True:
+            if psutil:
+                self.data["cpu"] = round(psutil.cpu_percent(interval=None))
+                self.data["ram"] = round(psutil.virtual_memory().percent)
+            if self.nvsmi:
+                try:
+                    out = subprocess.run([self.nvsmi, "--query-gpu=utilization.gpu,temperature.gpu",
+                                          "--format=csv,noheader,nounits"], capture_output=True, text=True,
+                                         timeout=4, creationflags=NO_WINDOW).stdout
+                    u, t = [x.strip() for x in out.splitlines()[0].split(",")]
+                    self.data["gpu"], self.data["gpu_temp"] = int(u), int(t)
+                except Exception:
+                    pass
+            time.sleep(1.5)
+
+
+# ================================================================ app
+class App:
+    def __init__(self, demo=False):
+        self.demo = demo
+        self.cfg = Config()
+        self.games = {}
+        self.toasts = []
+        self.window = None
+        self.chat_window = None
+        self.active = None              # id del juego abierto
+        self.active_since = None
+        self.stats = Stats()
+        self.token = secrets.token_hex(16)
+        self.cap = capture.Capture(self.cfg, self.toast)
+        self.fps = capture.FpsMeter(os.path.join(DATA_DIR, "herramientas"), self.toast)
+        self.music = media.NowPlaying(DATA_DIR)
+        self.chat = twitch.TwitchChat()
+        self.rpc = discord_link.RichPresence(lambda: self.settings)
+        self.widget = discord_link.ServerWidget()
+        if not self.cfg.data["profile"].get("since"):
+            self.cfg.data["profile"]["since"] = int(time.time())
+            self.cfg.save()
+        self.ov = overlay.Overlays(self)
+        if demo:
+            import demo as demo_mod
+            demo_mod.patch(self)
+            demo_mod.patch_profile(self)
+        s = self.settings
+        self.ov.show_music = s.get("music_mode", False)
+        self._apply_stream()
+        self.scan()
+
+    @property
+    def settings(self):
+        return self.cfg.data["settings"]
+
+    def toast(self, msg):
+        self.toasts.append(msg)
+        self.ov.flash(msg)
+
+    def scan(self):
+        if self.demo:
+            import demo as demo_mod
+            found = demo_mod.games()
+        else:
+            found = detect_steam() + detect_epic() + detect_gog()
+        for m in self.cfg.data["manual"]:
+            found.append({"id": m["id"], "name": m["name"], "source": "manual",
+                          "dir": os.path.dirname(m["exe"]), "launch": m["exe"], "cover": None, "hero": None})
+        self.games = {g["id"]: g for g in found}
+        return len(self.games)
+
+    # ---------------------------------------------------- textos overlay
+    def perf_text(self):
+        d = self.stats.data
+        parts = []
+        if self.fps.fps is not None:
+            parts.append(f"FPS {self.fps.fps}" + (f"  (1% {self.fps.low1})" if self.fps.low1 else ""))
+        elif self.fps.error == "permiso":
+            parts.append("FPS: activa el permiso en Ajustes")
+        parts.append(f"CPU {d['cpu']}%")
+        if d["gpu"] is not None:
+            parts.append(f"GPU {d['gpu']}%  {d['gpu_temp']}°C")
+        parts.append(f"RAM {d['ram']}%")
+        if self.cap.recording():
+            parts.append(f"● REC {int(time.time() - self.cap.rec_start) // 60}:{int(time.time() - self.cap.rec_start) % 60:02d}")
+        return "\n".join(parts)
+
+    def music_snapshot(self):
+        return self.music.snapshot()
+
+    def chat_recent(self):
+        if self.settings.get("twitch_channel") and self.chat.channel:
+            return self.chat.recent()
+        return None
+
+    def chat_title(self):
+        st = {"conectado": "", "conectando": " · conectando…", "error": " · sin conexión"}.get(self.chat.status, "")
+        return f"TWITCH · {self.chat.channel}{st}"
+
+    def _apply_stream(self):
+        s = self.settings
+        on = s.get("stream_mode")
+        if on and s.get("twitch_channel"):
+            self.chat.start(s["twitch_channel"])
+        else:
+            self.chat.stop()
+        self.ov.show_chat = bool(on and s.get("twitch_channel"))
+        # chat de otra plataforma: ventanita aparte, siempre encima
+        want = bool(on and s.get("chat_url") and not self.demo)
+        if want and not self.chat_window and self.window:
+            import webview
+            self.chat_window = webview.create_window("Chat", s["chat_url"], width=360, height=520, on_top=True,
+                                                     x=16, y=300)
+            self.chat_window.events.closed += lambda: setattr(self, "chat_window", None)
+        elif not want and self.chat_window:
+            try:
+                self.chat_window.destroy()
+            except Exception:
+                pass
+            self.chat_window = None
+
+    # ---------------------------------------------------- modo juego
+    def _powercfg(self, *args):
+        try:
+            return subprocess.run(["powercfg", *args], capture_output=True, text=True,
+                                  creationflags=NO_WINDOW).stdout
+        except OSError:
+            return ""
+
+    def _game_mode_on(self):
+        s = self.settings
+        state = {"plan": None, "closed": []}
+        if not (IS_WIN and s.get("game_mode")):
+            return state
+        if s.get("power_plan"):
+            m = re.search(r"([0-9a-fA-F-]{36})", self._powercfg("/getactivescheme"))
+            if m and m.group(1).lower() != HIGH_PERF_GUID:
+                state["plan"] = m.group(1)
+                self._powercfg("/setactive", HIGH_PERF_GUID)
+        if s.get("close_apps") and psutil:
+            targets = {n.lower() for n in s.get("apps_to_close", []) if n.strip()} - NEVER_CLOSE
+            for p in psutil.process_iter(["name", "exe"]):
+                try:
+                    if (p.info["name"] or "").lower() in targets:
+                        if p.info["exe"] and p.info["exe"] not in state["closed"]:
+                            state["closed"].append(p.info["exe"])
+                        p.terminate()
+                except (psutil.Error, OSError):
+                    pass
+        return state
+
+    def _game_mode_off(self, state):
+        if state.get("plan"):
+            self._powercfg("/setactive", state["plan"])
+        if self.settings.get("reopen_apps"):
+            for exe in state.get("closed", []):
+                try:
+                    subprocess.Popen([exe], creationflags=NO_WINDOW)
+                except OSError:
+                    pass
+
+    def _watch(self, game):
+        state = self._game_mode_on()
+        folder = os.path.normcase(os.path.abspath(game["dir"])) if game.get("dir") else None
+        started = None
+        try:
+            if not (psutil and folder):
+                return
+            deadline = time.time() + 150
+            while True:
+                procs = []
+                for p in psutil.process_iter(["exe", "name", "memory_info"]):
+                    try:
+                        exe = p.info["exe"]
+                        if exe and os.path.normcase(exe).startswith(folder + os.sep):
+                            procs.append(p)
+                    except (psutil.Error, OSError):
+                        pass
+                if procs:
+                    if started is None:
+                        started = time.time()
+                        self.active_since = started
+                        main_p = max(procs, key=lambda p: (p.info["memory_info"].rss if p.info["memory_info"] else 0))
+                        if IS_WIN and self.settings.get("game_mode") and self.settings.get("high_priority"):
+                            for p in procs:
+                                try:
+                                    p.nice(psutil.HIGH_PRIORITY_CLASS)
+                                except (psutil.Error, OSError):
+                                    pass
+                        self.cap.start_buffer(game["name"])
+                        self.rpc.set_game(game["name"])
+                        self.fps.start(main_p.info["name"])
+                        if self.settings.get("perf_auto"):
+                            self.ov.show_perf = True
+                elif started is not None or time.time() > deadline:
+                    break
+                time.sleep(3)
+        finally:
+            if started:
+                pt = self.cfg.data["playtime"]
+                pt[game["id"]] = pt.get(game["id"], 0) + int(time.time() - started)
+                self.cfg.save()
+            self.cap.stop_buffer()
+            self.rpc.set_game(None)
+            self.fps.stop()
+            if self.settings.get("perf_auto"):
+                self.ov.show_perf = False
+            self._game_mode_off(state)
+            self.active = self.active_since = None
+            if started:
+                self.toast(f"Cerraste {game['name']}. Todo volvió a la normalidad.")
+
+    # ================================================= API (desde la interfaz)
+    def api_games(self, _):
+        c = self.cfg.data
+        out = []
+        for g in self.games.values():
+            cover = c["covers"].get(g["id"]) or g.get("cover")
+            out.append({"id": g["id"], "name": g["name"], "source": g["source"],
+                        "cover": bool(cover and os.path.isfile(cover)),
+                        "hero": bool(g.get("hero") and os.path.isfile(g["hero"])),
+                        "fav": g["id"] in c["favorites"], "hidden": g["id"] in c["hidden"],
+                        "playtime": c["playtime"].get(g["id"], 0), "last": c["last_played"].get(g["id"], 0)})
+        return {"games": out, "playing": self.active}
+
+    def api_play(self, a):
+        g = self.games.get(a.get("id"))
+        if not g:
+            return {"ok": False}
+        if self.active:
+            return {"ok": False, "msg": "Ya hay un juego abierto."}
+        self.cfg.data["last_played"][g["id"]] = int(time.time())
+        self.cfg.save()
+        if not self.demo:
+            target = g["launch"]
+            try:
+                if target.startswith(("steam://", "com.epicgames")):
+                    if IS_WIN:
+                        os.startfile(target)
+                    else:
+                        subprocess.Popen(["xdg-open", target])
+                else:
+                    subprocess.Popen([target], cwd=os.path.dirname(target) or None)
+            except OSError as e:
+                return {"ok": False, "msg": f"No se pudo abrir: {e}"}
+            self.active = g["id"]
+            threading.Thread(target=self._watch, args=(g,), daemon=True).start()
+        on = self.settings.get("game_mode") and IS_WIN
+        return {"ok": True, "msg": f"Abriendo {g['name']}" + (" · Modo juego activado" if on else "")}
+
+    def api_toggle(self, a):
+        lst = self.cfg.data["favorites" if a.get("what") == "fav" else "hidden"]
+        gid = a.get("id")
+        lst.remove(gid) if gid in lst else lst.append(gid)
+        self.cfg.save()
+        return {"ok": True}
+
+    def _open(self, path):
+        if self.demo or not path:
+            return
+        if IS_WIN:
+            os.startfile(path)
+        else:
+            subprocess.Popen(["xdg-open", path])
+
+    def api_folder(self, a):
+        g = self.games.get(a.get("id"))
+        if g and g.get("dir") and os.path.isdir(g["dir"]):
+            self._open(g["dir"])
+        return {"ok": True}
+
+    def _pick_file(self, types):
+        if not self.window:
+            return None
+        import webview
+        r = self.window.create_file_dialog(webview.OPEN_DIALOG, file_types=types)
+        return r[0] if r else None
+
+    def api_add(self, _):
+        exe = self._pick_file(("Programas (*.exe)", "Todos los archivos (*.*)"))
+        if not exe:
+            return {"ok": False}
+        name = os.path.splitext(os.path.basename(exe))[0]
+        gid = "manual:" + hashlib.md5(exe.lower().encode()).hexdigest()[:10]
+        if not any(m["id"] == gid for m in self.cfg.data["manual"]):
+            self.cfg.data["manual"].append({"id": gid, "name": name, "exe": exe})
+            self.cfg.save()
+        self.scan()
+        return {"ok": True, "msg": f"Agregado: {name}"}
+
+    def api_rename(self, a):
+        for m in self.cfg.data["manual"]:
+            if m["id"] == a.get("id"):
+                m["name"] = str(a.get("name", m["name"]))[:80]
+        self.cfg.save()
+        self.scan()
+        return {"ok": True}
+
+    def api_remove(self, a):
+        self.cfg.data["manual"] = [m for m in self.cfg.data["manual"] if m["id"] != a.get("id")]
+        self.cfg.save()
+        self.scan()
+        return {"ok": True}
+
+    def api_cover(self, a):
+        img = self._pick_file(("Imágenes (*.jpg;*.jpeg;*.png;*.webp)",))
+        if not img:
+            return {"ok": False}
+        self.cfg.data["covers"][a["id"]] = img
+        self.cfg.save()
+        return {"ok": True}
+
+    def api_rescan(self, _):
+        return {"ok": True, "msg": f"Se encontraron {self.scan()} juegos"}
+
+    def api_settings(self, a):
+        changed = set()
+        if "set" in a:
+            for k, v in a["set"].items():
+                if k in self.settings:
+                    self.settings[k] = v
+                    changed.add(k)
+            self.cfg.save()
+        if changed & {"stream_mode", "twitch_channel", "chat_url"}:
+            self._apply_stream()
+        if "music_mode" in changed:
+            self.ov.show_music = self.settings["music_mode"]
+        if changed & {"clips", "rec_fps", "audio_device", "clip_seconds"} and self.active:
+            self.cap.stop_buffer()
+            self.cap.start_buffer(self.games.get(self.active, {}).get("name"))
+        return {"settings": self.settings, "windows": IS_WIN}
+
+    # ---- capturas
+    def api_capture(self, a):
+        act = a.get("what")
+        if act == "shot":
+            threading.Thread(target=self.cap.screenshot, daemon=True).start()
+        elif act == "clip":
+            threading.Thread(target=self.cap.save_clip, daemon=True).start()
+        elif act == "rec":
+            self.cap.toggle_record()
+        return {"ok": True}
+
+    def api_overlay(self, a):
+        w = a.get("what")
+        if w == "perf":
+            on = not self.ov.show_perf
+            self.ov.show_perf = on
+            return {"on": on}
+        if w in ("music", "stream"):
+            key = w + "_mode"
+            return self.api_settings({"set": {key: not self.settings.get(key)}})
+        return {}
+
+    def api_gallery(self, a):
+        root = capture.out_root()
+        items = []
+        for kind, folder in capture.FOLDERS.items():
+            for f in glob.glob(os.path.join(root, folder, "*")):
+                if os.path.splitext(f)[1].lower() in (".png", ".jpg", ".mp4", ".mkv"):
+                    st = os.stat(f)
+                    items.append({"kind": kind, "f": os.path.relpath(f, root).replace("\\", "/"),
+                                  "name": os.path.splitext(os.path.basename(f))[0], "t": int(st.st_mtime),
+                                  "size": st.st_size})
+        items.sort(key=lambda x: -x["t"])
+        return {"items": items, "folder": root}
+
+    def _media_path(self, rel):
+        root = os.path.realpath(capture.out_root())
+        p = os.path.realpath(os.path.join(root, rel or ""))
+        return p if p.startswith(root + os.sep) and os.path.isfile(p) else None
+
+    def api_media_open(self, a):
+        self._open(self._media_path(a.get("f")))
+        return {"ok": True}
+
+    def api_media_show(self, a):
+        p = self._media_path(a.get("f"))
+        if p and IS_WIN and not self.demo:
+            subprocess.Popen(["explorer", "/select,", p])
+        return {"ok": True}
+
+    def api_media_delete(self, a):
+        p = self._media_path(a.get("f"))
+        if p and not self.demo:
+            try:
+                os.remove(p)
+            except OSError:
+                return {"ok": False, "msg": "No se pudo borrar"}
+        return {"ok": True}
+
+    def api_media_folder(self, _):
+        os.makedirs(capture.out_root(), exist_ok=True)
+        self._open(capture.out_root())
+        return {"ok": True}
+
+    # ---- herramientas
+    def api_tools(self, _):
+        f = self.cap.ff
+        return {"ffmpeg": bool(f.path), "nvenc": f.nvenc, "ddagrab": f.ddagrab, "audio": f.audio_devices,
+                "audio_pick": f.pick_audio(self.settings.get("audio_device", "auto")),
+                "presentmon": self.fps.available(), "fps_error": self.fps.error,
+                "music": self.music.available, "windows": IS_WIN, "discord": self.rpc.status, "version": VERSION,
+                "folder": capture.out_root()}
+
+    def api_install_ffmpeg(self, _):
+        if IS_WIN and not self.demo:
+            subprocess.Popen(["cmd", "/c", "winget install -e --id Gyan.FFmpeg --accept-source-agreements "
+                              "--accept-package-agreements & echo. & echo Listo, vuelve a FPSgames & pause"],
+                             creationflags=0x00000010)
+            threading.Thread(target=self._wait_ffmpeg, daemon=True).start()
+        return {"ok": True, "msg": "Instalando FFmpeg en una ventana aparte…"}
+
+    def _wait_ffmpeg(self):
+        for _ in range(120):
+            time.sleep(5)
+            self.cap.ff.refresh()
+            if self.cap.ff.path:
+                self.toast("FFmpeg listo: ya puedes grabar y guardar clips")
+                return
+
+    def api_fps_setup(self, _):
+        if not self.fps.available():
+            threading.Thread(target=self.fps.download, daemon=True).start()
+        ok = capture.FpsMeter.grant_permission()
+        return {"ok": ok, "msg": "Permiso pedido. Cierra sesión en Windows y vuelve a entrar para que funcione."
+                if ok else "No se pudo pedir el permiso"}
+
+    def api_friends(self, _):
+        sid = self.settings.get("discord_server_id")
+        if not sid:
+            return {"enabled": False}
+        d = self.widget.fetch(sid) or {"server": None, "online": 0, "members": [], "error": "ID de servidor no válido"}
+        return {"enabled": True, **d}
+
+    # ---- perfil
+    def api_profile(self, _):
+        p = dict(self.cfg.data["profile"])
+        c = self.cfg.data
+        pt = c["playtime"]
+        def mini(gid):
+            g = self.games.get(gid)
+            if not g:
+                return None
+            cover = c["covers"].get(gid) or g.get("cover")
+            return {"id": gid, "name": g["name"], "source": g["source"], "playtime": pt.get(gid, 0),
+                    "cover": bool(cover and os.path.isfile(cover))}
+        ranking = sorted((gid for gid in pt if gid in self.games and pt[gid] > 0), key=lambda g: -pt[g])
+        recent = sorted((gid for gid in c["last_played"] if gid in self.games), key=lambda g: -c["last_played"][g])
+        p.update(
+            has_avatar=bool(p.get("avatar") and os.path.isfile(p["avatar"])),
+            has_banner=bool(p.get("banner") and os.path.isfile(p["banner"])),
+            total=sum(pt.get(g, 0) for g in self.games), count=len(self.games),
+            fav=mini(p.get("fav_game")) if p.get("fav_game") else (mini(ranking[0]) if ranking else None),
+            fav_auto=not p.get("fav_game"),
+            rotation=[mini(g) for g in recent[:4]],
+            want=[x for x in (mini(g) for g in p.get("want", [])) if x],
+            liked=[x for x in (mini(g) for g in c["favorites"]) if x][:8],
+            top=[mini(g) for g in ranking[:6]],
+        )
+        p.pop("avatar", None)
+        p.pop("banner", None)
+        return p
+
+    def api_profile_set(self, a):
+        p = self.cfg.data["profile"]
+        for k in ("name", "bio", "color", "fav_game"):
+            if k in a:
+                p[k] = str(a[k])[:300 if k == "bio" else 60]
+        if "want_toggle" in a:
+            gid = a["want_toggle"]
+            p["want"].remove(gid) if gid in p["want"] else p["want"].append(gid)
+        self.cfg.save()
+        return {"ok": True}
+
+    def api_profile_image(self, a):
+        what = "banner" if a.get("what") == "banner" else "avatar"
+        img = self._pick_file(("Imágenes (*.jpg;*.jpeg;*.png;*.webp;*.gif)",))
+        if not img:
+            return {"ok": False}
+        self.cfg.data["profile"][what] = img
+        self.cfg.save()
+        return {"ok": True}
+
+    def api_poll(self, _):
+        msgs, self.toasts = self.toasts, []
+        np = self.music.snapshot()
+        return {"stats": self.stats.data, "fps": self.fps.fps, "toasts": msgs, "playing": self.active,
+                "rec": int(time.time() - self.cap.rec_start) if self.cap.recording() else None,
+                "buffer": self.cap.buffering(), "perf": self.ov.show_perf,
+                "music": self.settings.get("music_mode"), "stream": self.settings.get("stream_mode"),
+                "now": {"title": np.get("title"), "artist": np.get("artist"), "playing": np.get("playing"),
+                        "line": (np.get("line") or [None, None, None])[1]},
+                "chat": self.chat.status if self.chat.channel else None}
+
+    # ---- archivos servidos a la interfaz
+    def image_path(self, gid, kind):
+        g = self.games.get(gid)
+        if not g:
+            return None
+        if kind == "hero":
+            return g.get("hero")
+        return self.cfg.data["covers"].get(gid) or g.get("cover")
+
+    def thumb_path(self, rel):
+        p = self._media_path(rel)
+        if not p:
+            return None
+        ext = os.path.splitext(p)[1].lower()
+        tdir = os.path.join(DATA_DIR, "miniaturas")
+        os.makedirs(tdir, exist_ok=True)
+        st = os.stat(p)
+        t = os.path.join(tdir, hashlib.md5(f"{p}|{st.st_mtime}".encode()).hexdigest() + ".jpg")
+        if os.path.isfile(t):
+            return t
+        if self.cap.ff.path and self.cap.thumbnail(p, t):
+            return t
+        return p if ext in (".png", ".jpg") else None
+
+
+# ================================================================ servidor
+def make_handler(app):
+    mime = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp",
+            ".svg": "image/svg+xml", ".mp4": "video/mp4", ".gif": "image/gif"}
+
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def _send(self, code, body, ctype, cache=True):
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "max-age=600" if cache else "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _file(self, p):
+            if p and os.path.isfile(p):
+                with open(p, "rb") as f:
+                    return self._send(200, f.read(), mime.get(os.path.splitext(p)[1].lower(), "application/octet-stream"))
+            return self._send(404, b"", "text/plain")
+
+        def do_GET(self):
+            u = urllib.parse.urlparse(self.path)
+            q = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
+            if q.get("t") != app.token:
+                return self._send(403, b"", "text/plain")
+            if u.path == "/":
+                with open(os.path.join(BASE_DIR, "ui.html"), "rb") as f:
+                    return self._send(200, f.read(), "text/html; charset=utf-8", cache=False)
+            if u.path == "/logo":
+                return self._file(os.path.join(BASE_DIR, "assets", "logo.svg"))
+            if u.path == "/img":
+                return self._file(app.image_path(q.get("id", ""), q.get("k", "cover")))
+            if u.path == "/pimg":
+                return self._file(app.cfg.data["profile"].get("banner" if q.get("k") == "banner" else "avatar"))
+            if u.path == "/thumb":
+                return self._file(app.thumb_path(q.get("f", "")))
+            self._send(404, b"", "text/plain")
+
+        def do_POST(self):
+            if self.headers.get("X-Token") != app.token:
+                return self._send(403, b"", "text/plain")
+            fn = getattr(app, "api_" + self.path.strip("/").replace("api/", ""), None)
+            if not fn:
+                return self._send(404, b"", "text/plain")
+            n = int(self.headers.get("Content-Length", 0) or 0)
+            try:
+                res = fn(json.loads(self.rfile.read(n) or b"{}"))
+            except Exception as e:
+                res = {"ok": False, "msg": str(e)}
+            self._send(200, json.dumps(res).encode(), "application/json", cache=False)
+
+    return H
+
+
+def main():
+    global DATA_DIR, CONFIG_PATH
+    demo = "--demo" in sys.argv
+    if demo:
+        import demo as demo_mod
+        DATA_DIR = os.path.join(demo_mod.DIR, "datos")      # no toca tu configuracion real
+        CONFIG_PATH = os.path.join(DATA_DIR, "config.json")
+    app = App(demo=demo)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(app))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{server.server_address[1]}/?t={app.token}"
+
+    if IS_WIN:
+        capture.start_hotkeys({
+            "shot": lambda: app.api_capture({"what": "shot"}),
+            "clip": lambda: app.api_capture({"what": "clip"}),
+            "rec": lambda: app.api_capture({"what": "rec"}),
+            "overlay": lambda: app.api_overlay({"what": "perf"}),
+            "music": lambda: app.api_overlay({"what": "music"}),
+            "stream": lambda: app.api_overlay({"what": "stream"}),
+        })
+
+    if demo and "--window" not in sys.argv:
+        print(url, flush=True)
+        try:
+            while True:
+                time.sleep(3600)
+        except KeyboardInterrupt:
+            return
+
+    import webview
+    app.window = webview.create_window(APP_NAME, url, width=1440, height=880, min_size=(1000, 640),
+                                       background_color="#0d0e10")
+    app._apply_stream()
+    try:
+        webview.start(icon=os.path.join(BASE_DIR, "assets", "icon.png"))
+    finally:
+        app.cap.shutdown()
+        app.fps.stop()
+
+
+if __name__ == "__main__":
+    main()
