@@ -1497,8 +1497,8 @@ global Learn {
         name: "report", glyph: Glyph.bug, external: true,
         title: I18n.t("start.reportProblem"), note: I18n.t("start.reportProblemNote"),
     };
-    out property <[LearnItem]> desk: [docs, keys, code, chat, report];
-    out property <[LearnItem]> phone: [docs, code, chat, report];
+    out property <[LearnItem]> desk: [docs, keys, report];
+    out property <[LearnItem]> phone: [docs, report];
 }
 
 // The learn cards as a grid of rows, for the wide page under the projects
