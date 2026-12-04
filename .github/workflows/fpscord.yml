@@ -1,0 +1,116 @@
+name: FPSCord (instalador de Windows)
+
+# Cada vez que cambia fpscord/:
+#  1. arma FPSCord (Tauri, basado en Dorion) y su actualizador,
+#  2. abre el exe en el runner, revisa que siga vivo y saca una captura,
+#  3. publica FPSCord-Setup.exe y el .msi en la release fpscord-v<VERSION>
+#     (el actualizador de la app busca justo esos tags).
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'fpscord/**'
+      - '.github/workflows/fpscord.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: fpscord
+        shell: bash
+    env:
+      RUSTFLAGS: -Awarnings
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          toolchain: '1.96'
+          cache-workspaces: |
+            fpscord/src-tauri
+            fpscord/updater
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.4.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+
+      - name: Version
+        id: v
+        run: echo "version=$(node -p "require('./src-tauri/tauri.conf.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Shelter (mods del cliente)
+        run: pnpm shupdate
+
+      - name: Actualizador
+        run: |
+          cargo build --release --manifest-path updater/Cargo.toml
+          cp updater/target/release/updater.exe src-tauri/updater.exe
+
+      - name: Armar FPSCord (setup NSIS y MSI)
+        run: pnpm tauri build --bundles nsis,msi 2>&1 | tee build.log
+
+      - name: Log del build al resumen (solo si falla)
+        if: failure()
+        run: |
+          if [ -f build.log ]; then
+            { echo "### Build de FPSCord falló"; echo '```'; tail -n 150 build.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Juntar instaladores
+        run: |
+          mkdir -p dist
+          cp src-tauri/target/release/bundle/nsis/*-setup.exe dist/FPSCord-Setup.exe
+          cp src-tauri/target/release/bundle/msi/*.msi dist/
+          cp src-tauri/target/release/FPSCord.exe dist/
+          ls -la dist
+
+      - name: Probar que abre (y captura)
+        shell: pwsh
+        run: |
+          $p = Start-Process "dist\FPSCord.exe" -PassThru
+          Start-Sleep -Seconds 40
+          if ($p.HasExited) { throw "FPSCord se cerró al abrir (código $($p.ExitCode))" }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("dist\captura.png")
+          $mem = (Get-Process FPSCord, msedgewebview2 -ErrorAction SilentlyContinue | Measure-Object WorkingSet64 -Sum).Sum / 1MB
+          "RAM (FPSCord + WebView2): {0:N0} MB" -f $mem | Tee-Object dist\ram.txt
+          Stop-Process -Name FPSCord -Force -ErrorAction SilentlyContinue
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FPSCord-${{ steps.v.outputs.version }}
+          path: |
+            fpscord/dist/FPSCord-Setup.exe
+            fpscord/dist/*.msi
+            fpscord/dist/captura.png
+            fpscord/dist/ram.txt
+
+      - name: Publicar release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="fpscord-v${{ steps.v.outputs.version }}"
+          NOTES="**FPSCord-Setup.exe**: instalador (se instala para tu usuario e instala WebView2 si falta).
+          **.msi**: el que usa el actualizador de FPSCord.
+          Basado en Dorion de SpikeHD (GPL-3.0). Detalles en fpscord/README.md."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/FPSCord-Setup.exe dist/*.msi --clobber
+          else
+            gh release create "$TAG" dist/FPSCord-Setup.exe dist/*.msi --target "$GITHUB_SHA" \
+              --title "FPSCord ${{ steps.v.outputs.version }}" --notes "$NOTES"
+          fi
