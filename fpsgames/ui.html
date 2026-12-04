@@ -180,6 +180,11 @@ textarea{width:100%;height:96px;margin-top:10px;background:#0f1012;border:1px so
   padding:10px;font:13px/1.5 Consolas,monospace;resize:vertical}
 .dbtn{width:100%;height:44px;border-radius:5px;background:var(--panel2);margin-top:12px;font-size:15px;font-weight:600}
 .dbtn:hover{background:#30343a}
+.dbtn.on{background:var(--accent);color:#111}
+.rng{width:100%;accent-color:var(--accent);height:22px}
+.pct{font-style:normal;color:var(--muted);font-weight:500;margin-left:6px}
+.ovprev{display:block;max-width:100%;max-height:220px;margin-top:10px;border-radius:8px;
+  background:repeating-conic-gradient(#2a2c31 0 25%,#1d1f23 0 50%) 0 0/18px 18px;padding:8px}
 #scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:35;display:none}
 #scrim.open{display:block}
 
@@ -592,9 +597,17 @@ h2.row{font-size:18px}
 
   <h4>Modo música</h4>
   <div id="optMusic"></div>
-  <div class="field"><b>Esquina</b><select data-set="music_corner">
+  <div class="field"><b>Estilo</b><span>Cómo se ve encima del juego. Los de portada usan la imagen que ya da Spotify, YouTube o tu reproductor.</span>
+    <select data-set="music_style"><option value="portada">Con portada</option><option value="degradado">Portada en degradado</option>
+    <option value="tarjeta">Tarjeta grande</option><option value="compacto">Compacto</option><option value="letra">Solo letra (sin fondo)</option></select>
+    <img class="ovprev" id="musPrev" alt=""></div>
+  <div class="field"><b>Tamaño <em class="pct" id="musPct"></em></b><span>También puedes cambiarlo con la rueda del mouse mientras lo mueves.</span>
+    <input type="range" class="rng" min="60" max="200" step="5" data-scale="music_scale"></div>
+  <div class="field"><b>Posición</b><select data-set="music_corner">
     <option value="arriba-der">Arriba a la derecha</option><option value="abajo-der">Abajo a la derecha</option>
-    <option value="arriba-izq">Arriba a la izquierda</option><option value="abajo-izq">Abajo a la izquierda</option></select></div>
+    <option value="arriba-izq">Arriba a la izquierda</option><option value="abajo-izq">Abajo a la izquierda</option>
+    <option value="libre">Donde yo lo deje</option></select>
+    <button class="dbtn" data-move="music">Mover la música en la pantalla</button></div>
   <p class="sub" style="margin-top:8px">Muestra lo que suena en Spotify, YouTube o cualquier reproductor, con la letra sincronizada de LRCLIB.</p>
 
   <h4>Modo stream</h4>
@@ -603,9 +616,18 @@ h2.row{font-size:18px}
     <input data-set="twitch_channel" placeholder="nova_323" spellcheck="false"></div>
   <div class="field"><b>Chat de otra plataforma</b><span>Pega el link del chat emergente (YouTube, Kick…). Se abre en una ventanita siempre encima.</span>
     <input data-set="chat_url" placeholder="https://…" spellcheck="false"></div>
-  <div class="field"><b>Esquina del chat</b><select data-set="chat_corner">
+  <div class="field"><b>Estilo del chat</b>
+    <select data-set="chat_style"><option value="clasico">Clásico</option><option value="burbujas">Burbujas</option>
+    <option value="tarjetas">Tarjetas</option><option value="minimal">Sin fondo</option><option value="neon">Neón</option>
+    <option value="minecraft">Minecraft</option></select>
+    <img class="ovprev" id="chatPrev" alt=""></div>
+  <div class="field"><b>Tamaño <em class="pct" id="chatPct"></em></b><span>También puedes cambiarlo con la rueda del mouse mientras lo mueves.</span>
+    <input type="range" class="rng" min="60" max="200" step="5" data-scale="chat_scale"></div>
+  <div class="field"><b>Posición del chat</b><select data-set="chat_corner">
     <option value="abajo-izq">Abajo a la izquierda</option><option value="arriba-izq">Arriba a la izquierda</option>
-    <option value="abajo-der">Abajo a la derecha</option><option value="arriba-der">Arriba a la derecha</option></select></div>
+    <option value="abajo-der">Abajo a la derecha</option><option value="arriba-der">Arriba a la derecha</option>
+    <option value="libre">Donde yo lo deje</option></select>
+    <button class="dbtn" data-move="chat">Mover el chat en la pantalla</button></div>
 
   <h4>Discord</h4>
   <div id="optDiscord"></div>
@@ -1009,6 +1031,10 @@ function renderOpts(){
   if(document.activeElement!==$('#folders')) $('#folders').value=(settings.game_folders||[]).join('\n');
   document.querySelectorAll('[data-set]').forEach(el=>{ if(document.activeElement!==el) el.value=String(settings[el.dataset.set]??''); });
   if(typeof renderRec==='function') renderRec();
+  document.querySelectorAll('[data-scale]').forEach(el=>{ if(document.activeElement!==el) el.value=settings[el.dataset.scale]||100; });
+  $('#musPct').textContent=(settings.music_scale||100)+' %'; $('#chatPct').textContent=(settings.chat_scale||100)+' %';
+  const mp=`/ovprev?t=${T}&what=music&style=${settings.music_style||'portada'}&scale=${settings.music_scale||100}`; if($('#musPrev').dataset.src!==mp){$('#musPrev').dataset.src=mp;$('#musPrev').src=mp;}
+  const cp=`/ovprev?t=${T}&what=chat&style=${settings.chat_style||'clasico'}&size=${settings.chat_size||'normal'}&scale=${settings.chat_scale||100}`; if($('#chatPrev').dataset.src!==cp){$('#chatPrev').dataset.src=cp;$('#chatPrev').src=cp;}
   $('#gmBtn').classList.toggle('on',!!settings.game_mode);
   $('#musicBtn').classList.toggle('on',!!settings.music_mode);
   $('#streamBtn').classList.toggle('on',!!settings.stream_mode);
@@ -1018,6 +1044,17 @@ $('#drawer').addEventListener('click',e=>{const b=e.target.closest('.sw');if(b)s
 document.querySelectorAll('[data-set]').forEach(el=>el.addEventListener('change',()=>{
   const k=el.dataset.set; let v=el.value.trim(); if(['clip_seconds','rec_fps','rec_max_min'].includes(k))v=parseInt(v,10);
   if(k==='rec_indicator'||k==='rec_mic')v=(v==='true'); setS({[k]:v});}));
+document.querySelectorAll('[data-scale]').forEach(el=>{
+  el.addEventListener('input',()=>{ $(el.dataset.scale==='chat_scale'?'#chatPct':'#musPct').textContent=el.value+' %'; });
+  el.addEventListener('change',()=>setS({[el.dataset.scale]:parseInt(el.value,10)}));
+});
+document.querySelectorAll('[data-move]').forEach(b=>b.onclick=async()=>{
+  const r=await api('overlay',{what:'move',target:b.dataset.move,done:b.classList.contains('on')});
+  document.querySelectorAll('[data-move]').forEach(x=>{const on=r.moving===x.dataset.move;x.classList.toggle('on',on);
+    x.textContent=on?'Listo, guardar posición':(x.dataset.move==='chat'?'Mover el chat en la pantalla':'Mover la música en la pantalla');});
+  if(r.moving) toast('Arrástralo con el mouse donde quieras. Doble clic o "Listo" para guardar.');
+  else setTimeout(async()=>{settings=(await api('settings')).settings;renderOpts();},400);
+});
 $('#apps').onchange=()=>setS({apps_to_close:$('#apps').value.split('\n').map(s=>s.trim()).filter(Boolean)});
 $('#gmBtn').onclick=async()=>{await setS({game_mode:!settings.game_mode});toast(settings.game_mode?'Modo juego activado':'Modo juego desactivado');};
 

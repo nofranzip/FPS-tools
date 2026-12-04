@@ -20,8 +20,9 @@ Biblioteca y launcher de juegos para Windows, de la familia **FPS tools**. Junta
 | **Modo juego** | Mientras juegas: plan de energía **Alto rendimiento**, **prioridad alta** al juego y cierre de programas en segundo plano. Al salir deja todo como estaba. OBS, Steam y Epic nunca se cierran. |
 | **Capturas y clips** | Captura rápida, grabación de pantalla y **clips de los últimos 15 s a 2 min** (repetición instantánea). Con NVIDIA graba con NVENC, así que casi no baja los FPS. Todo queda en `Videos\FPSgames` y lo ves en la sección *Capturas y clips*. |
 | **Rendimiento** | Overlay con **FPS reales** (y 1% low), CPU, GPU, temperatura y RAM. |
-| **Modo música** | En una esquina muestra la canción que suena (Spotify, YouTube, cualquier reproductor de Windows) con la **letra sincronizada**. |
-| **Modo stream** | Chat de **Twitch** encima del juego con solo el nombre del canal, sin iniciar sesión. Para otras plataformas pegas el link del chat y se abre en una ventanita siempre encima. |
+| **Modo música** | En una esquina muestra la canción que suena (Spotify, YouTube, cualquier reproductor de Windows) con la **letra sincronizada**. 5 estilos: compacto, con portada, portada en degradado, tarjeta grande y solo letra. La portada sale de lo que ya da Windows (no baja nada). |
+| **Modo stream** | Chat de **Twitch** encima del juego con solo el nombre del canal, sin iniciar sesión. Para otras plataformas pegas el link del chat y se abre en una ventanita siempre encima. 6 estilos de chat (clásico, burbujas, tarjetas, sin fondo, neón y Minecraft con la fuente Monocraft, licencia OFL). |
+| **Mover y cambiar tamaño** | El chat y la música se pueden arrastrar a cualquier parte de la pantalla y agrandar o achicar (60 % a 200 %) con un control o con la rueda del mouse mientras los mueves. |
 | **Discord** | Tus amigos ven *"Jugando X · desde FPSgames"*, y en Inicio ves a qué están jugando los de tu servidor. |
 | **Perfil** | Foto, banner, color, descripción, horas totales, juego favorito, juegos en rotación, *Quiero jugar*, juegos que te gustan y ranking de horas por juego. |
 

@@ -16,12 +16,17 @@ from datetime import datetime, timezone
 UA = "FPSgames/1.0 (https://github.com/nofranzip/FPS-tools)"
 
 _wmc = None
-for _mod in ("winrt.windows.media.control", "winsdk.windows.media.control"):
+_streams = None
+for _pkg in ("winrt", "winsdk"):
     try:
-        _wmc = __import__(_mod, fromlist=["GlobalSystemMediaTransportControlsSessionManager"])
-        break
+        _wmc = __import__(_pkg + ".windows.media.control", fromlist=["GlobalSystemMediaTransportControlsSessionManager"])
     except Exception:
         continue
+    try:
+        _streams = __import__(_pkg + ".windows.storage.streams", fromlist=["DataReader"])
+    except Exception:
+        _streams = None
+    break
 
 JUNK = re.compile(r"\s*[\(\[](official|oficial|lyric|letra|audio|video|visualizer|hd|4k|mv|m/v)[^\)\]]*[\)\]]", re.I)
 
@@ -104,8 +109,11 @@ class NowPlaying:
         self.needed = needed
         self.lyrics = Lyrics(cache_dir)
         self.available = _wmc is not None
+        self.art_dir = cache_dir
         self.state = {"title": None, "artist": None, "app": None, "playing": False,
-                      "pos": 0.0, "dur": None, "lines": [], "plain": False, "instrumental": False}
+                      "pos": 0.0, "dur": None, "lines": [], "plain": False, "instrumental": False,
+                      "art": None, "art_id": None}
+        self._art_tries = 0
         self._pos_at = time.time()
         self._key = None
         if self.available:
@@ -129,7 +137,50 @@ class NowPlaying:
             except Exception:
                 pass
         return {"title": props.title, "artist": props.artist, "app": s.source_app_user_model_id,
-                "playing": playing, "pos": max(0.0, pos), "dur": dur if dur and dur > 1 else None}
+                "playing": playing, "pos": max(0.0, pos), "dur": dur if dur and dur > 1 else None,
+                "thumb": getattr(props, "thumbnail", None)}
+
+    async def _thumb_bytes(self, ref):
+        """Lee la portada que Windows ya tiene de la cancion (Spotify, YouTube...). Sin internet."""
+        stream = await ref.open_read_async()
+        size = int(stream.size)
+        if not size or size > 8_000_000:
+            return None
+        reader = _streams.DataReader(stream.get_input_stream_at(0))
+        await reader.load_async(size)
+        try:
+            buf = bytearray(size)
+            reader.read_bytes(buf)
+            return bytes(buf)
+        except Exception:
+            ibuf = reader.read_buffer(size)
+            return bytes(memoryview(ibuf))
+
+    def _save_art(self, loop, ref, key):
+        """Una vez por cancion: guarda la portada chiquita (256 px) en el cache."""
+        if ref is None or _streams is None:
+            return False
+        try:
+            data = loop.run_until_complete(self._thumb_bytes(ref))
+            if not data:
+                return False
+            import io
+            from PIL import Image
+            img = Image.open(io.BytesIO(data)).convert("RGB")
+            # YouTube manda la miniatura 16:9 con la portada al centro: recortar cuadrado
+            w, h = img.size
+            if w > h * 1.2:
+                img = img.crop(((w - h) // 2, 0, (w - h) // 2 + h, h))
+            img.thumbnail((256, 256))
+            path = os.path.join(self.art_dir, "portada_actual.png")
+            img.save(path)
+            self.state.update(art=path, art_id=f"{key}|{time.time():.0f}")
+            return True
+        except Exception as e:
+            if not getattr(self, "_art_warned", False):
+                print(f"[musica] sin portada: {e!r}", flush=True)
+                self._art_warned = True
+            return False
 
     def _loop(self):
         loop = asyncio.new_event_loop()
@@ -154,8 +205,13 @@ class NowPlaying:
                 self._pos_at = time.time()
                 if key != self._key:
                     self._key = key
-                    self.state.update(lines=[], plain=False, instrumental=False)
+                    self._art_tries = 0
+                    self.state.update(lines=[], plain=False, instrumental=False, art=None, art_id=None)
                     threading.Thread(target=self._fetch, args=(key, title, artist, d["dur"]), daemon=True).start()
+                # la portada a veces llega un par de segundos despues del titulo: probar hasta 3 veces
+                if self.state["art"] is None and self._art_tries < 3:
+                    self._art_tries += 1
+                    self._save_art(loop, d.get("thumb"), key)
             else:
                 self.state.update(title=None, playing=False)
                 self._key = None

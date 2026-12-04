@@ -158,7 +158,23 @@ def patch(app):
     app.cap.rec_audio = True
     app.cap.thumbnail = lambda src, dst: (__import__("shutil").copyfile(src, dst), True)[1]
     app.music.available = True
+    art = os.path.join(DIR, "portada_demo.png")
+    if not os.path.isfile(art):
+        try:                                   # portada inventada para la demo
+            from PIL import Image, ImageDraw
+            im = Image.new("RGB", (256, 256))
+            dr = ImageDraw.Draw(im)
+            for y in range(256):
+                dr.line([(0, y), (256, y)], fill=(255 - y // 2, 60 + y // 3, 140 + y // 3))
+            dr.ellipse([50, 40, 206, 196], fill=(255, 210, 90))
+            dr.rectangle([0, 180, 256, 256], fill=(30, 20, 70))
+            for i in range(0, 256, 20):
+                dr.rectangle([i, 150 + (i * 7) % 36, i + 12, 256], fill=(20, 14, 50))
+            im.save(art)
+        except Exception:
+            art = None
     app.music.snapshot = lambda: {"title": "Luces de Neón", "artist": "Los Pixeles", "playing": True,
+                                  "pos": (time.time() % 200), "dur": 200, "art": art, "art_id": "demo",
                                   "line": ("y la ciudad se apaga", "pero tú sigues brillando en mi pantalla", "otra partida más")}
     app.cfg.data["settings"].update(music_mode=True, stream_mode=True, twitch_channel="nova_323")
     lp = app.cfg.data["last_played"]

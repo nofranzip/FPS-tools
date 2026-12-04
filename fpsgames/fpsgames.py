@@ -46,7 +46,7 @@ if IS_WIN:
     import winreg
 
 APP_NAME = "FPSgames"
-VERSION = "1.8.1"
+VERSION = "1.9.0"
 BASE_DIR = getattr(sys, "_MEIPASS", None) or os.path.dirname(os.path.abspath(__file__))
 if IS_WIN:
     DATA_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "FPSgames")
@@ -71,8 +71,9 @@ DEFAULT_CONFIG = {
         "rec_indicator": True,     # aviso "REC" encima del juego mientras graba
         "rec_corner": "abajo-der",
         "perf_auto": True, "perf_corner": "arriba-izq",
-        "music_mode": False, "music_corner": "arriba-der",
+        "music_mode": False, "music_corner": "arriba-der", "music_style": "portada", "music_x": 0, "music_y": 0, "music_scale": 100,
         "stream_mode": False, "twitch_channel": "", "chat_url": "", "chat_corner": "abajo-izq",
+        "chat_style": "clasico", "chat_size": "normal", "chat_x": 0, "chat_y": 0, "chat_scale": 100,   # corner "libre" = donde lo arrastraste
         "discord_rpc": False, "discord_app_id": "", "discord_server_id": "",
         "ui_mode": "auto",
         "hide_in_game": True,       # cerrar la ventana mientras juegas (queda el icono junto al reloj)
@@ -928,7 +929,47 @@ class App:
         if w in ("music", "stream"):
             key = w + "_mode"
             return self.api_settings({"set": {key: not self.settings.get(key)}})
+        if w == "move":                     # arrastrar el chat o la musica donde quieras
+            what = a.get("target")
+            if a.get("done") or getattr(self.ov, "moving", None) == what:
+                getattr(self.ov, "end_move", lambda: None)()
+                return {"moving": None}
+            getattr(self.ov, "start_move", lambda t: None)(what)
+            return {"moving": what}
         return {}
+
+    def overlay_preview(self, what, style, size="normal", scale=100):
+        """PNG de muestra de un estilo para verlo en Ajustes (se dibuja una vez y se guarda)."""
+        cache = self.__dict__.setdefault("_ovprev", {})
+        k = (what, style, size, scale)
+        sc = max(0.6, min(2.0, int(scale or 100) / 100))
+        if k in cache:
+            return cache[k]
+        try:
+            import io
+            import ovstyles
+            from PIL import Image
+            if what == "music":
+                snap = {"title": "Tu canción favorita", "artist": "Artista", "pos": 50, "dur": 120, "art_id": "prev",
+                        "line": ("la línea anterior", "la línea que está sonando", "y la que viene")}
+                img = ovstyles.render_music(style, snap, ovstyles._placeholder(128, (120, 60, 160)), sc)
+            elif what == "chat":
+                msgs = [{"id": 1, "name": "Nova_323", "color": "#9b8cff", "text": "hola chat!"},
+                        {"id": 2, "name": "espectador", "color": "#1e90ff", "text": "buena partida"},
+                        {"id": 3, "name": "luna_gg", "color": "#ff69b4", "text": "GG"}]
+                img = ovstyles.render_chat(style, "TWITCH · tu_canal", msgs, size, sc)
+            else:
+                return None
+            rgba = img.convert("RGBA")
+            px = [(0, 0, 0, 0) if p[:3] == ovstyles.KEY else p for p in rgba.getdata()]
+            rgba.putdata(px)
+            buf = io.BytesIO()
+            rgba.save(buf, "PNG")
+            cache[k] = buf.getvalue()
+            return cache[k]
+        except Exception as e:
+            print(f"[overlay] vista previa: {e!r}", flush=True)
+            return None
 
     def api_gallery(self, a):
         root = capture.out_root()
@@ -1238,6 +1279,10 @@ def make_handler(app):
                 return self._file(app.cfg.data["profile"].get("banner" if q.get("k") == "banner" else "avatar"))
             if u.path == "/thumb":
                 return self._file(app.thumb_path(q.get("f", "")))
+            if u.path == "/ovprev":
+                data = app.overlay_preview(q.get("what"), q.get("style"), q.get("size", "normal"),
+                                           int(q.get("scale", "100") or 100))
+                return self._send(200, data, "image/png") if data else self._send(404, b"", "text/plain")
             self._send(404, b"", "text/plain")
 
         def do_POST(self):
