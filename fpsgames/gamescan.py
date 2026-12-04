@@ -197,15 +197,16 @@ def _read_game_config(path):
         return None
     name = re.search(r'<Identity[^>]*\bName="([^"]+)"', x)
     disp = re.search(r'DefaultDisplayName="([^"]+)"', x)
-    exe = re.search(r'<Executable[^>]*\bName="([^"]+)"[^>]*\bId="([^"]+)"', x) or \
-        re.search(r'<Executable[^>]*\bId="([^"]+)"[^>]*\bName="([^"]+)"', x)
+    tag = re.search(r"<Executable\s[^>]*>", re.sub(r"<!--.*?-->", "", x, flags=re.S))
     title_id = re.search(r"<TitleId>([0-9A-Fa-f]+)</TitleId>", x)
     if not name:
         return None
-    exe_name, exe_id = (None, None)
-    if exe:
-        a, b = exe.group(1), exe.group(2)
-        exe_name, exe_id = (a, b) if a.lower().endswith(".exe") else (b, a)
+    exe_name = exe_id = None
+    if tag:
+        n = re.search(r'\bName="([^"]+)"', tag.group(0))
+        i = re.search(r'\bId="([^"]+)"', tag.group(0))
+        exe_name = n.group(1).replace("/", "\\") if n else None
+        exe_id = i.group(1) if i else None
     return {"identity": name.group(1), "display": disp.group(1) if disp else None,
             "exe": exe_name, "app_id": exe_id or "Game", "title_id": title_id.group(1) if title_id else None}
 
