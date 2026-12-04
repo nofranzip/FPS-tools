@@ -59,3 +59,29 @@ print("avisos clips:", msgs, "| archivos:", [(os.path.basename(f), os.path.getsi
 if not clips or os.path.isdir(cap.buf_dir):
     sys.exit("FALLO: clip sin limite")
 print("CLIPS OK")
+
+# ---- grabacion con el sonido del PC (captura directa por la entrada de FFmpeg)
+import json  # noqa: E402
+import subprocess  # noqa: E402
+
+Cfg.data["settings"]["audio_device"] = "auto"
+msgs.clear()
+print("audio elegido:", cap.ff.pick_audio("auto"))
+cap.toggle_record()
+time.sleep(7)
+print("segundos grabados (con audio):", cap.rec_seconds(), "| audio ok:", cap.rec_audio)
+cap.toggle_record()
+for _ in range(30):
+    if any("guardada" in m for m in msgs):
+        break
+    time.sleep(1)
+vids = sorted(glob.glob(os.path.join(os.environ["FPSGAMES_OUT"], "Grabaciones", "*.mp4")), key=os.path.getmtime)
+probe = os.path.join(os.path.dirname(cap.ff.path), "ffprobe.exe")
+info = json.loads(subprocess.run([probe, "-v", "error", "-show_streams", "-show_format", "-of", "json", vids[-1]],
+                                 capture_output=True, text=True).stdout or "{}")
+tipos = [s.get("codec_type") for s in info.get("streams", [])]
+dur = float(info.get("format", {}).get("duration", 0))
+print("avisos audio:", msgs, "| pistas:", tipos, "| duracion:", round(dur, 1))
+if "audio" not in tipos or dur < 4:
+    sys.exit("FALLO: grabacion con audio")
+print("AUDIO OK")
