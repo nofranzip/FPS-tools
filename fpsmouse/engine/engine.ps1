@@ -4,13 +4,26 @@ $ErrorActionPreference = 'Stop'
 [Console]::InputEncoding = [Text.Encoding]::UTF8
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 
-$src = Get-Content -Raw -Encoding UTF8 -Path (Join-Path $PSScriptRoot 'FpsEngine.cs')
+$srcPath = Join-Path $PSScriptRoot 'FpsEngine.cs'
 try {
-  Add-Type -TypeDefinition $src -Language CSharp
+  # Compilar una sola vez y guardar el resultado: los siguientes inicios son casi instantáneos
+  $hash = (Get-FileHash -Algorithm SHA256 -Path $srcPath).Hash.Substring(0, 16)
+  $cacheDir = Join-Path $env:LOCALAPPDATA 'FPSmouse\engine'
+  $dll = Join-Path $cacheDir ("FpsEngine-" + $hash + ".dll")
+  if (-not (Test-Path $dll)) {
+    New-Item -ItemType Directory -Force -Path $cacheDir | Out-Null
+    Get-ChildItem $cacheDir -Filter 'FpsEngine-*.dll' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+    Add-Type -TypeDefinition (Get-Content -Raw -Encoding UTF8 -Path $srcPath) -Language CSharp -OutputAssembly $dll -OutputType Library
+  }
+  Add-Type -Path $dll
 } catch {
-  [Console]::Out.WriteLine('err compile ' + ($_.Exception.Message -replace "`r?`n", ' '))
-  [Console]::Out.Flush()
-  exit 2
+  try {
+    Add-Type -TypeDefinition (Get-Content -Raw -Encoding UTF8 -Path $srcPath) -Language CSharp
+  } catch {
+    [Console]::Out.WriteLine('err compile ' + ($_.Exception.Message -replace "`r?`n", ' '))
+    [Console]::Out.Flush()
+    exit 2
+  }
 }
 
 $id = [Security.Principal.WindowsIdentity]::GetCurrent()

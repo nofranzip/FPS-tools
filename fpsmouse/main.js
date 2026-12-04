@@ -19,6 +19,7 @@ if (!app.requestSingleInstanceLock()) {
 let win;
 let cheats;
 let tray = null;
+let toTray = false;
 const START_HIDDEN = process.argv.includes('--hidden');
 
 // ---------- Ajustes del programa (bandeja / inicio con Windows) ----------
@@ -45,7 +46,12 @@ function autoStartActive() {
 }
 
 function showMain() {
-  if (!win || win.isDestroyed()) return;
+  // La ventana se cierra del todo al ir a la bandeja (no ocupa memoria); aquí se vuelve a crear.
+  if (!win || win.isDestroyed()) {
+    createWindow(true);
+    if (cheats) cheats.attach(win);
+    return;
+  }
   if (win.isMinimized()) win.restore();
   win.show();
   win.focus();
@@ -66,8 +72,14 @@ function buildMenus() {
   Menu.setApplicationMenu(null);
 
   if (!tray) return;
+  const sig = s ? JSON.stringify([s.runtime.auto, s.store.master, s.store.active, auto.enabled, auto.hotkey, s.engine.state, s.profiles.map((p) => p.name), settings.closeToTray, settings.autoStart]) : 'none';
+  const now = Date.now();
+  if (sig === buildMenus.lastSig && now - (buildMenus.lastTip || 0) < 10000) return;
+  const menuChanged = sig !== buildMenus.lastSig;
+  buildMenus.lastSig = sig; buildMenus.lastTip = now;
   const today = s && s.clicks ? s.clicks.today.slice(0, 5).reduce((a, b) => a + b, 0) : 0;
   tray.setToolTip('FPSmouse' + (s ? ' · ' + (s.store.master ? 'CHEATS activos' : 'CHEATS en pausa') + ' · ' + today.toLocaleString('es-CL') + ' clics hoy' : ''));
+  if (!menuChanged) return;
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Abrir FPSmouse', click: showMain },
     { label: 'Mi mouse', click: () => openView('mouse') },
@@ -87,9 +99,12 @@ function buildMenus() {
   ]));
 }
 
+let pendingView = null;
 function openView(v) {
+  const existed = win && !win.isDestroyed();
+  if (!existed) pendingView = v;
   showMain();
-  if (win && !win.isDestroyed()) win.webContents.send('app:view', v);
+  if (existed) win.webContents.send('app:view', v);
 }
 
 function createTray() {
@@ -101,7 +116,7 @@ function createTray() {
 }
 let pendingHidCallback = null;
 
-function createWindow() {
+function createWindow(showWhenReady) {
   win = new BrowserWindow({
     width: 1360,
     height: 860,
@@ -118,13 +133,18 @@ function createWindow() {
   buildMenus();
 
   win.on('page-title-updated', (e) => e.preventDefault());
-  win.once('ready-to-show', () => { if (!START_HIDDEN) win.show(); });
+  win.once('ready-to-show', () => { if (showWhenReady) { win.show(); win.focus(); } });
 
   // Cerrar = seguir en la bandeja (si está activado)
   win.on('close', (e) => {
     if (app.isQuitting || !settings.closeToTray) return;
     e.preventDefault();
-    win.hide();
+    // Cerrar la ventana de verdad: libera la memoria de la interfaz. Los atajos, CHEATS,
+    // la mira y el modo universal siguen funcionando desde el proceso principal.
+    toTray = true;
+    win.destroy();
+    win = null;
+    setTimeout(() => { try { if (global.gc) global.gc(); session.defaultSession.clearCache(); } catch {} }, 1500);
     if (!settings.trayHintShown && Notification.isSupported()) {
       new Notification({ title: 'FPSmouse sigue activo', body: 'Está en la bandeja, junto al reloj. Clic derecho en el ícono para opciones o para salir.', icon: path.join(__dirname, 'icon.png') }).show();
       settings.trayHintShown = true; saveSettings();
@@ -139,6 +159,9 @@ function createWindow() {
   });
 
   win.loadFile(APP_PAGE);
+  win.webContents.once('did-finish-load', () => {
+    if (pendingView && win && !win.isDestroyed()) { win.webContents.send('app:view', pendingView); pendingView = null; }
+  });
 
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url)) shell.openExternal(url);
@@ -151,7 +174,8 @@ function createWindow() {
   });
 
   win.on('closed', () => {
-    if (!app.isQuitting) quitApp();
+    if (!app.isQuitting && !toTray) quitApp();
+    toTray = false;
   });
 }
 
@@ -213,17 +237,24 @@ ipcMain.handle('app:settings', (_e, patch) => {
   }
   return { autoStart: autoStartActive(), closeToTray: settings.closeToTray };
 });
+ipcMain.handle('app:restart', () => { app.relaunch(); app.isQuitting = true; app.exit(0); });
 ipcMain.handle('app:open-external', (_e, url) => { if (typeof url === 'string' && /^https:\/\//i.test(url)) shell.openExternal(url); return true; });
 
 app.on('second-instance', () => showMain());
 
+loadSettings();
+app.commandLine.appendSwitch('js-flags', '--expose-gc');
+
+// FPSmouse cede CPU a los juegos: prioridad "por debajo de lo normal"
+try { require('os').setPriority(0, require('os').constants.priority.PRIORITY_BELOW_NORMAL); } catch {}
+
 app.whenReady().then(() => {
   app.setAppUserModelId('com.nova323.fpsmouse');
-  loadSettings();
   setupSession();
-  createWindow();
+  // Iniciado con Windows (--hidden): solo la bandeja, sin crear la ventana hasta que la abras
+  if (!START_HIDDEN) createWindow(true);
   cheats = new Cheats();
-  cheats.onChange = () => { clearTimeout(cheats._trayT); cheats._trayT = setTimeout(buildMenus, 300); };
+  cheats.onChange = () => { if (!cheats._trayT) cheats._trayT = setTimeout(() => { cheats._trayT = null; buildMenus(); }, 1000); };
   cheats.attach(win);
   cheats.start(win);
   createTray();

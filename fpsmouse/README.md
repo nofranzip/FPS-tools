@@ -34,7 +34,7 @@ El programa tiene cinco apartados, cada uno con su botón arriba:
 
 ## Instalar
 
-Descarga **`FPSmouse-Setup-1.2.0.exe`** desde [Releases](../../releases) e instálalo, o usa **`FPSmouse-Portable-1.2.0.exe`** sin instalar. Para que las herramientas funcionen en juegos que se ejecutan como administrador, abre FPSmouse como administrador (hay un botón en CHEATS).
+Descarga **`FPSmouse-Setup-1.3.0.exe`** desde [Releases](../../releases) e instálalo, o usa **`FPSmouse-Portable-1.3.0.exe`** sin instalar. Para que las herramientas funcionen en juegos que se ejecutan como administrador, abre FPSmouse como administrador (hay un botón en CHEATS).
 
 ## Compilar
 
@@ -52,8 +52,15 @@ makensis installer/fpsmouse.nsi   # FPSmouse-Setup.exe
 ## Cómo está hecho
 
 - **Electron** con interfaz propia. Los drivers HID de cada marca vienen de OpenMouse, compilados sin su interfaz en `mouse/mouse-core.js` (sin analíticas ni internet).
-- **Motor de entrada** (`engine/`): C# compilado al vuelo por PowerShell. Usa `SendInput` para clics y teclas, y hooks `WH_MOUSE_LL` / `WH_KEYBOARD_LL` para los botones laterales, la grabación y el contador de clics.
+- **Motor de entrada** (`engine/`): programa propio en C# (`FPSmouseEngine.exe`, se compila con `npm run engine`; si falla, se usa la versión con PowerShell). Solo mira los clics, no los movimientos del mouse, para no añadir latencia ni CPU en los juegos. Usa `SendInput` para clics y teclas, y hooks `WH_MOUSE_LL` / `WH_KEYBOARD_LL` para los botones laterales, la grabación y el contador de clics.
 - **Aim Lab** con Three.js (`cheats/vendor`, MIT), empaquetado con esbuild.
+
+## Rendimiento
+
+- Al cerrar la ventana, la interfaz se quita de la memoria; en la bandeja solo quedan los atajos, el motor y la mira.
+- Iniciado con Windows, no crea la ventana hasta que la abres.
+- Prioridad baja para no quitarle CPU a los juegos, y el temporizador de alta precisión de Windows solo se activa mientras hay algo clicando.
+- La mira es una ventana pequeña alrededor del centro, no una capa a pantalla completa.
 
 ## Licencia
 

@@ -219,6 +219,17 @@ public static class FpsEngine
 
     static int Clamp(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
+    static int timerUsers = 0;
+    static readonly object timerLock = new object();
+    static void HiResTimer(bool on)
+    {
+        lock (timerLock)
+        {
+            if (on) { if (timerUsers++ == 0) timeBeginPeriod(1); }
+            else if (timerUsers > 0) { if (--timerUsers == 0) timeEndPeriod(1); }
+        }
+    }
+
     // ---------- Ejecuciones con id (secuencias, macros por tecla) ----------
     static readonly Dictionary<string, CancelToken> runs = new Dictionary<string, CancelToken>();
 
@@ -234,6 +245,7 @@ public static class FpsEngine
         }
         Thread th = new Thread(delegate ()
         {
+            HiResTimer(true);
             Emit("run " + id + " 1");
             try
             {
@@ -249,6 +261,7 @@ public static class FpsEngine
             finally
             {
                 lock (runs) { runs.Remove(id); }
+                HiResTimer(false);
                 Emit("run " + id + " 0");
             }
         });
@@ -278,6 +291,7 @@ public static class FpsEngine
         autoToken = t;
         Thread th = new Thread(delegate ()
         {
+            HiResTimer(true);
             Emit("auto 1");
             double interval = 1000.0 / cps;
             int holdMs = Clamp(hold > 0 ? hold : 8, 1, Math.Max(1, (int)(interval / 2)));
@@ -297,7 +311,8 @@ public static class FpsEngine
                 }
             }
             if (autoToken == t) autoToken = null;
-            Emit("auto 0");
+            HiResTimer(false);
+                Emit("auto 0");
         });
         th.IsBackground = true;
         th.Priority = ThreadPriority.AboveNormal;
@@ -401,6 +416,7 @@ public static class FpsEngine
                 b.token = t;
                 Thread th = new Thread(delegate ()
                 {
+                    HiResTimer(true);
                     Emit("run " + b.id + " 1");
                     double interval = 1000.0 / b.cps;
                     int hold = Clamp((int)(interval / 3), 1, 12);
@@ -419,6 +435,7 @@ public static class FpsEngine
                         }
                     }
                     t.cancel = true;
+                    HiResTimer(false);
                     Emit("run " + b.id + " 0");
                 });
                 th.IsBackground = true;
@@ -464,6 +481,7 @@ public static class FpsEngine
         b.token = t;
         Thread th = new Thread(delegate ()
         {
+            HiResTimer(true);
             Emit("run " + b.id + " 1");
             try
             {
@@ -476,6 +494,7 @@ public static class FpsEngine
             }
             catch (Exception ex) { Emit("err " + b.id + " " + ex.Message); }
             t.cancel = true;
+            HiResTimer(false);
             Emit("run " + b.id + " 0");
         });
         th.IsBackground = true;
@@ -500,7 +519,8 @@ public static class FpsEngine
 
     static IntPtr KeyboardCallback(int nCode, IntPtr wParam, IntPtr lParam)
     {
-        if (nCode >= 0 && recording)
+        if (!recording) return CallNextHookEx(kbHandle, nCode, wParam, lParam);
+        if (nCode >= 0)
         {
             KBDLLHOOKSTRUCT k = (KBDLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(KBDLLHOOKSTRUCT));
             if ((k.flags & 0x10) == 0) // ignorar inyectadas
@@ -529,7 +549,7 @@ public static class FpsEngine
     {
         while (true)
         {
-            Thread.Sleep(250);
+            Thread.Sleep(500);
             long sum = 0;
             for (int i = 0; i < 6; i++) sum += Interlocked.Read(ref clickCounts[i]);
             if (sum != lastEmitted)
@@ -601,6 +621,10 @@ public static class FpsEngine
 
     static IntPtr HookCallback(int nCode, IntPtr wParam, IntPtr lParam)
     {
+        // Movimiento (0x200) y rueda (0x20A/0x20E) son casi todos los eventos: se dejan pasar sin
+        // leer nada, para no añadir latencia ni CPU mientras juegas.
+        int wmFast = wParam.ToInt32();
+        if (wmFast == 0x0200 || wmFast == 0x020A || wmFast == 0x020E) return CallNextHookEx(hookHandle, nCode, wParam, lParam);
         if (nCode >= 0)
         {
             MSLLHOOKSTRUCT s = (MSLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(MSLLHOOKSTRUCT));
@@ -681,7 +705,6 @@ public static class FpsEngine
     public static void Start(bool admin)
     {
         try { SetProcessDPIAware(); } catch { }
-        timeBeginPeriod(1);
         ManualResetEvent ready = new ManualResetEvent(false);
         string hookError = null;
         Thread th = new Thread(delegate ()
@@ -713,6 +736,6 @@ public static class FpsEngine
     {
         try { StopAll(); } catch { }
         if (hookThreadId != 0) PostThreadMessage(hookThreadId, 0x0012, IntPtr.Zero, IntPtr.Zero);
-        timeEndPeriod(1);
+        lock (timerLock) { if (timerUsers > 0) { timerUsers = 0; timeEndPeriod(1); } }
     }
 }

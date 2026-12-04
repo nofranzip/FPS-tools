@@ -28,13 +28,20 @@ class Engine extends EventEmitter {
       return;
     }
     this.setStatus({ state: 'starting', error: null });
-    const script = path.join(this.scriptDir(), 'engine.ps1');
+    const fs = require('fs');
+    const exe = path.join(this.scriptDir(), 'FPSmouseEngine.exe');
+    // Motor propio (liviano). Si falla, se usa la versión con PowerShell.
+    const useExe = !this.forcePs && fs.existsSync(exe);
     let proc;
     try {
-      proc = spawn('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script], {
-        windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
-      });
+      proc = useExe
+        ? spawn(exe, [], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] })
+        : spawn('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(this.scriptDir(), 'engine.ps1')], {
+          windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
+        });
+      this.usingExe = useExe;
     } catch (e) {
+      if (useExe) { this.forcePs = true; this.proc = null; this.start(); return; }
       this.setStatus({ state: 'error', error: 'No se pudo iniciar PowerShell: ' + e.message });
       return;
     }
@@ -43,10 +50,15 @@ class Engine extends EventEmitter {
     readline.createInterface({ input: proc.stdout }).on('line', (l) => this.onLine(l.trim()));
     let stderr = '';
     proc.stderr.on('data', (d) => { stderr = (stderr + d).slice(-600); });
-    proc.on('error', (e) => this.setStatus({ state: 'error', error: e.message }));
+    proc.on('error', (e) => {
+      if (useExe && !this.forcePs) { this.forcePs = true; this.proc = null; this.ready = false; this.start(); return; }
+      this.setStatus({ state: 'error', error: e.message });
+    });
     proc.on('exit', (code) => {
       this.proc = null;
+      const wasReady = this.ready;
       this.ready = false;
+      if (useExe && !wasReady && !this.stopping && !this.forcePs) { this.forcePs = true; this.start(); return; }
       this.emit('runtime-reset');
       if (this.stopping) return;
       if (code === 2) { this.setStatus({ state: 'error' }); return; } // error de compilación: no reintentar

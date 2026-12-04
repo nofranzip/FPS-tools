@@ -1,7 +1,7 @@
 {
   "name": "fpsmouse",
   "productName": "FPSmouse",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "FPSmouse: configuración de mouse y CHEATS (familia FPS tools)",
   "author": "Nova_323",
   "homepage": "https://github.com/nofranzip/FPS-tools",
@@ -11,7 +11,8 @@
     "start": "electron .",
     "bundle": "esbuild cheats/aimlab.js --bundle --format=iife --minify --target=chrome120 --outfile=cheats/aimlab.bundle.js",
     "dist": "npm run bundle && electron-builder --win dir portable --x64",
-    "core": "node mouse/build.mjs"
+    "core": "node mouse/build.mjs",
+    "engine": "cd engine && mcs -langversion:5 -target:exe -optimize+ -win32icon:../icon.ico -out:FPSmouseEngine.exe FpsEngine.cs EngineHost.cs"
   },
   "build": {
     "appId": "com.nova323.fpsmouse",

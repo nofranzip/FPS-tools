@@ -588,29 +588,41 @@ class Cheats {
   // ---------- Mira superpuesta ----------
   updateOverlay(cfg) {
     if (!cfg) {
-      if (this.overlay && !this.overlay.isDestroyed()) this.overlay.hide();
+      if (this.overlay && !this.overlay.isDestroyed()) { this.overlay.destroy(); }
+      this.overlay = null;
       this.runtime.crosshairVisible = false;
       return;
     }
+    // Ventana pequeña solo alrededor de la mira (no a pantalla completa): casi no le cuesta nada a la GPU
+    const d = screen.getPrimaryDisplay();
+    const half = Math.ceil((cfg.size + cfg.gap + cfg.thickness * 2 + 8) * 2 + 6);
+    const box = Math.max(48, Math.min(400, half * 2));
+    const bounds = {
+      x: Math.round(d.bounds.x + d.bounds.width / 2 - box / 2 + cfg.offsetX),
+      y: Math.round(d.bounds.y + d.bounds.height / 2 - box / 2 + cfg.offsetY),
+      width: box, height: box,
+    };
+    const send = { ...cfg, offsetX: 0, offsetY: 0 };
     if (!this.overlay || this.overlay.isDestroyed()) {
-      const d = screen.getPrimaryDisplay();
       this.overlay = new BrowserWindow({
-        x: d.bounds.x, y: d.bounds.y, width: d.bounds.width, height: d.bounds.height,
+        ...bounds,
         transparent: true, frame: false, resizable: false, movable: false, focusable: false,
         skipTaskbar: true, hasShadow: false, alwaysOnTop: true, show: false,
-        webPreferences: { preload: path.join(__dirname, 'crosshair-preload.js'), contextIsolation: true, sandbox: true },
+        webPreferences: { preload: path.join(__dirname, 'crosshair-preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: true, spellcheck: false },
       });
       this.overlay.setIgnoreMouseEvents(true);
       this.overlay.setAlwaysOnTop(true, 'screen-saver');
       this.overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
       this.overlay.loadFile(path.join(__dirname, 'crosshair.html'));
       this.overlay.webContents.once('did-finish-load', () => {
-        if (this.pendingCfg) { this.overlay.webContents.send('cfg', this.pendingCfg); this.overlay.showInactive(); }
+        if (this.pendingCfg && this.overlay && !this.overlay.isDestroyed()) { this.overlay.webContents.send('cfg', this.pendingCfg); this.overlay.showInactive(); }
       });
+    } else {
+      this.overlay.setBounds(bounds);
     }
-    this.pendingCfg = cfg;
+    this.pendingCfg = send;
     if (!this.overlay.webContents.isLoading()) {
-      this.overlay.webContents.send('cfg', cfg);
+      this.overlay.webContents.send('cfg', send);
       this.overlay.showInactive();
     }
     this.runtime.crosshairVisible = true;
@@ -716,7 +728,12 @@ class Cheats {
       this.apply();
       return this.universalState();
     });
-    ipcMain.handle('mouse:devices', () => listWindowsMice());
+    ipcMain.handle('mouse:devices', async () => {
+      if (this.miceCache && Date.now() - this.miceCache.t < 60000) return this.miceCache.list;
+      const list = await listWindowsMice();
+      this.miceCache = { t: Date.now(), list };
+      return list;
+    });
     ipcMain.handle('cheats:reset-clicks', (_e, scope) => {
       const z = () => [0, 0, 0, 0, 0, 0];
       if (scope === 'session') this.clicks.session = z();

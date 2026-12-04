@@ -955,7 +955,7 @@
       const times = [];
       const zone = $('[data-zone]', body), out = $('[data-zcps]', body);
       zone.addEventListener('mousedown', () => { const now = performance.now(); times.push(now); while (times.length && times[0] < now - 1000) times.shift(); out.textContent = times.length.toFixed(1); });
-      setInterval(() => { const now = performance.now(); while (times.length && times[0] < now - 1000) times.shift(); if (out.isConnected) out.textContent = times.length.toFixed(1); }, 250);
+      const zt = setInterval(() => { if (!out.isConnected) { clearInterval(zt); return; } const now = performance.now(); while (times.length && times[0] < now - 1000) times.shift(); out.textContent = times.length.toFixed(1); }, 250);
       resetBtn(foot, 'autoclicker');
     },
 

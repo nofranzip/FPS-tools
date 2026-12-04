@@ -26,6 +26,7 @@ contextBridge.exposeInMainWorld('cheats', {
   winGet: () => ipcRenderer.invoke('winmouse-get'),
   winSet: (v) => ipcRenderer.invoke('winmouse-set', v),
   appSettings: (patch) => ipcRenderer.invoke('app:settings', patch || null),
+  restartApp: () => ipcRenderer.invoke('app:restart'),
   openExternal: (url) => ipcRenderer.invoke('app:open-external', url),
   onView: (fn) => ipcRenderer.on('app:view', (_e, v) => fn(v)),
   universalGet: () => ipcRenderer.invoke('mouse:universal-get'),
