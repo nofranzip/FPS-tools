@@ -78,8 +78,10 @@ jobs:
       - name: Probar que abre (y captura)
         shell: pwsh
         run: |
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9222"
           $p = Start-Process "dist\FPSCord.exe" -PassThru
           Start-Sleep -Seconds 40
+          node scripts/ci/revisar-tema.mjs | Tee-Object dist\tema.txt
           if ($p.HasExited) { throw "FPSCord se cerró al abrir (código $($p.ExitCode))" }
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
@@ -106,7 +108,7 @@ jobs:
         run: |
           cp dist/captura.png "dist/captura-${{ steps.v.outputs.version }}.png"
           gh release view fpscord-capturas >/dev/null 2>&1 || gh release create fpscord-capturas --prerelease --title "FPSCord capturas (CI)" --notes "Capturas que saca el CI al abrir FPSCord."
-          gh release upload fpscord-capturas "dist/captura-${{ steps.v.outputs.version }}.png" dist/ram.txt --clobber
+          gh release upload fpscord-capturas "dist/captura-${{ steps.v.outputs.version }}.png" dist/ram.txt dist/tema.txt --clobber
 
       - name: Publicar release
         env:
@@ -116,9 +118,13 @@ jobs:
           NOTES="**FPSCord-Setup.exe**: instalador (se instala para tu usuario e instala WebView2 si falta).
           **.msi**: el que usa el actualizador de FPSCord.
           Basado en Dorion de SpikeHD (GPL-3.0). Detalles en fpscord/README.md."
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/FPSCord-Setup.exe dist/*.msi --clobber
-          else
-            gh release create "$TAG" dist/FPSCord-Setup.exe dist/*.msi --target "$GITHUB_SHA" \
-              --title "FPSCord ${{ steps.v.outputs.version }}" --notes "$NOTES"
-          fi
+          for intento in 1 2 3 4; do
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              gh release upload "$TAG" dist/FPSCord-Setup.exe dist/*.msi --clobber && exit 0
+            else
+              gh release create "$TAG" dist/FPSCord-Setup.exe dist/*.msi \
+                --title "FPSCord ${{ steps.v.outputs.version }}" --notes "$NOTES" && exit 0
+            fi
+            echo "Falló el intento $intento, reintento en 20 s"; sleep 20
+          done
+          exit 1

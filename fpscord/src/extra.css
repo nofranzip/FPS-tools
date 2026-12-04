@@ -173,3 +173,12 @@ button[class*="lookFilled_"][class*="colorBrand_"] {
 ::selection {
   background: rgba(63, 169, 245, 0.35);
 }
+
+/* botones principales azules aunque Discord cambie los nombres de sus variables */
+button[class*="colorBrand"]:not([class*="lookLink"]):not([class*="lookOutlined"]),
+button[class*="lookFilled"][class*="colorBrand"] {
+  background-color: #3fa9f5 !important;
+}
+button[class*="colorBrand"]:not([class*="lookLink"]):not([class*="lookOutlined"]):hover {
+  background-color: #2f95e0 !important;
+}
