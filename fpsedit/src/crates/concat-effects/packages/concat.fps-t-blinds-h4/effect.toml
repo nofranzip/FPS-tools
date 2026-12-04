@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-blinds-h4"
+name = "Persianas horizontales ×4"
+kind = "transition"
+category = "Wipe"
+order = 284
+description = "4 lamas horizontales que se abren a la vez y dejan ver la siguiente toma."
+
+[transition]
+fallback = "cross-fade"
+xfade = "vuslice"
+entry = "effect.wgsl"

@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-18"
+name = "Piel cálida"
+kind = "filter"
+category = "Portrait"
+order = 252
+description = "Look de color «Piel cálida»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

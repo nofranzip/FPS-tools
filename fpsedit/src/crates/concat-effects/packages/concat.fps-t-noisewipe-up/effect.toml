@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-noisewipe-up"
+name = "Barrido de arena ↑"
+kind = "transition"
+category = "Dissolve"
+order = 322
+description = "Un barrido hacia arriba con el borde deshecho en granos."
+
+[transition]
+fallback = "cross-fade"
+xfade = "wipeup"
+entry = "effect.wgsl"

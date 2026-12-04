@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-39"
+name = "Invertir tono"
+kind = "filter"
+category = "Color"
+order = 273
+description = "Look de color «Invertir tono»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-duo-18"
+name = "Duotono Pop"
+kind = "filter"
+category = "Color"
+order = 217
+description = "La imagen en dos colores: #ff006e en las sombras y #ffbe0b en las luces."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

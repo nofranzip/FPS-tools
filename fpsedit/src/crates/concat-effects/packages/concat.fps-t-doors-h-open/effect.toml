@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-doors-h-open"
+name = "Telón que se abre"
+kind = "transition"
+category = "Wipe"
+order = 394
+description = "Telón que se abre: la siguiente toma aparece entre dos bordes que se mueven."
+
+[transition]
+fallback = "cross-fade"
+xfade = "horzopen"
+entry = "effect.wgsl"

@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-19"
+name = "Porcelana"
+kind = "filter"
+category = "Portrait"
+order = 253
+description = "Look de color «Porcelana»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

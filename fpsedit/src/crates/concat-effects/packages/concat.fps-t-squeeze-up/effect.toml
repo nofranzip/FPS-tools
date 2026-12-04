@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-squeeze-up"
+name = "Aplastar ↑"
+kind = "transition"
+category = "Slide"
+order = 418
+description = "La toma anterior se aplasta contra un borde mientras la siguiente se estira desde el otro."
+
+[transition]
+fallback = "cross-fade"
+xfade = "squeezev"
+entry = "effect.wgsl"

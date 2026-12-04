@@ -1,0 +1,23 @@
+format = 2
+
+[effect]
+id = "concat.fps-e-thermal"
+name = "Cámara térmica"
+kind = "effect"
+category = "Stylize"
+order = 323
+intensity = "amount"
+description = "Colores de cámara de calor: azul lo frío, amarillo lo caliente."
+
+[[param]]
+key = "amount"
+label = "Cantidad"
+min = 0
+max = 100
+default = 100
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

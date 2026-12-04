@@ -1,0 +1,32 @@
+format = 2
+
+[effect]
+id = "concat.fps-e-kaleido-4"
+name = "Caleidoscopio ×4"
+kind = "effect"
+category = "Distort"
+order = 295
+intensity = "zoom"
+description = "La imagen repetida en 4 gajos de espejo alrededor del centro."
+
+[[param]]
+key = "zoom"
+label = "Zoom"
+min = 10
+max = 200
+default = 100
+step = 1
+unit = "%"
+
+[[param]]
+key = "speed"
+label = "Giro"
+min = 0
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

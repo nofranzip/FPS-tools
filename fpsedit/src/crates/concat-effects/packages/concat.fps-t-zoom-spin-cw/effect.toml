@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-zoom-spin-cw"
+name = "Zoom giratorio ↻"
+kind = "transition"
+category = "Zoom"
+order = 335
+description = "La toma anterior gira y se agranda hasta convertirse en la siguiente."
+
+[transition]
+fallback = "cross-fade"
+xfade = "zoomin"
+entry = "effect.wgsl"

@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-iris-ellipse-open"
+name = "Iris Óvalo"
+kind = "transition"
+category = "Shape"
+order = 250
+description = "La siguiente toma aparece dentro de un óvalo que crece desde el centro."
+
+[transition]
+fallback = "cross-fade"
+xfade = "circleopen"
+entry = "effect.wgsl"

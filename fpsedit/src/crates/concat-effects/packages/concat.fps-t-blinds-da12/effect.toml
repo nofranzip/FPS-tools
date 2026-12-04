@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-blinds-da12"
+name = "Persianas diagonales ↘ ×12"
+kind = "transition"
+category = "Wipe"
+order = 289
+description = "12 lamas diagonales que se abren y dejan ver la siguiente toma."
+
+[transition]
+fallback = "cross-fade"
+xfade = "diagtl"
+entry = "effect.wgsl"

@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-reveal-right"
+name = "Descubrir →"
+kind = "transition"
+category = "Slide"
+order = 240
+description = "La toma anterior se va hacia derecha y deja ver la siguiente debajo."
+
+[transition]
+fallback = "cross-fade"
+xfade = "revealright"
+entry = "effect.wgsl"

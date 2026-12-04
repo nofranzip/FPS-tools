@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-37"
+name = "Alto contraste color"
+kind = "filter"
+category = "Tone"
+order = 271
+description = "Look de color «Alto contraste color»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

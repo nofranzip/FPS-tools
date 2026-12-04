@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-15"
+name = "Expirado"
+kind = "filter"
+category = "Film"
+order = 249
+description = "Look de color «Expirado»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

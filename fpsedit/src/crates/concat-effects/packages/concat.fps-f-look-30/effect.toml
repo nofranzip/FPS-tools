@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-30"
+name = "Sueño"
+kind = "filter"
+category = "Vibe"
+order = 264
+description = "Look de color «Sueño»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

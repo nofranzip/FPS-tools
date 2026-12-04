@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-glitch-blocks"
+name = "Glitch de bloques"
+kind = "transition"
+category = "Glitch"
+order = 372
+description = "Glitch de bloques: un corte con fallas digitales."
+
+[transition]
+fallback = "cross-fade"
+xfade = "pixelize"
+entry = "effect.wgsl"

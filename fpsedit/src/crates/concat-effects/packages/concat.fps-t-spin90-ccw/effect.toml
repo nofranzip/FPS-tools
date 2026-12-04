@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-spin90-ccw"
+name = "Girar 90° ↺"
+kind = "transition"
+category = "Spin"
+order = 339
+description = "La toma anterior gira 90° y se aleja; la siguiente llega girando."
+
+[transition]
+fallback = "cross-fade"
+xfade = "fade"
+entry = "effect.wgsl"

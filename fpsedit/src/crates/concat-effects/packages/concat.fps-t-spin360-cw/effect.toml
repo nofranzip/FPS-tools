@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-spin360-cw"
+name = "Girar 360° ↻"
+kind = "transition"
+category = "Spin"
+order = 342
+description = "La toma anterior gira 360° y se aleja; la siguiente llega girando."
+
+[transition]
+fallback = "cross-fade"
+xfade = "fade"
+entry = "effect.wgsl"

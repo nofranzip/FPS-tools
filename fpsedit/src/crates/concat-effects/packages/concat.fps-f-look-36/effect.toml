@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-36"
+name = "Pastel suave"
+kind = "filter"
+category = "Tone"
+order = 270
+description = "Look de color «Pastel suave»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

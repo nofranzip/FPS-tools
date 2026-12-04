@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-map-07"
+name = "Degradado Galaxia"
+kind = "filter"
+category = "Color"
+order = 226
+description = "Las sombras, los medios y las luces llevados a tres colores: #050014, #7209b7 y #4cc9f0."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

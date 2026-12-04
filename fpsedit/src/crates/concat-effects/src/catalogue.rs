@@ -1026,12 +1026,38 @@ impl Catalogue {
     /// The packages compiled into the binary, and nothing else.
     fn compiled_in() -> Catalogue {
         let mut catalogue = Catalogue::new();
-        for (folder, manifest, fixtures, shader) in crate::builtins::BUILTIN_SOURCES {
-            let package = Package::from_sources(manifest, *fixtures, *shader)
-                .unwrap_or_else(|error| panic!("built-in package {folder}: {error}"));
+        // FPSedit: several hundred packages, each shader parsed and
+        // validated, so they are read on every core at once and added in
+        // order after.
+        let sources = crate::builtins::BUILTIN_SOURCES;
+        let threads = std::thread::available_parallelism()
+            .map_or(4, |n| n.get())
+            .clamp(1, 16);
+        let chunk = sources.len().div_ceil(threads).max(1);
+        let parsed: Vec<_> = std::thread::scope(|scope| {
+            let handles: Vec<_> = sources
+                .chunks(chunk)
+                .map(|part| {
+                    scope.spawn(move || {
+                        part.iter()
+                            .map(|(folder, manifest, fixtures, shader)| {
+                                (*folder, Package::from_sources(manifest, *fixtures, *shader))
+                            })
+                            .collect::<Vec<_>>()
+                    })
+                })
+                .collect();
+            handles
+                .into_iter()
+                .flat_map(|handle| handle.join().expect("a built-in package loader panicked"))
+                .collect()
+        });
+        for (folder, package) in parsed {
+            let package =
+                package.unwrap_or_else(|error| panic!("built-in package {folder}: {error}"));
             assert_eq!(
                 package.id(),
-                *folder,
+                folder,
                 "package folder must be named after its id"
             );
             catalogue

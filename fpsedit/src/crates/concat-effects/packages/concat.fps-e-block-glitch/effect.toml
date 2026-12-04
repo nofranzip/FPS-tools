@@ -1,0 +1,32 @@
+format = 2
+
+[effect]
+id = "concat.fps-e-block-glitch"
+name = "Glitch de bloques"
+kind = "effect"
+category = "Glitch"
+order = 277
+intensity = "amount"
+description = "Bloques del cuadro que saltan de lugar al azar, cambiando varias veces por segundo."
+
+[[param]]
+key = "amount"
+label = "Cantidad"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[[param]]
+key = "speed"
+label = "Velocidad"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

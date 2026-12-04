@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-iris-square-close"
+name = "Iris Cuadrado (cerrar)"
+kind = "transition"
+category = "Shape"
+order = 255
+description = "La toma anterior se encoge dentro de un cuadrado hasta desaparecer."
+
+[transition]
+fallback = "cross-fade"
+xfade = "circleclose"
+entry = "effect.wgsl"

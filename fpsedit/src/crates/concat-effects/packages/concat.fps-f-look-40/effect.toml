@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-40"
+name = "Mundo marciano"
+kind = "filter"
+category = "Color"
+order = 274
+description = "Look de color «Mundo marciano»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

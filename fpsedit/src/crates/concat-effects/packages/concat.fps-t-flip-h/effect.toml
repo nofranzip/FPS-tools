@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-flip-h"
+name = "Voltear horizontal"
+kind = "transition"
+category = "Spin"
+order = 344
+description = "El cuadro se da vuelta como una carta sobre su eje horizontal y muestra la siguiente toma."
+
+[transition]
+fallback = "cross-fade"
+xfade = "squeezeh"
+entry = "effect.wgsl"

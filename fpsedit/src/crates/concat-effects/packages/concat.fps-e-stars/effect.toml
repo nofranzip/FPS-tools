@@ -1,0 +1,23 @@
+format = 2
+
+[effect]
+id = "concat.fps-e-stars"
+name = "Estrellas brillantes"
+kind = "effect"
+category = "Weather"
+order = 370
+intensity = "amount"
+description = "Estrellitas que aparecen y titilan por todo el cuadro."
+
+[[param]]
+key = "amount"
+label = "Cantidad"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

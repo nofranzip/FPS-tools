@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-34"
+name = "Terror"
+kind = "filter"
+category = "Cinematic"
+order = 268
+description = "Look de color «Terror»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

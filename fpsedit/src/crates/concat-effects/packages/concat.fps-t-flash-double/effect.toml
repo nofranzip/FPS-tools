@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-flash-double"
+name = "Doble destello"
+kind = "transition"
+category = "Light"
+order = 358
+description = "Dos flashes blancos rápidos con el corte en el segundo."
+
+[transition]
+fallback = "cross-fade"
+xfade = "fadewhite"
+entry = "effect.wgsl"

@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-duo-17"
+name = "Duotono Sangre"
+kind = "filter"
+category = "Color"
+order = 216
+description = "La imagen en dos colores: #0a0000 en las sombras y #b3001b en las luces."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-map-12"
+name = "Degradado Arena"
+kind = "filter"
+category = "Color"
+order = 231
+description = "Las sombras, los medios y las luces llevados a tres colores: #2e1f0f, #c69c6d y #fff4e0."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

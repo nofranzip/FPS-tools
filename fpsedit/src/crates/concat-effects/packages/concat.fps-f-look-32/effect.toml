@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-32"
+name = "Gamer RGB"
+kind = "filter"
+category = "Vibe"
+order = 266
+description = "Look de color «Gamer RGB»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

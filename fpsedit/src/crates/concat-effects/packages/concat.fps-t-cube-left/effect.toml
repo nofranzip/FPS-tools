@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-cube-left"
+name = "Cubo ←"
+kind = "transition"
+category = "Slide"
+order = 415
+description = "La toma anterior gira como la cara de un cubo y la siguiente entra."
+
+[transition]
+fallback = "cross-fade"
+xfade = "squeezeh"
+entry = "effect.wgsl"

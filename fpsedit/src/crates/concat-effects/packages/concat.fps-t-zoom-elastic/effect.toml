@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-zoom-elastic"
+name = "Zoom elástico"
+kind = "transition"
+category = "Zoom"
+order = 337
+description = "La siguiente toma aparece pequeña en el centro y crece con un rebote elástico."
+
+[transition]
+fallback = "cross-fade"
+xfade = "fade"
+entry = "effect.wgsl"

@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-08"
+name = "Dune"
+kind = "filter"
+category = "Cinematic"
+order = 242
+description = "Look de color «Dune»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

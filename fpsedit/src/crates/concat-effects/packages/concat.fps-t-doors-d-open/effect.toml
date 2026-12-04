@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-doors-d-open"
+name = "Diagonal que se abre"
+kind = "transition"
+category = "Wipe"
+order = 396
+description = "Diagonal que se abre: la siguiente toma aparece entre dos bordes que se mueven."
+
+[transition]
+fallback = "cross-fade"
+xfade = "diagtl"
+entry = "effect.wgsl"

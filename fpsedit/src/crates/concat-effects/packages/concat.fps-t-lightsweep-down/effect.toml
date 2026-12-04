@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-lightsweep-down"
+name = "Barrido de luz ↓"
+kind = "transition"
+category = "Light"
+order = 437
+description = "Una franja de luz cruza hacia abajo y deja la siguiente toma detrás."
+
+[transition]
+fallback = "cross-fade"
+xfade = "wipedown"
+entry = "effect.wgsl"

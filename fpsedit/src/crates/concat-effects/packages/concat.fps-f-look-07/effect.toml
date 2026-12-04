@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-07"
+name = "Matrix"
+kind = "filter"
+category = "Cinematic"
+order = 241
+description = "Look de color «Matrix»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

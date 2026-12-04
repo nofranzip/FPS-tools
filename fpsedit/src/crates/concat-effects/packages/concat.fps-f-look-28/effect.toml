@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-28"
+name = "Neón Tokio"
+kind = "filter"
+category = "Space"
+order = 262
+description = "Look de color «Neón Tokio»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

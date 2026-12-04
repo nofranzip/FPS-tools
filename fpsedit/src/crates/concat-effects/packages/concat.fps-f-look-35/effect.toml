@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-35"
+name = "Apocalipsis"
+kind = "filter"
+category = "Cinematic"
+order = 269
+description = "Look de color «Apocalipsis»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

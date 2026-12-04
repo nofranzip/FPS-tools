@@ -1,0 +1,23 @@
+format = 2
+
+[effect]
+id = "concat.fps-e-old-film"
+name = "Película antigua"
+kind = "effect"
+category = "Retro"
+order = 346
+intensity = "amount"
+description = "Sepia, rayas, polvo y parpadeo de un rollo de cine viejo."
+
+[[param]]
+key = "amount"
+label = "Cantidad"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

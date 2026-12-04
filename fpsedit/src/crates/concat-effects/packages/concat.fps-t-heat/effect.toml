@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-heat"
+name = "Calor"
+kind = "transition"
+category = "Distort"
+order = 366
+description = "Calor: el cuadro se deforma, cambia de toma y vuelve a su forma."
+
+[transition]
+fallback = "cross-fade"
+xfade = "fade"
+entry = "effect.wgsl"

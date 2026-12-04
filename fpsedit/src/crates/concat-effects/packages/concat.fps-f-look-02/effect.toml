@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-02"
+name = "Invierno ártico"
+kind = "filter"
+category = "Cinematic"
+order = 236
+description = "Look de color «Invierno ártico»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

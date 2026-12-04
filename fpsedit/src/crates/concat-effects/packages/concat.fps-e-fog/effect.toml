@@ -1,0 +1,23 @@
+format = 2
+
+[effect]
+id = "concat.fps-e-fog"
+name = "Niebla"
+kind = "effect"
+category = "Weather"
+order = 371
+intensity = "amount"
+description = "Bancos de niebla que se mueven lentamente."
+
+[[param]]
+key = "amount"
+label = "Cantidad"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

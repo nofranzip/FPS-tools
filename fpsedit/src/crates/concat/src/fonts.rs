@@ -115,6 +115,13 @@ fn register_base(
         let blob = fontique::Blob::new(Arc::new(face));
         registered.extend(collection.register_fonts(blob, None));
     }
+    // FPSedit's extra faces, mapped from the fonts folder beside the program.
+    for path in concat_text::extra_font_files() {
+        if let Some(map) = concat_text::map_font(path) {
+            let blob = fontique::Blob::new(map);
+            registered.extend(collection.register_fonts(blob, None));
+        }
+    }
     let inter = registered
         .iter()
         .map(|(family, _)| *family)

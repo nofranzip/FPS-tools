@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-map-04"
+name = "Degradado Térmico suave"
+kind = "filter"
+category = "Color"
+order = 223
+description = "Las sombras, los medios y las luces llevados a tres colores: #000033, #c1121f y #fdf0d5."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

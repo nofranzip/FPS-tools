@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-split-3"
+name = "Barras ×3"
+kind = "transition"
+category = "Slide"
+order = 432
+description = "La toma anterior se parte en 3 barras que salen hacia arriba y abajo, una y una."
+
+[transition]
+fallback = "cross-fade"
+xfade = "vuslice"
+entry = "effect.wgsl"

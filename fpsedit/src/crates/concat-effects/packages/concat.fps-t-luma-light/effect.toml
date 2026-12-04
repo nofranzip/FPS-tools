@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-luma-light"
+name = "Por luces"
+kind = "transition"
+category = "Dissolve"
+order = 401
+description = "El cambio de toma sigue el brillo de la imagen."
+
+[transition]
+fallback = "cross-fade"
+xfade = "fade"
+entry = "effect.wgsl"

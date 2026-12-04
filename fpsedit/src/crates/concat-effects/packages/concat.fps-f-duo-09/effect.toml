@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-duo-09"
+name = "Duotono Café con leche"
+kind = "filter"
+category = "Color"
+order = 208
+description = "La imagen en dos colores: #2b1a10 en las sombras y #f0d9b5 en las luces."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

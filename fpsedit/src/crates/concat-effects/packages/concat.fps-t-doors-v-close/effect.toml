@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-doors-v-close"
+name = "Puertas que se cierran"
+kind = "transition"
+category = "Wipe"
+order = 393
+description = "Puertas que se cierran: la siguiente toma aparece entre dos bordes que se mueven."
+
+[transition]
+fallback = "cross-fade"
+xfade = "vertclose"
+entry = "effect.wgsl"

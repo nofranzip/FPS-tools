@@ -1,0 +1,23 @@
+format = 2
+
+[effect]
+id = "concat.fps-e-night-vision"
+name = "Visión nocturna"
+kind = "effect"
+category = "Stylize"
+order = 324
+intensity = "amount"
+description = "Verde fosforescente con grano, como unos lentes de visión nocturna."
+
+[[param]]
+key = "amount"
+label = "Cantidad"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

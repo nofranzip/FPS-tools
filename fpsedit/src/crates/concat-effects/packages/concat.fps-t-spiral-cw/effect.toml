@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-spiral-cw"
+name = "Espiral ↻"
+kind = "transition"
+category = "Wipe"
+order = 387
+description = "La siguiente toma aparece en una espiral desde el centro hacia afuera."
+
+[transition]
+fallback = "cross-fade"
+xfade = "radial"
+entry = "effect.wgsl"

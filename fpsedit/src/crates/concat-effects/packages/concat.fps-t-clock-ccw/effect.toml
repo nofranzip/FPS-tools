@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-clock-ccw"
+name = "Reloj ↺"
+kind = "transition"
+category = "Wipe"
+order = 377
+description = "Una manecilla barre el cuadro en círculo y deja la siguiente toma detrás."
+
+[transition]
+fallback = "cross-fade"
+xfade = "radial"
+entry = "effect.wgsl"

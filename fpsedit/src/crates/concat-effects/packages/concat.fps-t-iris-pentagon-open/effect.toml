@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-iris-pentagon-open"
+name = "Iris Pentágono"
+kind = "transition"
+category = "Shape"
+order = 260
+description = "La siguiente toma aparece dentro de un pentágono que crece desde el centro."
+
+[transition]
+fallback = "cross-fade"
+xfade = "circleopen"
+entry = "effect.wgsl"

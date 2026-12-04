@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-fade-ghost"
+name = "Fantasma"
+kind = "transition"
+category = "Dissolve"
+order = 442
+description = "La siguiente toma aparece como un doble desplazado que se alinea al llegar."
+
+[transition]
+fallback = "cross-fade"
+xfade = "fade"
+entry = "effect.wgsl"

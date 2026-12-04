@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-fan-top"
+name = "Abanico desde arriba"
+kind = "transition"
+category = "Wipe"
+order = 385
+description = "La siguiente toma se abre como un abanico por los dos lados a la vez."
+
+[transition]
+fallback = "cross-fade"
+xfade = "radial"
+entry = "effect.wgsl"

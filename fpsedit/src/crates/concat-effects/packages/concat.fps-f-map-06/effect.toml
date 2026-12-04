@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-map-06"
+name = "Degradado Cobre"
+kind = "filter"
+category = "Color"
+order = 225
+description = "Las sombras, los medios y las luces llevados a tres colores: #1a0f0a, #b5651d y #ffe8c2."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

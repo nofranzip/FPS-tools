@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-iris-spinsquare"
+name = "Iris Cuadrado giratorio"
+kind = "transition"
+category = "Shape"
+order = 279
+description = "Un iris con forma de cuadrado giratorio que gira mientras crece y deja ver la siguiente toma."
+
+[transition]
+fallback = "cross-fade"
+xfade = "circleopen"
+entry = "effect.wgsl"

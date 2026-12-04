@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-doors-rect-close"
+name = "Marco que se cierra"
+kind = "transition"
+category = "Wipe"
+order = 399
+description = "Marco que se cierra: la siguiente toma aparece entre dos bordes que se mueven."
+
+[transition]
+fallback = "cross-fade"
+xfade = "rectcrop"
+entry = "effect.wgsl"

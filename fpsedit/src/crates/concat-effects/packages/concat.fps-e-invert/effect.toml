@@ -1,0 +1,23 @@
+format = 2
+
+[effect]
+id = "concat.fps-e-invert"
+name = "Negativo"
+kind = "effect"
+category = "Stylize"
+order = 322
+intensity = "amount"
+description = "Los colores invertidos, como un negativo de película."
+
+[[param]]
+key = "amount"
+label = "Cantidad"
+min = 0
+max = 100
+default = 100
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

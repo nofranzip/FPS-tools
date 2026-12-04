@@ -1,0 +1,23 @@
+format = 2
+
+[effect]
+id = "concat.fps-e-solarize"
+name = "Solarizar"
+kind = "effect"
+category = "Stylize"
+order = 321
+intensity = "amount"
+description = "Las luces se invierten como en una foto revelada a la luz."
+
+[[param]]
+key = "amount"
+label = "Cantidad"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

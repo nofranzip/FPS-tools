@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-wipe-down"
+name = "Barrido ↓"
+kind = "transition"
+category = "Wipe"
+order = 202
+description = "La siguiente toma barre el cuadro hacia abajo, con borde nítido."
+
+[transition]
+fallback = "cross-fade"
+xfade = "wipedown"
+entry = "effect.wgsl"

@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-noisewipe-left"
+name = "Barrido de arena ←"
+kind = "transition"
+category = "Dissolve"
+order = 320
+description = "Un barrido hacia izquierda con el borde deshecho en granos."
+
+[transition]
+fallback = "cross-fade"
+xfade = "wipeleft"
+entry = "effect.wgsl"

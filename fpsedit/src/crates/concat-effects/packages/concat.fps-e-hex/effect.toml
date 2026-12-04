@@ -1,0 +1,23 @@
+format = 2
+
+[effect]
+id = "concat.fps-e-hex"
+name = "Mosaico hexagonal"
+kind = "effect"
+category = "Stylize"
+order = 327
+intensity = "amount"
+description = "La imagen hecha de celdas hexagonales."
+
+[[param]]
+key = "amount"
+label = "Cantidad"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

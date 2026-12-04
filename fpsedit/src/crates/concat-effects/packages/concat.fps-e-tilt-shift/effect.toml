@@ -1,0 +1,22 @@
+format = 2
+
+[effect]
+id = "concat.fps-e-tilt-shift"
+name = "Miniatura (tilt-shift)"
+kind = "effect"
+category = "Blur"
+order = 311
+intensity = "amount"
+description = "Arriba y abajo desenfocados para que la escena parezca una maqueta."
+
+[[param]]
+key = "amount"
+label = "Cantidad"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"

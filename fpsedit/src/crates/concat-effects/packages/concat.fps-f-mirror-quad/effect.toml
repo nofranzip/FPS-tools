@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-mirror-quad"
+name = "Espejo cuádruple"
+kind = "filter"
+category = "Distort"
+order = 303
+description = "Espejo cuádruple: una mitad del cuadro reflejada sobre la otra."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

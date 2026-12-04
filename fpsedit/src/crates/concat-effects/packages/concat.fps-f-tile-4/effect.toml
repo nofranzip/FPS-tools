@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-tile-4"
+name = "Mosaico 4×4"
+kind = "filter"
+category = "Distort"
+order = 306
+description = "La imagen repetida en una cuadrícula de 4 por 4."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

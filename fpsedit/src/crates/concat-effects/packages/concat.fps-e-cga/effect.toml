@@ -1,0 +1,23 @@
+format = 2
+
+[effect]
+id = "concat.fps-e-cga"
+name = "CGA"
+kind = "effect"
+category = "Retro"
+order = 344
+intensity = "amount"
+description = "La paleta de cuatro colores de los primeros PC: negro, cian, magenta y blanco."
+
+[[param]]
+key = "amount"
+label = "Cantidad"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

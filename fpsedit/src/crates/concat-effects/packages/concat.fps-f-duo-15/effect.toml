@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-duo-15"
+name = "Duotono Oro viejo"
+kind = "filter"
+category = "Color"
+order = 214
+description = "La imagen en dos colores: #1c1404 en las sombras y #e8c170 en las luces."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

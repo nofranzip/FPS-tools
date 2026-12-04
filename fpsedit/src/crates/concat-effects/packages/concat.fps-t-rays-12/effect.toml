@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-rays-12"
+name = "Rayos ×12"
+kind = "transition"
+category = "Wipe"
+order = 390
+description = "12 rayos que giran desde el centro y descubren la siguiente toma."
+
+[transition]
+fallback = "cross-fade"
+xfade = "radial"
+entry = "effect.wgsl"

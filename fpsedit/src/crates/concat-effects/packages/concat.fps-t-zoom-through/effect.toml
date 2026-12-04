@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-zoom-through"
+name = "Atravesar"
+kind = "transition"
+category = "Zoom"
+order = 332
+description = "Entra de cabeza en la toma anterior y sale ya en la siguiente."
+
+[transition]
+fallback = "cross-fade"
+xfade = "zoomin"
+entry = "effect.wgsl"

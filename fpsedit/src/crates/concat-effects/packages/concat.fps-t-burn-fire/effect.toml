@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-burn-fire"
+name = "Quemar"
+kind = "transition"
+category = "Dissolve"
+order = 326
+description = "La toma anterior se quema desde manchas que crecen, con un borde que brilla."
+
+[transition]
+fallback = "cross-fade"
+xfade = "dissolve"
+entry = "effect.wgsl"

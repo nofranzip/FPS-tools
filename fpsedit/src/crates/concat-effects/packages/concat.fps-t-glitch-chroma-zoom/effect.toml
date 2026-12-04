@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-glitch-chroma-zoom"
+name = "Zoom cromático"
+kind = "transition"
+category = "Glitch"
+order = 376
+description = "Zoom cromático: un corte con fallas digitales."
+
+[transition]
+fallback = "cross-fade"
+xfade = "pixelize"
+entry = "effect.wgsl"

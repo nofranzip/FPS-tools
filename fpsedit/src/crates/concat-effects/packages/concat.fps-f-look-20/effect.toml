@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-20"
+name = "Durazno"
+kind = "filter"
+category = "Portrait"
+order = 254
+description = "Look de color «Durazno»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

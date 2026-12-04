@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-smoke-7"
+name = "Humo"
+kind = "transition"
+category = "Dissolve"
+order = 324
+description = "La siguiente toma aparece entre nubes de humo."
+
+[transition]
+fallback = "cross-fade"
+xfade = "dissolve"
+entry = "effect.wgsl"

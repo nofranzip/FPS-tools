@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-fade-gray"
+name = "Fundido en gris"
+kind = "transition"
+category = "Dissolve"
+order = 440
+description = "La toma anterior pierde el color, se funde con la siguiente y el color vuelve."
+
+[transition]
+fallback = "cross-fade"
+xfade = "fadegrays"
+entry = "effect.wgsl"

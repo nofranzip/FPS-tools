@@ -1,0 +1,22 @@
+format = 2
+
+[effect]
+id = "concat.fps-e-soft-glow"
+name = "Resplandor suave"
+kind = "effect"
+category = "Light"
+order = 341
+intensity = "amount"
+description = "Las luces se derraman en un brillo suave y soñador."
+
+[[param]]
+key = "amount"
+label = "Cantidad"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"

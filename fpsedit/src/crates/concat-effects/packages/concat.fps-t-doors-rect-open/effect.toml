@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-doors-rect-open"
+name = "Marco que se abre"
+kind = "transition"
+category = "Wipe"
+order = 398
+description = "Marco que se abre: la siguiente toma aparece entre dos bordes que se mueven."
+
+[transition]
+fallback = "cross-fade"
+xfade = "rectcrop"
+entry = "effect.wgsl"

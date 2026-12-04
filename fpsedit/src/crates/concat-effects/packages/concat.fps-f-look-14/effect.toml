@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-14"
+name = "Cine viejo"
+kind = "filter"
+category = "Film"
+order = 248
+description = "Look de color «Cine viejo»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-06"
+name = "Western"
+kind = "filter"
+category = "Cinematic"
+order = 240
+description = "Look de color «Western»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

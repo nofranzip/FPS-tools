@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-push-up"
+name = "Empujar ↑"
+kind = "transition"
+category = "Slide"
+order = 231
+description = "La siguiente toma empuja a la anterior fuera del cuadro hacia arriba."
+
+[transition]
+fallback = "cross-fade"
+xfade = "slideup"
+entry = "effect.wgsl"

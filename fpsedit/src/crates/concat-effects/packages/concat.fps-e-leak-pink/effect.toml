@@ -1,0 +1,22 @@
+format = 2
+
+[effect]
+id = "concat.fps-e-leak-pink"
+name = "Fuga de luz rosa"
+kind = "effect"
+category = "Light"
+order = 333
+intensity = "amount"
+description = "Manchas de luz que entran por un borde y se mueven despacio, como en una cámara vieja."
+
+[[param]]
+key = "amount"
+label = "Cantidad"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"

@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-duo-05"
+name = "Duotono Cian y magenta"
+kind = "filter"
+category = "Color"
+order = 204
+description = "La imagen en dos colores: #0a2a6a en las sombras y #ff3df2 en las luces."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-noise-8"
+name = "Disolver píxeles 8px"
+kind = "transition"
+category = "Dissolve"
+order = 316
+description = "La siguiente toma aparece en bloques de 8 píxeles al azar."
+
+[transition]
+fallback = "cross-fade"
+xfade = "dissolve"
+entry = "effect.wgsl"

@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-noise-1"
+name = "Disolver granulado"
+kind = "transition"
+category = "Dissolve"
+order = 313
+description = "La siguiente toma aparece en bloques de 1 píxeles al azar."
+
+[transition]
+fallback = "cross-fade"
+xfade = "dissolve"
+entry = "effect.wgsl"

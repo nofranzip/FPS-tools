@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-map-08"
+name = "Degradado Retro sunset"
+kind = "filter"
+category = "Color"
+order = 227
+description = "Las sombras, los medios y las luces llevados a tres colores: #2b0f54, #ff2e63 y #ffd460."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

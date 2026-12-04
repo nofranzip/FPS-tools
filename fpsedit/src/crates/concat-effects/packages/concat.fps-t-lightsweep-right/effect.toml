@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-lightsweep-right"
+name = "Barrido de luz →"
+kind = "transition"
+category = "Light"
+order = 435
+description = "Una franja de luz cruza hacia derecha y deja la siguiente toma detrás."
+
+[transition]
+fallback = "cross-fade"
+xfade = "wiperight"
+entry = "effect.wgsl"

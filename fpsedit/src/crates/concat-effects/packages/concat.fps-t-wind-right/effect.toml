@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-wind-right"
+name = "Viento →"
+kind = "transition"
+category = "Wipe"
+order = 408
+description = "La toma anterior se deshace en hilos que el viento arrastra hacia derecha."
+
+[transition]
+fallback = "cross-fade"
+xfade = "hrwind"
+entry = "effect.wgsl"

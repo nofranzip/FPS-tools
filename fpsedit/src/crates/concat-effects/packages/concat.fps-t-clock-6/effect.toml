@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-clock-6"
+name = "Reloj desde las 6"
+kind = "transition"
+category = "Wipe"
+order = 379
+description = "Una manecilla barre el cuadro en círculo y deja la siguiente toma detrás."
+
+[transition]
+fallback = "cross-fade"
+xfade = "radial"
+entry = "effect.wgsl"

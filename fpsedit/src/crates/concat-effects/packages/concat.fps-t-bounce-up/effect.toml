@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-bounce-up"
+name = "Rebote ↑"
+kind = "transition"
+category = "Slide"
+order = 247
+description = "La siguiente toma entra hacia arriba, se pasa un poco y vuelve con rebote."
+
+[transition]
+fallback = "cross-fade"
+xfade = "coverup"
+entry = "effect.wgsl"

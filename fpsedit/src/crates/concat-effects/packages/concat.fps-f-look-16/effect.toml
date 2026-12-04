@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-16"
+name = "Cruzado"
+kind = "filter"
+category = "Film"
+order = 250
+description = "Look de color «Cruzado»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

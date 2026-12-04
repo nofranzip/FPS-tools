@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-23"
+name = "Playa"
+kind = "filter"
+category = "Scenery"
+order = 257
+description = "Look de color «Playa»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

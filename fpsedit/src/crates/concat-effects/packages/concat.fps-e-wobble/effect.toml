@@ -1,0 +1,31 @@
+format = 2
+
+[effect]
+id = "concat.fps-e-wobble"
+name = "Balanceo"
+kind = "effect"
+category = "Shake"
+order = 353
+intensity = "amount"
+description = "El cuadro se inclina de un lado a otro, como en un barco."
+
+[[param]]
+key = "amount"
+label = "Cantidad"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[[param]]
+key = "speed"
+label = "Velocidad"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"

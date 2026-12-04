@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-33"
+name = "Minecraft"
+kind = "filter"
+category = "Vibe"
+order = 267
+description = "Look de color «Minecraft»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

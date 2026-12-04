@@ -1,0 +1,23 @@
+format = 2
+
+[effect]
+id = "concat.fps-e-sepia-tone"
+name = "Sepia"
+kind = "effect"
+category = "Retro"
+order = 349
+intensity = "amount"
+description = "Tonos cafés de una fotografía antigua."
+
+[[param]]
+key = "amount"
+label = "Cantidad"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

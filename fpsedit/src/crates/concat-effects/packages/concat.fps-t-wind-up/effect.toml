@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-wind-up"
+name = "Viento ↑"
+kind = "transition"
+category = "Wipe"
+order = 411
+description = "La toma anterior se deshace en hilos que el viento arrastra hacia arriba."
+
+[transition]
+fallback = "cross-fade"
+xfade = "vuwind"
+entry = "effect.wgsl"

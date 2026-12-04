@@ -1,0 +1,23 @@
+format = 2
+
+[effect]
+id = "concat.fps-e-digital-noise"
+name = "Ruido digital"
+kind = "effect"
+category = "Glitch"
+order = 279
+intensity = "amount"
+description = "Bloques de ruido de colores encima de la imagen."
+
+[[param]]
+key = "amount"
+label = "Cantidad"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

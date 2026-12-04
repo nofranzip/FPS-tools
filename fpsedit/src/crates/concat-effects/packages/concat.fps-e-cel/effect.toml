@@ -1,0 +1,23 @@
+format = 2
+
+[effect]
+id = "concat.fps-e-cel"
+name = "Dibujo animado"
+kind = "effect"
+category = "Stylize"
+order = 317
+intensity = "amount"
+description = "Colores en pocas capas planas, como un dibujo animado."
+
+[[param]]
+key = "amount"
+label = "Cantidad"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

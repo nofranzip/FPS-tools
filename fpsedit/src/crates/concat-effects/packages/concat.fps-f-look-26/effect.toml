@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-26"
+name = "Desierto de Atacama"
+kind = "filter"
+category = "Scenery"
+order = 260
+description = "Look de color «Desierto de Atacama»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-04"
+name = "Blockbuster"
+kind = "filter"
+category = "Cinematic"
+order = 238
+description = "Look de color «Blockbuster»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

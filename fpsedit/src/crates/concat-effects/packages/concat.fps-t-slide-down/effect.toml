@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-slide-down"
+name = "Deslizar ↓"
+kind = "transition"
+category = "Slide"
+order = 228
+description = "La siguiente toma entra deslizándose hacia abajo por encima de la anterior."
+
+[transition]
+fallback = "cross-fade"
+xfade = "slidedown"
+entry = "effect.wgsl"

@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-split-2"
+name = "Barras ×2"
+kind = "transition"
+category = "Slide"
+order = 431
+description = "La toma anterior se parte en 2 barras que salen hacia arriba y abajo, una y una."
+
+[transition]
+fallback = "cross-fade"
+xfade = "vuslice"
+entry = "effect.wgsl"

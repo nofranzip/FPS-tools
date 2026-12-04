@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-iris-diamond-open"
+name = "Iris Rombo"
+kind = "transition"
+category = "Shape"
+order = 252
+description = "La siguiente toma aparece dentro de un rombo que crece desde el centro."
+
+[transition]
+fallback = "cross-fade"
+xfade = "circleopen"
+entry = "effect.wgsl"

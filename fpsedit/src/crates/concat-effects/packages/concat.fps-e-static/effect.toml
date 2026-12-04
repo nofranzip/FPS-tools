@@ -1,0 +1,23 @@
+format = 2
+
+[effect]
+id = "concat.fps-e-static"
+name = "Estática de TV"
+kind = "effect"
+category = "Retro"
+order = 348
+intensity = "amount"
+description = "Nieve de televisor sin señal mezclada con la imagen."
+
+[[param]]
+key = "amount"
+label = "Cantidad"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

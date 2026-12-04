@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-22"
+name = "Café"
+kind = "filter"
+category = "Food"
+order = 256
+description = "Look de color «Café»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

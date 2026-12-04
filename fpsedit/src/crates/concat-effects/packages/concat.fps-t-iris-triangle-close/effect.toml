@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-iris-triangle-close"
+name = "Iris Triángulo (cerrar)"
+kind = "transition"
+category = "Shape"
+order = 259
+description = "La toma anterior se encoge dentro de un triángulo hasta desaparecer."
+
+[transition]
+fallback = "cross-fade"
+xfade = "circleclose"
+entry = "effect.wgsl"

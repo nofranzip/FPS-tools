@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-tile-2"
+name = "Mosaico 2×2"
+kind = "filter"
+category = "Distort"
+order = 304
+description = "La imagen repetida en una cuadrícula de 2 por 2."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

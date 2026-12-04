@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-21"
+name = "Comida rica"
+kind = "filter"
+category = "Food"
+order = 255
+description = "Look de color «Comida rica»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

@@ -1,0 +1,22 @@
+format = 2
+
+[effect]
+id = "concat.fps-e-spin-blur"
+name = "Desenfoque giratorio"
+kind = "effect"
+category = "Blur"
+order = 308
+intensity = "amount"
+description = "Un desenfoque en círculos alrededor del centro."
+
+[[param]]
+key = "amount"
+label = "Cantidad"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"

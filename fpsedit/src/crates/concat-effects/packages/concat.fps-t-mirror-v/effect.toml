@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-mirror-v"
+name = "Espejo vertical"
+kind = "transition"
+category = "Distort"
+order = 430
+description = "La imagen se dobla en espejo por la mitad y se despliega en la siguiente toma."
+
+[transition]
+fallback = "cross-fade"
+xfade = "fade"
+entry = "effect.wgsl"

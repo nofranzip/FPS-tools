@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-31"
+name = "Melancolía"
+kind = "filter"
+category = "Vibe"
+order = 265
+description = "Look de color «Melancolía»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

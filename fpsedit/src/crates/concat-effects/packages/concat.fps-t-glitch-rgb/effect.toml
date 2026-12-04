@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-glitch-rgb"
+name = "Glitch RGB"
+kind = "transition"
+category = "Glitch"
+order = 371
+description = "Glitch RGB: un corte con fallas digitales."
+
+[transition]
+fallback = "cross-fade"
+xfade = "pixelize"
+entry = "effect.wgsl"

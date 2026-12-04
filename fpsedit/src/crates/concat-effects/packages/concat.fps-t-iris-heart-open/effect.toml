@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-iris-heart-open"
+name = "Iris Corazón"
+kind = "transition"
+category = "Shape"
+order = 270
+description = "La siguiente toma aparece dentro de un corazón que crece desde el centro."
+
+[transition]
+fallback = "cross-fade"
+xfade = "circleopen"
+entry = "effect.wgsl"

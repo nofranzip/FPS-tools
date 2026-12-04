@@ -540,6 +540,11 @@ impl Fonts {
         for face in BUNDLED.iter().chain(BASE_FONTS.iter()) {
             db.load_font_data(face.to_vec());
         }
+        // FPSedit: the extra faces that ship as files beside the program,
+        // read from disk as they are needed rather than embedded.
+        for path in extra_font_files() {
+            let _ = db.load_font_file(path);
+        }
         for face in SCRIPT_FALLBACKS {
             db.load_font_source(fontdb::Source::Binary(Arc::new(face)));
         }
@@ -571,6 +576,62 @@ impl Fonts {
     pub fn families(&self) -> Vec<String> {
         family_names(&self.db)
     }
+}
+
+/// FPSedit: the font files that ship beside the program, in a `fonts`
+/// folder next to the executable (and, for a build run from its source
+/// tree, `fpsedit/fonts-extra`), plus any folder `FPSEDIT_FONTS` names.
+/// Looked for once; a missing folder is no fonts, not an error.
+pub fn extra_font_files() -> &'static [std::path::PathBuf] {
+    static FILES: std::sync::OnceLock<Vec<std::path::PathBuf>> = std::sync::OnceLock::new();
+    FILES.get_or_init(|| {
+        let mut dirs = Vec::new();
+        if let Some(dir) = std::env::var_os("FPSEDIT_FONTS") {
+            dirs.push(std::path::PathBuf::from(dir));
+        }
+        if let Ok(exe) = std::env::current_exe()
+            && let Some(dir) = exe.parent()
+        {
+            dirs.push(dir.join("fonts"));
+        }
+        dirs.push(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../fonts-extra"));
+        let mut files = Vec::new();
+        for dir in dirs {
+            collect_fonts(&dir, &mut files, 0);
+            if !files.is_empty() {
+                break;
+            }
+        }
+        files.sort();
+        files
+    })
+}
+
+fn collect_fonts(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>, depth: u32) {
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            if depth < 2 {
+                collect_fonts(&path, out, depth + 1);
+            }
+        } else if path
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| e.eq_ignore_ascii_case("ttf") || e.eq_ignore_ascii_case("otf"))
+        {
+            out.push(path);
+        }
+    }
+}
+
+/// An extra font file mapped from disk, for a font collection that wants
+/// the bytes: the pages are read when a glyph is drawn, not at start.
+pub fn map_font(path: &std::path::Path) -> Option<Arc<memmap2::Mmap>> {
+    let file = std::fs::File::open(path).ok()?;
+    // SAFETY: the fonts folder belongs to the program's install; a file
+    // changed under the map is a font drawn wrong, as with any mapped font.
+    unsafe { memmap2::Mmap::map(&file) }.ok().map(Arc::new)
 }
 
 /// The families a font file carries - one for a face, several for a

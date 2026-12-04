@@ -1,0 +1,23 @@
+format = 2
+
+[effect]
+id = "concat.fps-e-polar"
+name = "Planeta pequeño"
+kind = "effect"
+category = "Distort"
+order = 291
+intensity = "amount"
+description = "La imagen enrollada en círculo, como un mundo diminuto."
+
+[[param]]
+key = "amount"
+label = "Cantidad"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

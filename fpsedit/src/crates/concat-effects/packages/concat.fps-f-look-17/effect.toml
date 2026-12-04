@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-17"
+name = "Vlog limpio"
+kind = "filter"
+category = "Everyday"
+order = 251
+description = "Look de color «Vlog limpio»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

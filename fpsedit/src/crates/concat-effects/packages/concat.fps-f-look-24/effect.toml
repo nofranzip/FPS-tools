@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-24"
+name = "Montaña"
+kind = "filter"
+category = "Scenery"
+order = 258
+description = "Look de color «Montaña»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

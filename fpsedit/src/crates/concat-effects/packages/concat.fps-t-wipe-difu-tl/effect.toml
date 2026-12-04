@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-wipe-difu-tl"
+name = "Barrido difuminado ↖"
+kind = "transition"
+category = "Wipe"
+order = 223
+description = "La siguiente toma barre el cuadro hacia arriba-izquierda, con un borde muy difuminado."
+
+[transition]
+fallback = "cross-fade"
+xfade = "wipetl"
+entry = "effect.wgsl"

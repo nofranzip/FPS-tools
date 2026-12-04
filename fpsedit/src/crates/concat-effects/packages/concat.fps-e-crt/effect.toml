@@ -1,0 +1,23 @@
+format = 2
+
+[effect]
+id = "concat.fps-e-crt"
+name = "Televisor CRT"
+kind = "effect"
+category = "Retro"
+order = 342
+intensity = "amount"
+description = "Pantalla curva con líneas de barrido y el brillo de un tubo viejo."
+
+[[param]]
+key = "amount"
+label = "Cantidad"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

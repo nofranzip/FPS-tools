@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-tile-3"
+name = "Mosaico 3×3"
+kind = "filter"
+category = "Distort"
+order = 305
+description = "La imagen repetida en una cuadrícula de 3 por 3."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-iris-octagon-open"
+name = "Iris Octágono"
+kind = "transition"
+category = "Shape"
+order = 264
+description = "La siguiente toma aparece dentro de un octágono que crece desde el centro."
+
+[transition]
+fallback = "cross-fade"
+xfade = "circleopen"
+entry = "effect.wgsl"

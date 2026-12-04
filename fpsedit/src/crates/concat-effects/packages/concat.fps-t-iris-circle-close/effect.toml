@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-iris-circle-close"
+name = "Iris Círculo (cerrar)"
+kind = "transition"
+category = "Shape"
+order = 249
+description = "La toma anterior se encoge dentro de un círculo hasta desaparecer."
+
+[transition]
+fallback = "cross-fade"
+xfade = "circleclose"
+entry = "effect.wgsl"

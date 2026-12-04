@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-grid-square-rand-6"
+name = "Cuadros que crecen al azar ×6"
+kind = "transition"
+category = "Pattern"
+order = 298
+description = "El cuadro se divide en 6 filas de celdas que pasan a la siguiente toma al azar."
+
+[transition]
+fallback = "cross-fade"
+xfade = "dissolve"
+entry = "effect.wgsl"

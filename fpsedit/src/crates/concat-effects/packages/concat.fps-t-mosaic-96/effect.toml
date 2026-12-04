@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-mosaic-96"
+name = "Mosaico 96px"
+kind = "transition"
+category = "Dissolve"
+order = 424
+description = "La imagen se pixela hasta bloques de 96 píxeles, cambia de toma y se vuelve a enfocar."
+
+[transition]
+fallback = "cross-fade"
+xfade = "pixelize"
+entry = "effect.wgsl"

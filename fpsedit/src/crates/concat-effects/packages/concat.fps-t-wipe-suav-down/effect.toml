@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-wipe-suav-down"
+name = "Barrido suave ↓"
+kind = "transition"
+category = "Wipe"
+order = 210
+description = "La siguiente toma barre el cuadro hacia abajo, con borde suave."
+
+[transition]
+fallback = "cross-fade"
+xfade = "wipedown"
+entry = "effect.wgsl"

@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-duo-10"
+name = "Duotono Neón verde"
+kind = "filter"
+category = "Color"
+order = 209
+description = "La imagen en dos colores: #001a0a en las sombras y #39ff14 en las luces."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

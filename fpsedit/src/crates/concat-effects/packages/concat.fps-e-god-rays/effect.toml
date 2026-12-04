@@ -1,0 +1,22 @@
+format = 2
+
+[effect]
+id = "concat.fps-e-god-rays"
+name = "Rayos de luz"
+kind = "effect"
+category = "Light"
+order = 337
+intensity = "amount"
+description = "Haces de luz que bajan desde arriba a través de la escena."
+
+[[param]]
+key = "amount"
+label = "Cantidad"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"

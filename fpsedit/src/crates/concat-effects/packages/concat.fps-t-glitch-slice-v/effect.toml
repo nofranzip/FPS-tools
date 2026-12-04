@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-glitch-slice-v"
+name = "Glitch de columnas"
+kind = "transition"
+category = "Glitch"
+order = 370
+description = "Glitch de columnas: un corte con fallas digitales."
+
+[transition]
+fallback = "cross-fade"
+xfade = "pixelize"
+entry = "effect.wgsl"

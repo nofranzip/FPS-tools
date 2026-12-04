@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-iris-diamond-close"
+name = "Iris Rombo (cerrar)"
+kind = "transition"
+category = "Shape"
+order = 253
+description = "La toma anterior se encoge dentro de un rombo hasta desaparecer."
+
+[transition]
+fallback = "cross-fade"
+xfade = "circleclose"
+entry = "effect.wgsl"

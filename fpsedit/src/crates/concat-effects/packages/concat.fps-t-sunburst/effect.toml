@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-sunburst"
+name = "Estallido solar"
+kind = "transition"
+category = "Wipe"
+order = 391
+description = "Rayos que nacen del centro y se abren hacia los bordes."
+
+[transition]
+fallback = "cross-fade"
+xfade = "radial"
+entry = "effect.wgsl"

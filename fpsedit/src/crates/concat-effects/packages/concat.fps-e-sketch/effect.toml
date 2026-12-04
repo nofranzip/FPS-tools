@@ -1,0 +1,23 @@
+format = 2
+
+[effect]
+id = "concat.fps-e-sketch"
+name = "Boceto a lápiz"
+kind = "effect"
+category = "Stylize"
+order = 313
+intensity = "amount"
+description = "La imagen dibujada a lápiz sobre papel blanco."
+
+[[param]]
+key = "amount"
+label = "Cantidad"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

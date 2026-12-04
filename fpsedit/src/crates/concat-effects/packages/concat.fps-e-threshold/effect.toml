@@ -1,0 +1,23 @@
+format = 2
+
+[effect]
+id = "concat.fps-e-threshold"
+name = "Blanco y negro puro"
+kind = "effect"
+category = "Stylize"
+order = 320
+intensity = "amount"
+description = "Cada punto, blanco o negro según su brillo."
+
+[[param]]
+key = "amount"
+label = "Cantidad"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

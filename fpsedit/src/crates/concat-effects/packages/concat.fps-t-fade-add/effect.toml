@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-fade-add"
+name = "Fundido aditivo"
+kind = "transition"
+category = "Light"
+order = 441
+description = "Las dos tomas se suman a la luz en el medio, como en una exposición doble."
+
+[transition]
+fallback = "cross-fade"
+xfade = "fade"
+entry = "effect.wgsl"

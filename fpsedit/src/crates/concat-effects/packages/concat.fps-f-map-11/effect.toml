@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-map-11"
+name = "Degradado Rosa chicle"
+kind = "filter"
+category = "Color"
+order = 230
+description = "Las sombras, los medios y las luces llevados a tres colores: #3d0a2a, #ff5ca8 y #fff0f6."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

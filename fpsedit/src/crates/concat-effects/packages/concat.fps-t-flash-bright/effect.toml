@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-flash-bright"
+name = "Flash fotográfico"
+kind = "transition"
+category = "Light"
+order = 357
+description = "La toma anterior se llena de un color y la siguiente sale de él."
+
+[transition]
+fallback = "cross-fade"
+xfade = "fadewhite"
+entry = "effect.wgsl"

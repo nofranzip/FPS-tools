@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-spin180-ccw"
+name = "Girar 180° ↺"
+kind = "transition"
+category = "Spin"
+order = 341
+description = "La toma anterior gira 180° y se aleja; la siguiente llega girando."
+
+[transition]
+fallback = "cross-fade"
+xfade = "fade"
+entry = "effect.wgsl"

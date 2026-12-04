@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-blur-fuerte"
+name = "Desenfocar fuerte"
+kind = "transition"
+category = "Dissolve"
+order = 426
+description = "La imagen se desenfoca, cambia de toma y se vuelve a enfocar."
+
+[transition]
+fallback = "cross-fade"
+xfade = "hblur"
+entry = "effect.wgsl"

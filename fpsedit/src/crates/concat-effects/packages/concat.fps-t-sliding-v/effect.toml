@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-sliding-v"
+name = "Compuertas"
+kind = "transition"
+category = "Slide"
+order = 421
+description = "La toma anterior se parte por la mitad y cada mitad se va hacia su lado, con la siguiente acercándose detrás."
+
+[transition]
+fallback = "cross-fade"
+xfade = "horzopen"
+entry = "effect.wgsl"

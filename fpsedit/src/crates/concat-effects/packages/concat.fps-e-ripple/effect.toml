@@ -1,0 +1,23 @@
+format = 2
+
+[effect]
+id = "concat.fps-e-ripple"
+name = "Ondas"
+kind = "effect"
+category = "Distort"
+order = 285
+intensity = "amount"
+description = "Ondas circulares que salen del centro como en el agua."
+
+[[param]]
+key = "amount"
+label = "Cantidad"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

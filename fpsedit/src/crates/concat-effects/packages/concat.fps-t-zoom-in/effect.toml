@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-zoom-in"
+name = "Zoom adentro"
+kind = "transition"
+category = "Zoom"
+order = 330
+description = "La toma anterior se agranda hacia el espectador mientras se funde con la siguiente."
+
+[transition]
+fallback = "cross-fade"
+xfade = "zoomin"
+entry = "effect.wgsl"

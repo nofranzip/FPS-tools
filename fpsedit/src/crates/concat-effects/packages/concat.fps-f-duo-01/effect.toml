@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-duo-01"
+name = "Duotono Azul y rosa"
+kind = "filter"
+category = "Color"
+order = 200
+description = "La imagen en dos colores: #1b1464 en las sombras y #ff6fb5 en las luces."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

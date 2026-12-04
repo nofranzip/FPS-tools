@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-bounce-left"
+name = "Rebote ←"
+kind = "transition"
+category = "Slide"
+order = 243
+description = "La siguiente toma entra hacia izquierda, se pasa un poco y vuelve con rebote."
+
+[transition]
+fallback = "cross-fade"
+xfade = "coverleft"
+entry = "effect.wgsl"

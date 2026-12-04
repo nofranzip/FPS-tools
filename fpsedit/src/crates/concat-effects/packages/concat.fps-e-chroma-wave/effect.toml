@@ -1,0 +1,23 @@
+format = 2
+
+[effect]
+id = "concat.fps-e-chroma-wave"
+name = "Onda cromática"
+kind = "effect"
+category = "Glitch"
+order = 281
+intensity = "amount"
+description = "Una onda que recorre el cuadro y separa los colores a su paso."
+
+[[param]]
+key = "amount"
+label = "Cantidad"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

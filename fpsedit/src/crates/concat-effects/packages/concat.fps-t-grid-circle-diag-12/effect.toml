@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-grid-circle-diag-12"
+name = "Burbujas en diagonal ×12"
+kind = "transition"
+category = "Pattern"
+order = 307
+description = "El cuadro se divide en 12 filas de celdas que pasan a la siguiente toma en diagonal."
+
+[transition]
+fallback = "cross-fade"
+xfade = "dissolve"
+entry = "effect.wgsl"

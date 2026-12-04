@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-zoom-out"
+name = "Zoom afuera"
+kind = "transition"
+category = "Zoom"
+order = 331
+description = "La siguiente toma llega desde muy cerca y se aleja hasta su tamaño."
+
+[transition]
+fallback = "cross-fade"
+xfade = "fade"
+entry = "effect.wgsl"

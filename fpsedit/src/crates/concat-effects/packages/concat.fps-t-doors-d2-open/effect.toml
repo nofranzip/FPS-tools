@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-doors-d2-open"
+name = "Diagonal inversa"
+kind = "transition"
+category = "Wipe"
+order = 397
+description = "Diagonal inversa: la siguiente toma aparece entre dos bordes que se mueven."
+
+[transition]
+fallback = "cross-fade"
+xfade = "diagtr"
+entry = "effect.wgsl"

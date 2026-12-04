@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-luma-to-light"
+name = "Desde lo claro"
+kind = "transition"
+category = "Dissolve"
+order = 403
+description = "El cambio de toma sigue el brillo de la imagen."
+
+[transition]
+fallback = "cross-fade"
+xfade = "fade"
+entry = "effect.wgsl"

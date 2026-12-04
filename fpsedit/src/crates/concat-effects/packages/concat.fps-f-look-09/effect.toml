@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-09"
+name = "Neo noir"
+kind = "filter"
+category = "Cinematic"
+order = 243
+description = "Look de color «Neo noir»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

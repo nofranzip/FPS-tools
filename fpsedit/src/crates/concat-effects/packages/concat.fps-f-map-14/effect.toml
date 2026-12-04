@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-map-14"
+name = "Degradado Lava"
+kind = "filter"
+category = "Color"
+order = 233
+description = "Las sombras, los medios y las luces llevados a tres colores: #0d0000, #ff3c00 y #ffe066."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

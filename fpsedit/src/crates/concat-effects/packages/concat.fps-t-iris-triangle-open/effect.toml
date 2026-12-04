@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-iris-triangle-open"
+name = "Iris Triángulo"
+kind = "transition"
+category = "Shape"
+order = 258
+description = "La siguiente toma aparece dentro de un triángulo que crece desde el centro."
+
+[transition]
+fallback = "cross-fade"
+xfade = "circleopen"
+entry = "effect.wgsl"

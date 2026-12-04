@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-wipe-suav-right"
+name = "Barrido suave →"
+kind = "transition"
+category = "Wipe"
+order = 208
+description = "La siguiente toma barre el cuadro hacia derecha, con borde suave."
+
+[transition]
+fallback = "cross-fade"
+xfade = "wiperight"
+entry = "effect.wgsl"

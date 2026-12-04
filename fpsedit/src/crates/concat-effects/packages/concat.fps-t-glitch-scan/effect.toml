@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-glitch-scan"
+name = "Barrido de TV"
+kind = "transition"
+category = "Glitch"
+order = 374
+description = "Barrido de TV: un corte con fallas digitales."
+
+[transition]
+fallback = "cross-fade"
+xfade = "pixelize"
+entry = "effect.wgsl"

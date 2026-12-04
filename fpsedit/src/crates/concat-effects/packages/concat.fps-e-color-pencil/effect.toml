@@ -1,0 +1,23 @@
+format = 2
+
+[effect]
+id = "concat.fps-e-color-pencil"
+name = "Lápices de colores"
+kind = "effect"
+category = "Stylize"
+order = 330
+intensity = "amount"
+description = "Trazos de colores sobre papel, con los bordes marcados."
+
+[[param]]
+key = "amount"
+label = "Cantidad"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

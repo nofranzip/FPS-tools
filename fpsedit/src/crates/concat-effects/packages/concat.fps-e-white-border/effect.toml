@@ -1,0 +1,23 @@
+format = 2
+
+[effect]
+id = "concat.fps-e-white-border"
+name = "Borde blanco"
+kind = "effect"
+category = "Frame"
+order = 361
+intensity = "amount"
+description = "Un marco blanco alrededor, como una foto impresa."
+
+[[param]]
+key = "amount"
+label = "Cantidad"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

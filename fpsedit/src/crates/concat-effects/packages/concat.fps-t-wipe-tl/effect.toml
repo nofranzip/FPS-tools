@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-wipe-tl"
+name = "Barrido ↖"
+kind = "transition"
+category = "Wipe"
+order = 207
+description = "La siguiente toma barre el cuadro hacia arriba-izquierda, con borde nítido."
+
+[transition]
+fallback = "cross-fade"
+xfade = "wipetl"
+entry = "effect.wgsl"

@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-iris-plus-close"
+name = "Iris Cruz (cerrar)"
+kind = "transition"
+category = "Shape"
+order = 273
+description = "La toma anterior se encoge dentro de un cruz hasta desaparecer."
+
+[transition]
+fallback = "cross-fade"
+xfade = "circleclose"
+entry = "effect.wgsl"

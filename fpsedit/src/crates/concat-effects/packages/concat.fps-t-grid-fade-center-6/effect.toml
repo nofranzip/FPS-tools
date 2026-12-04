@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-grid-fade-center-6"
+name = "Cuadros que se funden desde el centro ×6"
+kind = "transition"
+category = "Pattern"
+order = 296
+description = "El cuadro se divide en 6 filas de celdas que pasan a la siguiente toma desde el centro."
+
+[transition]
+fallback = "cross-fade"
+xfade = "dissolve"
+entry = "effect.wgsl"

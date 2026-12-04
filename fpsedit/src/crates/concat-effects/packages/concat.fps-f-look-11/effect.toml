@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-11"
+name = "Polaroid"
+kind = "filter"
+category = "Film"
+order = 245
+description = "Look de color «Polaroid»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

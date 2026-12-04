@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-10"
+name = "Documental"
+kind = "filter"
+category = "Cinematic"
+order = 244
+description = "Look de color «Documental»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

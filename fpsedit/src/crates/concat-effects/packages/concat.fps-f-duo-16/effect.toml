@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-duo-16"
+name = "Duotono Hielo"
+kind = "filter"
+category = "Color"
+order = 215
+description = "La imagen en dos colores: #0d1b2a en las sombras y #e0fbfc en las luces."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

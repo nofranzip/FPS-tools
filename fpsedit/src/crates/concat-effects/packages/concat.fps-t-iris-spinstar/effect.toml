@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-iris-spinstar"
+name = "Iris Estrella giratoria"
+kind = "transition"
+category = "Shape"
+order = 278
+description = "Un iris con forma de estrella giratoria que gira mientras crece y deja ver la siguiente toma."
+
+[transition]
+fallback = "cross-fade"
+xfade = "circleopen"
+entry = "effect.wgsl"

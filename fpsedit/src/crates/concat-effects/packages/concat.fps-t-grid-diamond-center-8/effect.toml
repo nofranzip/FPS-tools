@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-grid-diamond-center-8"
+name = "Rombos desde el centro ×8"
+kind = "transition"
+category = "Pattern"
+order = 312
+description = "El cuadro se divide en 8 filas de celdas que pasan a la siguiente toma desde el centro."
+
+[transition]
+fallback = "cross-fade"
+xfade = "dissolve"
+entry = "effect.wgsl"

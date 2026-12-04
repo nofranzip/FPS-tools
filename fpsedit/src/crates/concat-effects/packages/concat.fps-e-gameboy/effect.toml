@@ -1,0 +1,23 @@
+format = 2
+
+[effect]
+id = "concat.fps-e-gameboy"
+name = "Game Boy"
+kind = "effect"
+category = "Retro"
+order = 343
+intensity = "amount"
+description = "Cuatro tonos de verde y píxeles grandes, como la consola portátil."
+
+[[param]]
+key = "amount"
+label = "Cantidad"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

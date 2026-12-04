@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-glitch-slice-h"
+name = "Glitch de cortes"
+kind = "transition"
+category = "Glitch"
+order = 369
+description = "Glitch de cortes: un corte con fallas digitales."
+
+[transition]
+fallback = "cross-fade"
+xfade = "pixelize"
+entry = "effect.wgsl"

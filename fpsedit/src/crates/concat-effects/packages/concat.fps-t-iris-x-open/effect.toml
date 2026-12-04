@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-iris-x-open"
+name = "Iris Equis"
+kind = "transition"
+category = "Shape"
+order = 274
+description = "La siguiente toma aparece dentro de un equis que crece desde el centro."
+
+[transition]
+fallback = "cross-fade"
+xfade = "circleopen"
+entry = "effect.wgsl"

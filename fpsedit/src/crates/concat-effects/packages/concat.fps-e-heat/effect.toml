@@ -1,0 +1,23 @@
+format = 2
+
+[effect]
+id = "concat.fps-e-heat"
+name = "Calor del asfalto"
+kind = "effect"
+category = "Distort"
+order = 289
+intensity = "amount"
+description = "La imagen tiembla como el aire sobre el pavimento caliente."
+
+[[param]]
+key = "amount"
+label = "Cantidad"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-duo-08"
+name = "Duotono Lavanda"
+kind = "filter"
+category = "Color"
+order = 207
+description = "La imagen en dos colores: #2b1e4f en las sombras y #e3d1ff en las luces."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

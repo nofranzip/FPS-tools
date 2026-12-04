@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-clock-double"
+name = "Reloj doble"
+kind = "transition"
+category = "Wipe"
+order = 381
+description = "Una manecilla barre el cuadro en círculo y deja la siguiente toma detrás."
+
+[transition]
+fallback = "cross-fade"
+xfade = "radial"
+entry = "effect.wgsl"

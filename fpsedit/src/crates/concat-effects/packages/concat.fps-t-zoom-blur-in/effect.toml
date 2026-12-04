@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-zoom-blur-in"
+name = "Zoom borroso adentro"
+kind = "transition"
+category = "Zoom"
+order = 333
+description = "Un zoom con desenfoque de movimiento hacia el centro que cambia de toma en el punto más rápido."
+
+[transition]
+fallback = "cross-fade"
+xfade = "zoomin"
+entry = "effect.wgsl"

@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-grid-circle-rand-12"
+name = "Burbujas al azar ×12"
+kind = "transition"
+category = "Pattern"
+order = 305
+description = "El cuadro se divide en 12 filas de celdas que pasan a la siguiente toma al azar."
+
+[transition]
+fallback = "cross-fade"
+xfade = "dissolve"
+entry = "effect.wgsl"

@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-map-05"
+name = "Degradado Selva"
+kind = "filter"
+category = "Color"
+order = 224
+description = "Las sombras, los medios y las luces llevados a tres colores: #081c15, #52b788 y #d8f3dc."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

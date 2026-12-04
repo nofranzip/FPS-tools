@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-duo-06"
+name = "Duotono Naranja y azul"
+kind = "filter"
+category = "Color"
+order = 205
+description = "La imagen en dos colores: #0a1f44 en las sombras y #ffa62b en las luces."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

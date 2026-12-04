@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-stripes-h12"
+name = "Franjas horizontales ×12"
+kind = "transition"
+category = "Slide"
+order = 405
+description = "12 franjas que entran desde lados opuestos, una y una."
+
+[transition]
+fallback = "cross-fade"
+xfade = "hlslice"
+entry = "effect.wgsl"

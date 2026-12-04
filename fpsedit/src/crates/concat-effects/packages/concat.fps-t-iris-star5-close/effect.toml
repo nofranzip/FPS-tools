@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-iris-star5-close"
+name = "Iris Estrella (cerrar)"
+kind = "transition"
+category = "Shape"
+order = 267
+description = "La toma anterior se encoge dentro de un estrella hasta desaparecer."
+
+[transition]
+fallback = "cross-fade"
+xfade = "circleclose"
+entry = "effect.wgsl"

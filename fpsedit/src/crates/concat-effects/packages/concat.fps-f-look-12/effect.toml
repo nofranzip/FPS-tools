@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-12"
+name = "Kodachrome"
+kind = "filter"
+category = "Film"
+order = 246
+description = "Look de color «Kodachrome»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

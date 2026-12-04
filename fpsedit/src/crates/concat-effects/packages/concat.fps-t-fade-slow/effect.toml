@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-fade-slow"
+name = "Fundido lento"
+kind = "transition"
+category = "Dissolve"
+order = 439
+description = "Un fundido que se toma su tiempo al principio y al final."
+
+[transition]
+fallback = "cross-fade"
+xfade = "fadeslow"
+entry = "effect.wgsl"

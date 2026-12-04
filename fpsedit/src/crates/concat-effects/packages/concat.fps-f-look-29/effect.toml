@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-29"
+name = "Miami"
+kind = "filter"
+category = "Vibe"
+order = 263
+description = "Look de color «Miami»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

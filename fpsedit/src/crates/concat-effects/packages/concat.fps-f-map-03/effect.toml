@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-map-03"
+name = "Degradado Vapor"
+kind = "filter"
+category = "Color"
+order = 222
+description = "Las sombras, los medios y las luces llevados a tres colores: #240046, #ff4d6d y #ffd6ff."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

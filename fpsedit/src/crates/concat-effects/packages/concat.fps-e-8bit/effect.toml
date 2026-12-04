@@ -1,0 +1,23 @@
+format = 2
+
+[effect]
+id = "concat.fps-e-8bit"
+name = "8 bits"
+kind = "effect"
+category = "Retro"
+order = 345
+intensity = "amount"
+description = "Píxeles grandes y pocos colores, como un juego de los 80."
+
+[[param]]
+key = "amount"
+label = "Cantidad"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

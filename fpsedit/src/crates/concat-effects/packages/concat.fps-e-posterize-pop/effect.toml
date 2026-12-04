@@ -1,0 +1,23 @@
+format = 2
+
+[effect]
+id = "concat.fps-e-posterize-pop"
+name = "Pop art"
+kind = "effect"
+category = "Stylize"
+order = 331
+intensity = "amount"
+description = "Colores planos y saturados, al estilo de los carteles pop."
+
+[[param]]
+key = "amount"
+label = "Cantidad"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

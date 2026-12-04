@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-push-right"
+name = "Empujar →"
+kind = "transition"
+category = "Slide"
+order = 225
+description = "La siguiente toma empuja a la anterior fuera del cuadro hacia derecha."
+
+[transition]
+fallback = "cross-fade"
+xfade = "slideright"
+entry = "effect.wgsl"

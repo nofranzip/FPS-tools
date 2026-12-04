@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-map-01"
+name = "Degradado Fuego"
+kind = "filter"
+category = "Color"
+order = 220
+description = "Las sombras, los medios y las luces llevados a tres colores: #100000, #d62828 y #fcbf49."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

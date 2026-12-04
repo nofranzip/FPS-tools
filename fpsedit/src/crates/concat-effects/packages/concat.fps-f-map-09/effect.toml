@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-map-09"
+name = "Degradado Glaciar"
+kind = "filter"
+category = "Color"
+order = 228
+description = "Las sombras, los medios y las luces llevados a tres colores: #02111b, #3f88c5 y #f2f7f2."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

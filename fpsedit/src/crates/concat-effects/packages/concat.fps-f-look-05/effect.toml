@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-05"
+name = "Thriller"
+kind = "filter"
+category = "Cinematic"
+order = 239
+description = "Look de color «Thriller»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

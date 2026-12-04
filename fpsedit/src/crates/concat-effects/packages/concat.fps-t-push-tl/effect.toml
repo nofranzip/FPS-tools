@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-push-tl"
+name = "Empujar ↖"
+kind = "transition"
+category = "Slide"
+order = 239
+description = "La siguiente toma empuja a la anterior fuera del cuadro hacia arriba-izquierda."
+
+[transition]
+fallback = "cross-fade"
+xfade = "slideleft"
+entry = "effect.wgsl"

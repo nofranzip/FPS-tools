@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-duo-07"
+name = "Duotono Menta"
+kind = "filter"
+category = "Color"
+order = 206
+description = "La imagen en dos colores: #103b3a en las sombras y #aef5d8 en las luces."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-iris-star5-open"
+name = "Iris Estrella"
+kind = "transition"
+category = "Shape"
+order = 266
+description = "La siguiente toma aparece dentro de un estrella que crece desde el centro."
+
+[transition]
+fallback = "cross-fade"
+xfade = "circleopen"
+entry = "effect.wgsl"

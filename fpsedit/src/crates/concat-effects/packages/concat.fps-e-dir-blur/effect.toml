@@ -1,0 +1,22 @@
+format = 2
+
+[effect]
+id = "concat.fps-e-dir-blur"
+name = "Desenfoque direccional"
+kind = "effect"
+category = "Blur"
+order = 309
+intensity = "amount"
+description = "Un barrido de movimiento de lado a lado."
+
+[[param]]
+key = "amount"
+label = "Cantidad"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"

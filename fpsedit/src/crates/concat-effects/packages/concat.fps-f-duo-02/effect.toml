@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-duo-02"
+name = "Duotono Morado y amarillo"
+kind = "filter"
+category = "Color"
+order = 201
+description = "La imagen en dos colores: #2d0a4e en las sombras y #ffd23f en las luces."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

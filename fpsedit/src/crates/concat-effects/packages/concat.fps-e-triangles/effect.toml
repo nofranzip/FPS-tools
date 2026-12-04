@@ -1,0 +1,23 @@
+format = 2
+
+[effect]
+id = "concat.fps-e-triangles"
+name = "Mosaico de triángulos"
+kind = "effect"
+category = "Stylize"
+order = 328
+intensity = "amount"
+description = "La imagen hecha de triángulos de un solo color."
+
+[[param]]
+key = "amount"
+label = "Cantidad"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

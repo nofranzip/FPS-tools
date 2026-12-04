@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-kaleido-6"
+name = "Caleidoscopio ×6"
+kind = "transition"
+category = "Distort"
+order = 427
+description = "La imagen se vuelve un caleidoscopio que gira, y de él sale la siguiente toma."
+
+[transition]
+fallback = "cross-fade"
+xfade = "fade"
+entry = "effect.wgsl"

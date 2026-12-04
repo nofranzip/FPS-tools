@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-map-15"
+name = "Degradado Pastel"
+kind = "filter"
+category = "Color"
+order = 234
+description = "Las sombras, los medios y las luces llevados a tres colores: #6d597a, #e56b6f y #eaac8b."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

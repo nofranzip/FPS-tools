@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-iris-circle-open"
+name = "Iris Círculo"
+kind = "transition"
+category = "Shape"
+order = 248
+description = "La siguiente toma aparece dentro de un círculo que crece desde el centro."
+
+[transition]
+fallback = "cross-fade"
+xfade = "circleopen"
+entry = "effect.wgsl"

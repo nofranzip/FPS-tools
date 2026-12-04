@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-mirror-top"
+name = "Espejo arriba"
+kind = "filter"
+category = "Distort"
+order = 301
+description = "Espejo arriba: una mitad del cuadro reflejada sobre la otra."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-38"
+name = "Mate"
+kind = "filter"
+category = "Tone"
+order = 272
+description = "Look de color «Mate»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

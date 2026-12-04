@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-03"
+name = "Bóveda"
+kind = "filter"
+category = "Cinematic"
+order = 237
+description = "Look de color «Bóveda»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

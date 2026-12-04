@@ -1,0 +1,22 @@
+format = 2
+
+[effect]
+id = "concat.fps-e-vblur"
+name = "Desenfoque vertical"
+kind = "effect"
+category = "Blur"
+order = 310
+intensity = "amount"
+description = "Un barrido de movimiento de arriba a abajo."
+
+[[param]]
+key = "amount"
+label = "Cantidad"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"

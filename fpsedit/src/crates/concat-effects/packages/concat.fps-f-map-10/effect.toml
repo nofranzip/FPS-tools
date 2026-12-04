@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-map-10"
+name = "Degradado Toxic"
+kind = "filter"
+category = "Color"
+order = 229
+description = "Las sombras, los medios y las luces llevados a tres colores: #0b090a, #70e000 y #f4ff7a."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

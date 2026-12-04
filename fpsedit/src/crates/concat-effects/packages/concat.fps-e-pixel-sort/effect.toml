@@ -1,0 +1,23 @@
+format = 2
+
+[effect]
+id = "concat.fps-e-pixel-sort"
+name = "Píxeles arrastrados"
+kind = "effect"
+category = "Glitch"
+order = 282
+intensity = "amount"
+description = "Las zonas claras se arrastran hacia abajo como en un glitch de píxeles ordenados."
+
+[[param]]
+key = "amount"
+label = "Cantidad"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

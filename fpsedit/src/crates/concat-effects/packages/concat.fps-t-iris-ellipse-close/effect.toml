@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-iris-ellipse-close"
+name = "Iris Óvalo (cerrar)"
+kind = "transition"
+category = "Shape"
+order = 251
+description = "La toma anterior se encoge dentro de un óvalo hasta desaparecer."
+
+[transition]
+fallback = "cross-fade"
+xfade = "circleclose"
+entry = "effect.wgsl"

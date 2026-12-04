@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-duo-20"
+name = "Duotono Uva"
+kind = "filter"
+category = "Color"
+order = 219
+description = "La imagen en dos colores: #1a0526 en las sombras y #c77dff en las luces."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

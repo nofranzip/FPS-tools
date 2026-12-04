@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-mirror-left"
+name = "Espejo izquierda"
+kind = "filter"
+category = "Distort"
+order = 299
+description = "Espejo izquierda: una mitad del cuadro reflejada sobre la otra."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

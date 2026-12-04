@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-13"
+name = "Fuji verde"
+kind = "filter"
+category = "Film"
+order = 247
+description = "Look de color «Fuji verde»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

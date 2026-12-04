@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-25"
+name = "Bosque húmedo"
+kind = "filter"
+category = "Scenery"
+order = 259
+description = "Look de color «Bosque húmedo»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

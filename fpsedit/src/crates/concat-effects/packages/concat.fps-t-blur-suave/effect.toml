@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-blur-suave"
+name = "Desenfocar suave"
+kind = "transition"
+category = "Dissolve"
+order = 425
+description = "La imagen se desenfoca, cambia de toma y se vuelve a enfocar."
+
+[transition]
+fallback = "cross-fade"
+xfade = "hblur"
+entry = "effect.wgsl"

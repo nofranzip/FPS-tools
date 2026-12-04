@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-27"
+name = "Ciudad nocturna"
+kind = "filter"
+category = "Space"
+order = 261
+description = "Look de color «Ciudad nocturna»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

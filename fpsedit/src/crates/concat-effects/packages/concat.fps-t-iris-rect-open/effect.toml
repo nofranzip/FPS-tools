@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-iris-rect-open"
+name = "Iris Rectángulo"
+kind = "transition"
+category = "Shape"
+order = 256
+description = "La siguiente toma aparece dentro de un rectángulo que crece desde el centro."
+
+[transition]
+fallback = "cross-fade"
+xfade = "circleopen"
+entry = "effect.wgsl"

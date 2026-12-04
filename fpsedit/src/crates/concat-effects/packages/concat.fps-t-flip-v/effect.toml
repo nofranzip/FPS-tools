@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-flip-v"
+name = "Voltear vertical"
+kind = "transition"
+category = "Spin"
+order = 345
+description = "El cuadro se da vuelta como una carta sobre su eje vertical y muestra la siguiente toma."
+
+[transition]
+fallback = "cross-fade"
+xfade = "squeezev"
+entry = "effect.wgsl"

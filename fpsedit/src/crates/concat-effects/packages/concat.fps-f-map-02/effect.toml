@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-map-02"
+name = "Degradado Aurora"
+kind = "filter"
+category = "Color"
+order = 221
+description = "Las sombras, los medios y las luces llevados a tres colores: #03071e, #2ec4b6 y #e0ff4f."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

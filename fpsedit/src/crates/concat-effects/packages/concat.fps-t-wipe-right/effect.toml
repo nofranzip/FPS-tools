@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-wipe-right"
+name = "Barrido →"
+kind = "transition"
+category = "Wipe"
+order = 200
+description = "La siguiente toma barre el cuadro hacia derecha, con borde nítido."
+
+[transition]
+fallback = "cross-fade"
+xfade = "wiperight"
+entry = "effect.wgsl"

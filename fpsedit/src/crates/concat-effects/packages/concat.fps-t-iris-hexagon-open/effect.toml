@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-iris-hexagon-open"
+name = "Iris Hexágono"
+kind = "transition"
+category = "Shape"
+order = 262
+description = "La siguiente toma aparece dentro de un hexágono que crece desde el centro."
+
+[transition]
+fallback = "cross-fade"
+xfade = "circleopen"
+entry = "effect.wgsl"

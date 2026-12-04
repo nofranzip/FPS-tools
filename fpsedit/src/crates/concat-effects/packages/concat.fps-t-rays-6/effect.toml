@@ -1,0 +1,14 @@
+format = 2
+
+[effect]
+id = "concat.fps-t-rays-6"
+name = "Rayos ×6"
+kind = "transition"
+category = "Wipe"
+order = 389
+description = "6 rayos que giran desde el centro y descubren la siguiente toma."
+
+[transition]
+fallback = "cross-fade"
+xfade = "radial"
+entry = "effect.wgsl"

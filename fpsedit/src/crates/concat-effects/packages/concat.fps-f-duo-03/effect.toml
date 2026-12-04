@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-duo-03"
+name = "Duotono Verde y crema"
+kind = "filter"
+category = "Color"
+order = 202
+description = "La imagen en dos colores: #0b3d2e en las sombras y #f4ecd0 en las luces."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

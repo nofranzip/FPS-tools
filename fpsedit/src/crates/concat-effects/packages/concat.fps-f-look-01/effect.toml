@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.fps-f-look-01"
+name = "Verano dorado"
+kind = "filter"
+category = "Cinematic"
+order = 235
+description = "Look de color «Verano dorado»."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"
