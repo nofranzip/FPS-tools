@@ -467,7 +467,7 @@ export component FpsWorkspace inherits Rectangle {
         root.inspector-dismissed = true;
     }
     /// The Tools menu beside the rail.
-    property <bool> tools-open;
+    in-out property <bool> tools-open;
     /// A tool that works on the selected clip shows its settings after.
     function clip-tool() {
         root.inspector-dismissed = false;
