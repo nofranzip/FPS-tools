@@ -32,6 +32,8 @@ except ImportError:
     psutil = None
 
 import capture
+import covers
+import gamescan
 import discord_link
 import media
 import overlay
@@ -43,7 +45,7 @@ if IS_WIN:
     import winreg
 
 APP_NAME = "FPSgames"
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 BASE_DIR = getattr(sys, "_MEIPASS", None) or os.path.dirname(os.path.abspath(__file__))
 if IS_WIN:
     DATA_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "FPSgames")
@@ -58,7 +60,7 @@ HIGH_PERF_GUID = "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c"
 NEVER_CLOSE = {"obs64.exe", "obs32.exe", "steam.exe", "epicgameslauncher.exe", "fpsgames.exe", "explorer.exe"}
 
 DEFAULT_CONFIG = {
-    "favorites": [], "hidden": [], "manual": [], "covers": {}, "playtime": {}, "last_played": {},
+    "favorites": [], "hidden": [], "shown": [], "manual": [], "covers": {}, "playtime": {}, "last_played": {},
     "settings": {
         "game_mode": True, "power_plan": True, "high_priority": True,
         "close_apps": True, "apps_to_close": ["OneDrive.exe", "msedge.exe", "Teams.exe"], "reopen_apps": True,
@@ -67,7 +69,9 @@ DEFAULT_CONFIG = {
         "music_mode": False, "music_corner": "arriba-der",
         "stream_mode": False, "twitch_channel": "", "chat_url": "", "chat_corner": "abajo-izq",
         "discord_rpc": False, "discord_app_id": "", "discord_server_id": "",
-        "ui_mode": "auto",        # auto = ventana propia y, si falla, ventana del navegador | navegador
+        "ui_mode": "auto",
+        "game_folders": [],       # carpetas extra donde buscar juegos (sueltos, piratas, etc.)
+        "covers_online": True,    # bajar portadas de internet (lo unico que se baja para la biblioteca)        # auto = ventana propia y, si falla, ventana del navegador | navegador
     },
     "profile": {"name": "", "bio": "", "avatar": "", "banner": "", "color": "#8b7bff",
                 "since": 0, "fav_game": "", "want": []},
@@ -327,6 +331,10 @@ class App:
         self.rpc = _safe("discord", lambda: discord_link.RichPresence(lambda: self.settings),
                          _Nada(status="apagado", set_game=lambda n: None))
         self.widget = discord_link.ServerWidget()
+        self.covers = covers.Covers(DATA_DIR)
+        self.start_apps = []
+        self.appx = []
+        self.scanning = False
         if not self.cfg.data["profile"].get("since"):
             self.cfg.data["profile"]["since"] = int(time.time())
             self.cfg.save()
@@ -354,17 +362,51 @@ class App:
         self.toasts.append(msg)
         self.ov.flash(msg)
 
-    def scan(self):
+    def _manual_games(self):
+        out = []
+        for m in self.cfg.data["manual"]:
+            launch = m.get("launch") or m.get("exe")
+            out.append({"id": m["id"], "name": m["name"], "source": "manual",
+                        "dir": m.get("dir") or (os.path.dirname(launch) if launch and not launch.startswith("shell:") else None),
+                        "launch": launch, "pfn": m.get("pfn"), "cover": None, "hero": None})
+        return out
+
+    def scan(self, wait=False):
+        """Steam/Epic/GOG al tiro; el resto (Xbox, otros clientes, juegos sueltos) en segundo plano."""
         if self.demo:
             import demo as demo_mod
-            found = demo_mod.games()
-        else:
-            found = detect_steam() + detect_epic() + detect_gog()
-        for m in self.cfg.data["manual"]:
-            found.append({"id": m["id"], "name": m["name"], "source": "manual",
-                          "dir": os.path.dirname(m["exe"]), "launch": m["exe"], "cover": None, "hero": None})
-        self.games = {g["id"]: g for g in found}
+            self.games = {g["id"]: g for g in demo_mod.games() + self._manual_games()}
+            return len(self.games)
+        quick = detect_steam() + detect_epic() + detect_gog()
+        self.games = {g["id"]: g for g in quick + self._manual_games()}
+        t = threading.Thread(target=self._scan_more, args=(quick,), daemon=True)
+        t.start()
+        if wait:
+            t.join()
         return len(self.games)
+
+    def _scan_more(self, quick):
+        if self.scanning:
+            return
+        self.scanning = True
+        try:
+            extra, apps = gamescan.detect_all([g["dir"] for g in quick], self.settings.get("game_folders", []))
+            self.start_apps = apps
+            print(f"[juegos] {len(quick)} de Steam/Epic/GOG + {len(extra)} de otros lados", flush=True)
+            games = {g["id"]: g for g in quick + extra + self._manual_games()}
+            self.games = games
+        except Exception:
+            import traceback
+            print("[juegos] fallo la busqueda extra:\n" + traceback.format_exc(), flush=True)
+        finally:
+            self.scanning = False
+            self.covers.rev += 1
+        self.fetch_covers()
+
+    def fetch_covers(self, force=False):
+        if self.demo or not self.settings.get("covers_online", True):
+            return
+        self.covers.request(list(self.games.values()), force=force)
 
     # ---------------------------------------------------- textos overlay
     def perf_text(self):
@@ -513,14 +555,15 @@ class App:
         self.ui_seen = time.time()
         c = self.cfg.data
         out = []
-        for g in self.games.values():
-            cover = c["covers"].get(g["id"]) or g.get("cover")
+        for g in list(self.games.values()):
+            not_game = self.covers.kind(g["id"]) == "app" and g["id"] not in c.get("shown", [])
             out.append({"id": g["id"], "name": g["name"], "source": g["source"],
-                        "cover": bool(cover and os.path.isfile(cover)),
-                        "hero": bool(g.get("hero") and os.path.isfile(g["hero"])),
-                        "fav": g["id"] in c["favorites"], "hidden": g["id"] in c["hidden"],
+                        "cover": bool(self.image_path(g["id"], "cover")),
+                        "hero": bool(self.image_path(g["id"], "hero")),
+                        "fav": g["id"] in c["favorites"], "hidden": g["id"] in c["hidden"] or not_game,
+                        "app": not_game,
                         "playtime": c["playtime"].get(g["id"], 0), "last": c["last_played"].get(g["id"], 0)})
-        return {"games": out, "playing": self.active}
+        return {"games": out, "playing": self.active, "rev": self.covers.rev, "scanning": self.scanning}
 
     def api_play(self, a):
         g = self.games.get(a.get("id"))
@@ -533,11 +576,10 @@ class App:
         if not self.demo:
             target = g["launch"]
             try:
-                if target.startswith(("steam://", "com.epicgames")):
-                    if IS_WIN:
-                        os.startfile(target)
-                    else:
-                        subprocess.Popen(["xdg-open", target])
+                if IS_WIN:
+                    gamescan.launch_target(target)
+                elif target.startswith(("steam://", "com.epicgames")):
+                    subprocess.Popen(["xdg-open", target])
                 else:
                     subprocess.Popen([target], cwd=os.path.dirname(target) or None)
             except OSError as e:
@@ -548,8 +590,16 @@ class App:
         return {"ok": True, "msg": f"Abriendo {g['name']}" + (" · Modo juego activado" if on else "")}
 
     def api_toggle(self, a):
-        lst = self.cfg.data["favorites" if a.get("what") == "fav" else "hidden"]
         gid = a.get("id")
+        c = self.cfg.data
+        if a.get("what") != "fav" and self.covers.kind(gid) == "app":
+            shown = c.setdefault("shown", [])         # programa marcado por Steam: mostrar/ocultar a mano
+            shown.remove(gid) if gid in shown else shown.append(gid)
+            if gid in c["hidden"]:
+                c["hidden"].remove(gid)
+            self.cfg.save()
+            return {"ok": True}
+        lst = c["favorites" if a.get("what") == "fav" else "hidden"]
         lst.remove(gid) if gid in lst else lst.append(gid)
         self.cfg.save()
         return {"ok": True}
@@ -573,17 +623,63 @@ class App:
             return None
         return winui.open_file(title, filters)
 
-    def api_add(self, _):
-        exe = self._pick_file("Elige el juego", [("Programas", "*.exe"), ("Todos los archivos", "*.*")])
-        if not exe:
-            return {"ok": False}
-        name = os.path.splitext(os.path.basename(exe))[0]
-        gid = "manual:" + hashlib.md5(exe.lower().encode()).hexdigest()[:10]
+    def api_apps(self, _):
+        """Apps del menu Inicio (incluye Microsoft Store) para agregar a mano."""
+        if not self.start_apps and IS_WIN and not self.demo:
+            self.start_apps = gamescan.start_apps()
+        have = {g.get("launch") for g in self.games.values()}
+        junk = re.compile(r"(uninstall|desinstalar|readme|help|ayuda|manual|website|sitio web|license|licencia|"
+                          r"settings|configuraci|\.url$|\.txt$|\.pdf$|\.html?$)", re.I)
+        out = []
+        for a in self.start_apps:
+            name, aid = a.get("Name", ""), a.get("AppID", "")
+            if not name or junk.search(name) or junk.search(aid):
+                continue
+            out.append({"name": name, "appid": aid, "store": "!" in aid and "\\" not in aid,
+                        "added": f"shell:AppsFolder\\{aid}" in have})
+        out.sort(key=lambda x: x["name"].lower())
+        return {"apps": out}
+
+    def _add_manual(self, name, launch, gdir=None, pfn=None):
+        gid = "manual:" + hashlib.md5(launch.lower().encode()).hexdigest()[:10]
         if not any(m["id"] == gid for m in self.cfg.data["manual"]):
-            self.cfg.data["manual"].append({"id": gid, "name": name, "exe": exe})
+            self.cfg.data["manual"].append({"id": gid, "name": name, "launch": launch, "dir": gdir, "pfn": pfn})
             self.cfg.save()
-        self.scan()
+        self.games[gid] = {"id": gid, "name": name, "source": "manual", "dir": gdir, "launch": launch,
+                           "pfn": pfn, "cover": None, "hero": None}
+        self.fetch_covers()
         return {"ok": True, "msg": f"Agregado: {name}"}
+
+    def api_add(self, a):
+        if a.get("appid"):                        # app del menu Inicio / Microsoft Store
+            aid = a["appid"]
+            name = a.get("name") or aid
+            pfn = aid.split("!")[0] if "!" in aid else None
+            gdir = None
+            if pfn:
+                if not self.appx and IS_WIN:
+                    self.appx = gamescan.appx_packages()
+                for p in self.appx:
+                    if p.get("PackageFamilyName") == pfn:
+                        gdir = p.get("InstallLocation")
+                        cfg = os.path.join(gdir or "", "MicrosoftGame.config")
+                        if gdir and not os.path.isfile(cfg):    # juegos Xbox: la carpeta real esta en XboxGames
+                            for x in gamescan.detect_xbox(self.appx, self.start_apps):
+                                if x.get("pfn") == pfn:
+                                    gdir = x["dir"]
+                        break
+            elif os.path.exists(aid):
+                gdir = os.path.dirname(aid)
+            return self._add_manual(name, f"shell:AppsFolder\\{aid}", gdir, pfn)
+        path = self._pick_file("Elige el juego", [("Juegos y accesos directos", "*.exe;*.lnk;*.url"),
+                                                  ("Todos los archivos", "*.*")])
+        if not path:
+            return {"ok": False}
+        name = os.path.splitext(os.path.basename(path))[0]
+        gdir = os.path.dirname(path)
+        if path.lower().endswith(".exe"):
+            name = gamescan.file_product_name(path) or gamescan.clean_name(name)
+        return self._add_manual(name, path, gdir)
 
     def api_rename(self, a):
         for m in self.cfg.data["manual"]:
@@ -608,7 +704,14 @@ class App:
         return {"ok": True}
 
     def api_rescan(self, _):
-        return {"ok": True, "msg": f"Se encontraron {self.scan()} juegos"}
+        self.scan(wait=True)
+        return {"ok": True, "msg": f"Se encontraron {len(self.games)} juegos"}
+
+    def api_covers_refresh(self, _):
+        if not self.settings.get("covers_online", True):
+            return {"ok": False, "msg": "Activa \"Bajar portadas de internet\" en Ajustes"}
+        self.fetch_covers(force=True)
+        return {"ok": True, "msg": "Buscando portadas…"}
 
     def api_settings(self, a):
         changed = set()
@@ -620,6 +723,10 @@ class App:
             self.cfg.save()
         if changed & {"stream_mode", "twitch_channel", "chat_url"}:
             self._apply_stream()
+        if "game_folders" in changed:
+            threading.Thread(target=self.scan, kwargs={"wait": True}, daemon=True).start()
+        if "covers_online" in changed and self.settings["covers_online"]:
+            self.fetch_covers()
         if "music_mode" in changed:
             self.ov.show_music = self.settings["music_mode"]
         if changed & {"clips", "rec_fps", "audio_device", "clip_seconds"} and self.active:
@@ -739,9 +846,8 @@ class App:
             g = self.games.get(gid)
             if not g:
                 return None
-            cover = c["covers"].get(gid) or g.get("cover")
             return {"id": gid, "name": g["name"], "source": g["source"], "playtime": pt.get(gid, 0),
-                    "cover": bool(cover and os.path.isfile(cover))}
+                    "cover": bool(self.image_path(gid, "cover"))}
         ranking = sorted((gid for gid in pt if gid in self.games and pt[gid] > 0), key=lambda g: -pt[g])
         recent = sorted((gid for gid in c["last_played"] if gid in self.games), key=lambda g: -c["last_played"][g])
         p.update(
@@ -784,6 +890,7 @@ class App:
         msgs, self.toasts = self.toasts, []
         np = self.music.snapshot()
         return {"stats": self.stats.data, "fps": self.fps.fps, "toasts": msgs, "playing": self.active,
+                "rev": self.covers.rev, "scanning": self.scanning, "covers_busy": self.covers.busy,
                 "rec": int(time.time() - self.cap.rec_start) if self.cap.recording() else None,
                 "buffer": self.cap.buffering(), "perf": self.ov.show_perf,
                 "music": self.settings.get("music_mode"), "stream": self.settings.get("stream_mode"),
@@ -797,8 +904,13 @@ class App:
         if not g:
             return None
         if kind == "hero":
-            return g.get("hero")
-        return self.cfg.data["covers"].get(gid) or g.get("cover")
+            local = g.get("hero")
+            return local if local and os.path.isfile(local) else self.covers.path(gid, "hero")
+        custom = self.cfg.data["covers"].get(gid)
+        if custom and os.path.isfile(custom):
+            return custom
+        local = g.get("cover")
+        return local if local and os.path.isfile(local) else self.covers.path(gid)
 
     def thumb_path(self, rel):
         p = self._media_path(rel)

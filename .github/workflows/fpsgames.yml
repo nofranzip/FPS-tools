@@ -44,6 +44,8 @@ jobs:
             $cfg = Join-Path $env:APPDATA "FPSgames\config.json"
             if (Test-Path $cfg) { (Get-Content $cfg -Raw) -replace '"ui_mode": "navegador"', '"ui_mode": "auto"' | Set-Content $cfg }
           }
+      - name: Probar deteccion de juegos y portadas
+        run: python tests/probar_juegos.py
       - name: Version
         id: v
         shell: bash

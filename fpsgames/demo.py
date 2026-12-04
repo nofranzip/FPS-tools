@@ -11,12 +11,12 @@ os.environ.setdefault("FPSGAMES_OUT", os.path.join(DIR, "salida"))
 GAMES = [
     ("Nebula Drift", "steam", (40, 30, 120), (240, 90, 200)),
     ("Ironvale", "steam", (20, 30, 40), (200, 120, 60)),
-    ("Pixel Raiders", "epic", (20, 120, 90), (250, 230, 90)),
+    ("Pixel Raiders", "xbox", (20, 120, 90), (250, 230, 90)),
     ("Hollow Peaks", "steam", (30, 40, 70), (170, 210, 255)),
     ("Neon Circuit", "steam", (10, 10, 40), (0, 230, 255)),
     ("Frostbound", "gog", (180, 220, 245), (30, 60, 110)),
     ("Skyforge", "steam", (240, 140, 50), (60, 20, 40)),
-    ("Dust & Echoes", "epic", (150, 100, 60), (40, 25, 20)),
+    ("Dust & Echoes", "pc", (150, 100, 60), (40, 25, 20)),
     ("Tidebreaker", "steam", (10, 70, 110), (120, 240, 220)),
     ("Last Ember", "steam", (60, 10, 10), (255, 150, 40)),
     ("Gearheart", "manual", (60, 60, 60), (230, 180, 70)),
@@ -25,7 +25,7 @@ GAMES = [
     ("Velocity X", "epic", (200, 20, 40), (20, 20, 30)),
     ("Arcane Tides", "steam", (70, 20, 110), (90, 200, 255)),
     ("Rust Runners", "steam", (90, 50, 30), (220, 200, 160)),
-    ("Starfall Arena", "epic", (20, 20, 30), (255, 220, 80)),
+    ("Starfall Arena", "xbox", (20, 20, 30), (255, 220, 80)),
     ("Quiet Woods", "gog", (25, 60, 35), (200, 230, 150)),
 ]
 
@@ -174,3 +174,12 @@ def patch_profile(app):
     app.api_friends = lambda _: {"enabled": True, "server": "Permaquistán", "online": 6, "error": None,
                                  "members": [{"name": n, "avatar": None, "status": s, "game": g} for n, s, g in members]}
     app.rpc.status = "conectado"
+    app.start_apps = [{"Name": n, "AppID": a} for n, a in (
+        ("Fortnite", "EpicGames.Fortnite_8wekyb3d8bbwe!Game"),
+        ("Minecraft for Windows", "Microsoft.MinecraftUWP_8wekyb3d8bbwe!Game"),
+        ("Minecraft Launcher", "Microsoft.4297127D64EC6_8wekyb3d8bbwe!Minecraft"),
+        ("Roblox Player", "C:\\Users\\franc\\AppData\\Local\\Roblox\\Versions\\RobloxPlayerBeta.exe"),
+        ("Delta Force", "C:\\Delta Force\\launcher\\DeltaForceLauncher.exe"),
+        ("Geometry Dash", "steam://rungameid/322170"),
+        ("Calculadora", "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"),
+        ("Spotify", "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify"))]

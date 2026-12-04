@@ -253,6 +253,17 @@ textarea{width:100%;height:96px;margin-top:10px;background:#0f1012;border:1px so
 #pickList button:hover{background:rgba(255,255,255,.08)}
 #pickList button em{font-style:normal;color:var(--muted);font-size:13px}
 
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:70;display:none;place-items:center}
+.modal.open{display:grid}
+.modal > div{width:600px;max-height:80vh;background:#1b1c21;border:1px solid var(--line);border-radius:10px;padding:22px;display:flex;flex-direction:column}
+.modal input{height:44px;background:#0f1012;border:1px solid var(--line);border-radius:6px;color:var(--text);padding:0 12px;font-size:16px;margin:14px 0 10px}
+.mlist{overflow:auto;display:flex;flex-direction:column;gap:3px;min-height:200px}
+.mlist button{text-align:left;padding:10px 12px;border-radius:6px;font-size:15px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.mlist button:hover{background:rgba(255,255,255,.08)}
+.mlist button em{font-style:normal;font-size:11px;font-weight:700;letter-spacing:.4px;padding:3px 6px;border-radius:3px;background:#33363d;color:var(--muted);flex:none}
+.mlist button em.st{background:var(--accent);color:#fff}
+.mlist button em.ok{background:#2f6b45;color:#fff}
+
 /* menu contextual y avisos */
 #ctx{position:fixed;z-index:50}
 #toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,30px);opacity:0;z-index:60;background:#24272c;
@@ -316,7 +327,9 @@ textarea{width:100%;height:96px;margin-top:10px;background:#0f1012;border:1px so
       <button class="chip active" data-src="all">Todos</button>
       <button class="chip" data-src="steam">Steam</button>
       <button class="chip" data-src="epic">Epic</button>
+      <button class="chip" data-src="xbox">Xbox</button>
       <button class="chip" data-src="gog">GOG</button>
+      <button class="chip" data-src="pc">Otros</button>
       <button class="chip" data-src="manual">Agregados</button>
     </div>
     <div class="bar">
@@ -422,22 +435,33 @@ textarea{width:100%;height:96px;margin-top:10px;background:#0f1012;border:1px so
     <input data-set="discord_server_id" placeholder="123456789012345678" spellcheck="false"></div>
 
   <h4>Biblioteca</h4>
+  <div id="optLib"></div>
+  <button class="dbtn" id="coversBtn">Buscar portadas de nuevo</button>
+  <div class="field"><b>Carpetas con juegos</b><span>FPSgames ya busca en Steam, Epic, GOG, Xbox/Microsoft Store, otros clientes y en carpetas llamadas Games o Juegos. Agrega aquí otras carpetas donde tengas juegos (una por línea).</span>
+    <textarea id="folders" spellcheck="false" placeholder="D:\Juegos sueltos"></textarea></div>
   <button class="dbtn" id="rescanBtn">Volver a buscar juegos</button>
-  <button class="dbtn" id="add2Btn">Agregar juego a mano (.exe)</button>
+  <button class="dbtn" id="add2Btn">Agregar juego a mano</button>
   <p class="sub" style="margin-top:18px" id="ver"></p>
 </aside>
 <div class="menu" id="ctx"></div>
+<div id="adder" class="modal"><div>
+  <h3>Agregar juego</h3>
+  <p class="sub" style="margin:6px 0 0">Elige una app instalada (sirve para juegos de la Microsoft Store como Fortnite) o busca el archivo del juego.</p>
+  <input id="addQ" placeholder="Buscar app…" autocomplete="off">
+  <div id="addList" class="mlist"></div>
+  <button class="dbtn" id="addFile">Buscar un .exe o acceso directo…</button>
+</div></div>
 <div id="picker"><div><h3 id="pickTitle">Elegir juego</h3><input id="pickQ" placeholder="Buscar…"><div id="pickList"></div></div></div>
 <div id="toast"></div>
 
 <script>
 const T = new URLSearchParams(location.search).get('t');
 const api = (n, a={}) => fetch('/api/'+n,{method:'POST',headers:{'X-Token':T,'Content-Type':'application/json'},body:JSON.stringify(a)}).then(r=>r.json());
-const img = (id,k='cover') => `/img?t=${T}&k=${k}&id=${encodeURIComponent(id)}`;
+const img = (id,k='cover') => `/img?t=${T}&k=${k}&v=${rev}&id=${encodeURIComponent(id)}`;
 const $ = s => document.querySelector(s);
-const SRC = {steam:'STEAM',epic:'EPIC',gog:'GOG',manual:'PC'};
-const SRCNAME = {steam:'Steam',epic:'Epic Games',gog:'GOG',manual:'Agregado a mano'};
-let games=[], playing=null, view='library', tab='all', src='all', sort='recent', settings={};
+const SRC = {steam:'STEAM',epic:'EPIC',gog:'GOG',xbox:'XBOX',pc:'PC',manual:'PC'};
+const SRCNAME = {steam:'Steam',epic:'Epic Games',gog:'GOG',xbox:'Xbox / Microsoft Store',pc:'Otro cliente o carpeta',manual:'Agregado a mano'};
+let rev=0, scanning=false, games=[], playing=null, view='library', tab='all', src='all', sort='recent', settings={};
 
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function hue(s){let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))%360;return h}
@@ -467,7 +491,7 @@ function renderLibrary(){
   if(tab==='fav') l=l.filter(g=>g.fav);
   if(src!=='all') l=l.filter(g=>g.source===src);
   l=sorted(l);
-  $('#count').textContent=`Mostrando ${l.length} ${l.length===1?'juego':'juegos'}`;
+  $('#count').textContent=`Mostrando ${l.length} ${l.length===1?'juego':'juegos'}`+(scanning?' · buscando más juegos…':'');
   $('#grid').innerHTML = l.length ? l.map(tile).join('') :
     `<div class="empty">${tab==='fav'?'Marca juegos como favoritos con clic derecho.':tab==='hidden'?'No tienes juegos ocultos.':'No se encontraron juegos. Usa el botón + para agregar uno.'}</div>`;
 }
@@ -526,7 +550,7 @@ function render(){
   setHero();
 }
 
-async function load(){const r=await api('games');games=r.games;playing=r.playing;render();}
+async function load(){const r=await api('games');games=r.games;playing=r.playing;rev=r.rev;scanning=r.scanning;render();}
 
 let tt; function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),3200);}
 async function play(id){const r=await api('play',{id});if(r.msg)toast(r.msg);load();}
@@ -551,7 +575,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&document.activeElement.classList.contains('tile'))play(document.activeElement.dataset.id);
   if(e.key==='/'&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)){e.preventDefault();view='search';render();$('#q').focus();}
-  if(e.key==='Escape'){closeDrawer();$('#picker').classList.remove('open');$('#ctx').classList.remove('open');}
+  if(e.key==='Escape'){closeDrawer();$('#picker').classList.remove('open');$('#adder').classList.remove('open');$('#ctx').classList.remove('open');}
 });
 
 /* menú clic derecho */
@@ -565,7 +589,7 @@ document.addEventListener('contextmenu',e=>{
     <button data-a="want">Quiero jugar (perfil)</button><button data-a="favgame">Poner como juego favorito</button>
     <button data-a="folder">Abrir carpeta del juego</button><button data-a="cover">Cambiar portada…</button>
     ${g.source==='manual'?'<button data-a="rename">Cambiar nombre…</button>':''}<hr>
-    <button data-a="hide">${g.hidden?'Mostrar de nuevo':'Ocultar'}</button>
+    <button data-a="hide">${g.app?'Es un juego: mostrarlo':g.hidden?'Mostrar de nuevo':'Ocultar'}</button>
     ${g.source==='manual'?'<button data-a="remove">Quitar de la lista</button>':''}`;
   m.classList.add('open');
   const h=m.offsetHeight||260;
@@ -646,6 +670,25 @@ $('#v-profile').addEventListener('click',async e=>{
   const pk=e.target.closest('[data-pick]'); if(pk)openPicker(pk.dataset.pick);
 });
 
+
+/* agregar juego */
+let addApps=[];
+async function openAdder(){ $('#adder').classList.add('open'); $('#addQ').value=''; $('#addList').innerHTML='<div class="wempty">Cargando apps instaladas…</div>';
+  const r=await api('apps'); addApps=r.apps||[]; renderAdder(); setTimeout(()=>$('#addQ').focus(),30); }
+function renderAdder(){ const q=$('#addQ').value.toLowerCase();
+  const l=addApps.filter(a=>a.name.toLowerCase().includes(q)).slice(0,300);
+  $('#addList').innerHTML=l.map(a=>`<button data-aid="${esc(a.appid)}" data-name="${esc(a.name)}">${esc(a.name)}${a.added?'<em class="ok">AGREGADO</em>':a.store?'<em class="st">MICROSOFT STORE</em>':'<em>APP</em>'}</button>`).join('')
+    || '<div class="wempty">No hay apps con ese nombre.</div>'; }
+$('#addQ').oninput=renderAdder;
+$('#adder').onclick=async e=>{
+  if(e.target.id==='adder'){ $('#adder').classList.remove('open'); return; }
+  const b=e.target.closest('[data-aid]'); if(!b)return;
+  const r=await api('add',{appid:b.dataset.aid,name:b.dataset.name}); if(r.msg)toast(r.msg);
+  $('#adder').classList.remove('open'); load(); };
+$('#addFile').onclick=async()=>{ const r=await api('add',{}); if(r.msg){toast(r.msg);$('#adder').classList.remove('open');} load(); };
+$('#coversBtn').onclick=async()=>{ const r=await api('covers_refresh'); toast(r.msg); };
+$('#folders').onchange=()=>setS({game_folders:$('#folders').value.split('\n').map(s=>s.trim()).filter(Boolean)});
+
 /* ajustes */
 const GROUPS={
   optList:[['game_mode','Modo juego','Activar todo lo de abajo al abrir un juego.'],
@@ -657,12 +700,14 @@ const GROUPS={
   optPerf:[['perf_auto','Mostrar FPS al abrir un juego','Aparece en la esquina con CPU, GPU, temperatura y RAM. Se ve en ventana o pantalla completa sin bordes.']],
   optMusic:[['music_mode','Modo música','Muestra en una esquina la canción que suena y su letra.']],
   optStream:[['stream_mode','Modo stream','Muestra el chat encima del juego mientras transmites.']],
+  optLib:[['covers_online','Bajar portadas de internet','Lo único que usa internet: baja la portada de cada juego una vez y la deja guardada. Sin internet, no pone portada.']],
   optDiscord:[['discord_rpc','Mostrar en Discord lo que juegas','Tus amigos ven "Jugando X" con el logo de FPSgames. Discord tiene que estar abierto.']],
 };
 function renderOpts(){
   for(const [id,list] of Object.entries(GROUPS))
     $('#'+id).innerHTML=list.map(([k,t,d])=>`<div class="opt"><div><b>${t}</b><span>${d}</span></div><button class="sw ${settings[k]?'on':''}" data-k="${k}"></button></div>`).join('');
   $('#apps').value=(settings.apps_to_close||[]).join('\n');
+  if(document.activeElement!==$('#folders')) $('#folders').value=(settings.game_folders||[]).join('\n');
   document.querySelectorAll('[data-set]').forEach(el=>{ if(document.activeElement!==el) el.value=String(settings[el.dataset.set]??''); });
   $('#gmBtn').classList.toggle('on',!!settings.game_mode);
   $('#musicBtn').classList.toggle('on',!!settings.music_mode);
@@ -729,8 +774,8 @@ function shotMenu(e,f){
 function openDrawer(){$('#drawer').classList.add('open');$('#scrim').classList.add('open');loadTools();}
 function closeDrawer(){$('#drawer').classList.remove('open');$('#scrim').classList.remove('open');}
 $('#setBtn').onclick=e=>{e.stopPropagation();openDrawer()}; $('#scrim').onclick=closeDrawer;
-$('#rescanBtn').onclick=async()=>{const r=await api('rescan');toast(r.msg);load();};
-const addGame=async()=>{const r=await api('add');if(r.msg)toast(r.msg);load();};
+$('#rescanBtn').onclick=async()=>{toast('Buscando juegos…');const r=await api('rescan');toast(r.msg);load();};
+const addGame=()=>{closeDrawer();openAdder();};
 $('#addBtn').onclick=e=>{e.stopPropagation();addGame()}; $('#add2Btn').onclick=addGame;
 
 /* estadísticas y avisos */
@@ -750,7 +795,7 @@ async function poll(){
     if(n&&n.title){$('#npT').textContent=n.title;$('#npA').textContent=(n.artist||'')+(n.playing?'':' · en pausa');$('#npL').textContent=n.line||'';}
     r.toasts.forEach(toast);
     if(r.toasts.some(t=>/guardad/i.test(t))&&view==='gallery')renderGallery();
-    if(r.playing!==playing){playing=r.playing;load();}
+    if(r.playing!==playing||r.rev!==rev||r.scanning!==scanning){playing=r.playing;load();}
   }catch(e){}
 }
 $('#logo').src='/logo?t='+T;
