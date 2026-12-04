@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Jareer Abdullah
 
+import { FpsHighlights } from "workspace/highlights-pane.slint";
 import { I18n } from "i18n.slint";
 import { Theme } from "theme/theme.slint";
 import { CopyChip, Modal } from "primitives/modal.slint";
@@ -1665,7 +1666,7 @@ component WideHome inherits Rectangle {
     /// The create row shares its width by weight - New a third again as
     /// wide as the others - and not by what its words would like, so a
     /// longer line on one tile does not shoulder the others aside.
-    property <int> extra-tiles: root.capcut ? 1 : 0;
+    property <int> extra-tiles: root.capcut ? 2 : 1;
     property <length> tile-unit: (root.main-w - (1 + root.extra-tiles) * 14px)
         / (2.3 + root.extra-tiles);
     property <bool> searchable: root.recents-total > 8;
@@ -1748,6 +1749,19 @@ component WideHome inherits Rectangle {
                         note: I18n.t("start.openProjectNote");
                         enabled: !root.busy;
                         clicked => { root.open(); }
+                    }
+
+                    CreateTile {
+                        width: root.tile-unit;
+                        glyph: Glyph.film;
+                        title: "Clips de directo";
+                        note: "Twitch o YouTube, en clips";
+                        enabled: !root.busy;
+                        clicked => {
+                            FpsHighlights.open-pending = true;
+                            FpsHighlights.open-token += 1;
+                            root.compose();
+                        }
                     }
 
                     if root.capcut: CreateTile {

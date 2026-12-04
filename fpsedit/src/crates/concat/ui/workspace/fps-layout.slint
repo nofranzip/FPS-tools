@@ -18,7 +18,7 @@ import { Glyph, Icon } from "../icons.slint";
 import { I18n } from "../i18n.slint";
 import { Seat } from "seat.slint";
 import { AssistantPane } from "assistant-pane.slint";
-import { HighlightsPane } from "highlights-pane.slint";
+import { HighlightsPane, FpsHighlights } from "highlights-pane.slint";
 import { PaneKind } from "pane-switcher.slint";
 import { MediaFilter } from "media-pane.slint";
 import { Keyframes } from "../timeline/model.slint";
@@ -396,7 +396,15 @@ export component FpsWorkspace inherits Rectangle {
 
     background: Fps.page;
 
-    init => { Editor.workspace-resized(root.width, root.height); }
+    init => {
+        Editor.workspace-resized(root.width, root.height);
+        // "Clips de directo" on the launch screen opens the project on it.
+        if (FpsHighlights.open-pending) {
+            FpsHighlights.open-pending = false;
+            root.column = 4;
+            root.inspector-dismissed = true;
+        }
+    }
     changed width => { Editor.workspace-resized(root.width, root.height); }
     changed height => { Editor.workspace-resized(root.width, root.height); }
 
@@ -465,6 +473,14 @@ export component FpsWorkspace inherits Rectangle {
     function highlights() {
         root.column = 4;
         root.inspector-dismissed = true;
+    }
+    // "Clips de directo" on the launch screen opens the project on it.
+    property <int> highlights-token: FpsHighlights.open-token;
+    changed highlights-token => {
+        if (FpsHighlights.open-pending) {
+            FpsHighlights.open-pending = false;
+            root.highlights();
+        }
     }
     /// The Tools menu beside the rail.
     in-out property <bool> tools-open;

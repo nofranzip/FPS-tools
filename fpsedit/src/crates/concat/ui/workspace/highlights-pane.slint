@@ -27,6 +27,9 @@ export global FpsHighlights {
     in-out property <int> count: 10;
     in-out property <string> folder;
     in-out property <[HighlightRow]> results;
+    /// Asked for from the launch screen: the workspace opens on this panel.
+    in-out property <bool> open-pending;
+    in-out property <int> open-token;
     callback start();
     callback import-one(index: int);
     callback import-all();
