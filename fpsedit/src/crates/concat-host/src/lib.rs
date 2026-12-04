@@ -20,6 +20,7 @@
 //! and cancels through flags, and the caller decides which thread it runs on.
 
 pub mod assistant;
+pub mod highlights;
 pub mod awake;
 pub mod brush;
 pub mod capcut;

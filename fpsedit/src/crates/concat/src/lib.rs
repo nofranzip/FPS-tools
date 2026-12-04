@@ -32,6 +32,7 @@ mod ui {
 }
 
 mod assistant;
+mod highlights;
 mod batch_volume;
 mod chips;
 mod dock;
@@ -844,6 +845,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: Smoke) -> Result<(), slint:
 
     // FPSedit's help assistant.
     assistant::wire(&app);
+    highlights::wire(&app);
 
     // ── the launch screen ──
     app.on_start_compose(on_window!(|state| {
@@ -1806,6 +1808,9 @@ fn start(project: Option<std::path::PathBuf>, smoke: Smoke) -> Result<(), slint:
     }));
 
     // ── the cutout ──
+    editor.on_fps_separate_layer(on_window!(|state| {
+        state.separate_layer();
+    }));
     editor.on_cutout_mode(on_window!(|state, mode: i32| {
         state.cutout_mode(mode);
     }));

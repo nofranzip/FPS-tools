@@ -320,6 +320,9 @@ export global Editor {
     callback cutout-painting(on: bool);
     callback cutout-subject(index: int);
     callback cutout-clear();
+    /// FPSedit: the selected picture copied onto a new lane above, with
+    /// the smart brush ready to keep only part of it.
+    callback fps-separate-layer();
     callback clip-enhance-set(on: bool);
     /// The Enhance section's settings and its preview; see EnhancePanel.
     /// `scale` is times larger, zero for Auto.

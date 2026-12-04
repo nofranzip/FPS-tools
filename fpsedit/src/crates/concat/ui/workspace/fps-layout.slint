@@ -18,6 +18,7 @@ import { Glyph, Icon } from "../icons.slint";
 import { I18n } from "../i18n.slint";
 import { Seat } from "seat.slint";
 import { AssistantPane } from "assistant-pane.slint";
+import { HighlightsPane } from "highlights-pane.slint";
 import { PaneKind } from "pane-switcher.slint";
 import { MediaFilter } from "media-pane.slint";
 import { Keyframes } from "../timeline/model.slint";
@@ -35,6 +36,47 @@ global Fps {
 
 /// One of the rail's verbs: a big glyph, nothing else, the name as its
 /// accessible label.
+/// A tile of the Tools menu: a glyph over its name.
+component ToolTile inherits Rectangle {
+    in property <Glyph> glyph;
+    in property <string> text;
+    in property <bool> enabled: true;
+    in property <bool> hot;
+    callback clicked();
+    width: 92px;
+    height: 78px;
+    border-radius: 12px;
+    background: root.hot ? (touch.has-hover && root.enabled ? Fps.red.brighter(0.12) : Fps.red)
+        : touch.has-hover && root.enabled ? Fps.hover : Theme.raised;
+    opacity: root.enabled ? 1 : 0.45;
+    accessible-role: button;
+    accessible-label: root.text;
+    Icon {
+        x: (parent.width - 26px) / 2;
+        y: 12px;
+        glyph: root.glyph;
+        size: 26px;
+        tint: root.hot ? #ffffff : Fps.ink;
+    }
+    Text {
+        x: 4px;
+        y: 44px;
+        width: parent.width - 8px;
+        height: 30px;
+        horizontal-alignment: center;
+        vertical-alignment: top;
+        text: root.text;
+        wrap: word-wrap;
+        font-size: 11px;
+        color: root.hot ? #ffffff : Fps.ink;
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
 component RailButton inherits Rectangle {
     in property <Glyph> glyph;
     in property <string> label;
@@ -420,6 +462,17 @@ export component FpsWorkspace inherits Rectangle {
         root.column = 3;
         root.inspector-dismissed = true;
     }
+    function highlights() {
+        root.column = 4;
+        root.inspector-dismissed = true;
+    }
+    /// The Tools menu beside the rail.
+    property <bool> tools-open;
+    /// A tool that works on the selected clip shows its settings after.
+    function clip-tool() {
+        root.inspector-dismissed = false;
+        root.tools-open = false;
+    }
 
     // ── the rail ──
     Rectangle {
@@ -434,6 +487,16 @@ export component FpsWorkspace inherits Rectangle {
             spacing: 2px;
             alignment: start;
 
+            HorizontalLayout {
+                alignment: center;
+                RailButton {
+                    glyph: Glyph.wand;
+                    caption: "Herramientas";
+                    label: "Herramientas: croma, texto, quitar fondo y más";
+                    active: root.tools-open;
+                    clicked => { root.tools-open = !root.tools-open; }
+                }
+            }
             HorizontalLayout {
                 alignment: center;
                 RailButton {
@@ -528,6 +591,16 @@ export component FpsWorkspace inherits Rectangle {
             HorizontalLayout {
                 alignment: center;
                 RailButton {
+                    glyph: Glyph.film;
+                    caption: "Destacados";
+                    label: "Destacados de directo";
+                    active: root.column == 4 && !root.show-inspector;
+                    clicked => { root.highlights(); }
+                }
+            }
+            HorizontalLayout {
+                alignment: center;
+                RailButton {
                     glyph: Glyph.fit;
                     caption: I18n.t("fps.rail.fit");
                     label: I18n.t("fps.zoomFit");
@@ -616,6 +689,7 @@ export component FpsWorkspace inherits Rectangle {
                 width: parent.width;
                 title: root.column == 1 ? I18n.t("fps.library")
                     : root.column == 2 ? I18n.t("fps.keyframesTitle")
+                    : root.column == 4 ? "Destacados de directo"
                     : I18n.t("fps.rail.assistantLong");
                 back => { root.column = 0; }
             }
@@ -642,6 +716,11 @@ export component FpsWorkspace inherits Rectangle {
                 removed => { root.column = 0; }
             }
             if root.column == 3: AssistantPane {
+                y: 52px;
+                width: parent.width;
+                height: parent.height - 52px;
+            }
+            if root.column == 4: HighlightsPane {
                 y: 52px;
                 width: parent.width;
                 height: parent.height - 52px;
@@ -688,5 +767,140 @@ export component FpsWorkspace inherits Rectangle {
         border-radius: 14px;
         clip: true;
         picked(kind) => { root.show(kind); }
+    }
+
+    // ── the Tools menu ──
+    if root.tools-open: TouchArea {
+        x: root.rail-w;
+        width: root.width - root.rail-w;
+        height: root.height;
+        clicked => { root.tools-open = false; }
+    }
+    if root.tools-open: Rectangle {
+        x: root.rail-w + 4px;
+        y: 8px;
+        width: 3 * 92px + 2 * 8px + 2 * 12px;
+        height: menu.preferred-height;
+        border-radius: 16px;
+        background: Fps.card;
+        border-width: 1px;
+        border-color: Theme.line;
+        drop-shadow-blur: 24px;
+        drop-shadow-color: #00000080;
+        // Swallows clicks so the menu stays open under the pointer.
+        TouchArea { }
+        menu := VerticalLayout {
+            padding: 12px;
+            spacing: 8px;
+            Text {
+                text: "Herramientas";
+                color: Fps.ink;
+                font-size: 15px;
+                font-weight: 700;
+            }
+            Text {
+                text: Editor.selected-count == 0 ? "Las de clip piden seleccionar uno primero." : "Se aplican al clip seleccionado.";
+                color: Fps.ink-dim;
+                font-size: 11px;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                ToolTile {
+                    hot: true;
+                    glyph: Glyph.pipette;
+                    text: "Quitar croma";
+                    enabled: Editor.selected-count > 0;
+                    clicked => { Editor.library-apply-effect("concat.chroma-key"); root.clip-tool(); }
+                }
+                ToolTile {
+                    glyph: Glyph.text-mark;
+                    text: "Texto";
+                    clicked => { Editor.library-add-text("default"); root.tools-open = false; }
+                }
+                ToolTile {
+                    glyph: Glyph.wand;
+                    text: "Quitar fondo (IA)";
+                    enabled: Editor.selected-count > 0;
+                    clicked => { Editor.cutout-mode(1); root.clip-tool(); }
+                }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                ToolTile {
+                    glyph: Glyph.brush;
+                    text: "Pincel inteligente";
+                    enabled: Editor.selected-count > 0;
+                    clicked => { Editor.cutout-mode(2); root.clip-tool(); }
+                }
+                ToolTile {
+                    hot: true;
+                    glyph: Glyph.rows;
+                    text: "Separar en capa";
+                    enabled: Editor.selected-count > 0;
+                    clicked => { Editor.fps-separate-layer(); root.clip-tool(); }
+                }
+                ToolTile {
+                    glyph: Glyph.sparkle;
+                    text: "Subtítulos IA";
+                    clicked => { root.tools-open = false; root.captions(); }
+                }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                ToolTile {
+                    glyph: Glyph.wand;
+                    text: "Efectos";
+                    clicked => { root.tools-open = false; root.open-library(4); }
+                }
+                ToolTile {
+                    glyph: Glyph.transition;
+                    text: "Transiciones";
+                    clicked => { root.tools-open = false; root.open-library(3); }
+                }
+                ToolTile {
+                    glyph: Glyph.filter;
+                    text: "Filtros";
+                    clicked => { root.tools-open = false; root.open-library(5); }
+                }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                ToolTile {
+                    glyph: Glyph.sticker;
+                    text: "Stickers";
+                    clicked => { root.tools-open = false; root.open-library(2); }
+                }
+                ToolTile {
+                    glyph: Glyph.split;
+                    text: "Dividir";
+                    clicked => { Editor.split(); root.tools-open = false; }
+                }
+                ToolTile {
+                    glyph: Glyph.keyframe;
+                    text: "Keyframe";
+                    enabled: Keyframes.available;
+                    clicked => { FpsKeys.toggle-all(); root.tools-open = false; }
+                }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                ToolTile {
+                    glyph: Glyph.film;
+                    text: "Destacados de directo";
+                    clicked => { root.tools-open = false; root.highlights(); }
+                }
+                ToolTile {
+                    glyph: Glyph.mic;
+                    text: "Grabar voz";
+                    clicked => { root.tools-open = false; Editor.record-voiceover(); }
+                }
+                ToolTile {
+                    glyph: Glyph.export;
+                    text: "Exportar";
+                    clicked => { root.tools-open = false; root.export-clicked(); }
+                }
+            }
+        }
     }
 }

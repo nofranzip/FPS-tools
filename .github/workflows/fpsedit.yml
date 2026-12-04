@@ -1061,6 +1061,33 @@ jobs:
         # llvm-objdump from the LLVM installed above, on the path.
         run: scripts/ci/isa-scan.sh "stage/Concat-${VERSION}-windows-${{ matrix.arch }}"
 
+      # FPSedit's "Destacados de directo" downloads with yt-dlp and cuts
+      # with ffmpeg: both ride in a tools folder beside the program, added
+      # after the folder's own binaries were checked (they are not ours).
+      - name: Tools for Destacados (Windows)
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $tools = "stage\Concat-$env:VERSION-windows-${{ matrix.arch }}\tools"
+          New-Item -ItemType Directory -Force $tools | Out-Null
+          Copy-Item "$env:FFMPEG_DIR\bin\ffmpeg.exe" $tools
+          Copy-Item "$env:FFMPEG_DIR\bin\*.dll" $tools
+          for ($try = 1; $try -le 4; $try++) {
+            try {
+              Invoke-WebRequest "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe" -OutFile "$tools\yt-dlp.exe"
+              break
+            } catch {
+              if ($try -eq 4) { throw }
+              Start-Sleep -Seconds (5 * $try)
+            }
+          }
+          & "$tools\yt-dlp.exe" --version
+          & "$tools\ffmpeg.exe" -hide_banner -version | Select-Object -First 1
+          Get-ChildItem $tools | Format-Table Name, Length
+
       # The installers, from the checked folder: Inno Setup's .exe and
       # WiX's .msi, each signed when the folder was.
       - name: Installers (Windows)

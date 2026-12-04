@@ -490,6 +490,60 @@ impl Studio {
         }
     }
 
+    /// FPSedit's Separate into a layer: the selected picture copied onto
+    /// a new lane above everything, at the same time, silent, with the
+    /// smart brush ready on it - paint over what should come off the
+    /// background and only that stays on the new layer, free to animate,
+    /// while the original plays on underneath. One undo takes it back.
+    pub fn separate_layer(&mut self) {
+        let Some(id) = self.sole_selection() else {
+            return;
+        };
+        let Some(clip) = self.clip(&id).cloned() else {
+            return;
+        };
+        if !matches!(clip.kind, model::ClipKind::Video | model::ClipKind::Image) {
+            return;
+        }
+        self.flush_commit();
+        let before: Vec<String> = self.timeline().tracks.iter().map(|t| t.id.clone()).collect();
+        self.apply_in(Some("separate"), Command::AddTrack { bottom: false });
+        let Some(lane) = self
+            .timeline()
+            .tracks
+            .iter()
+            .find(|track| !before.contains(&track.id))
+            .map(|track| track.id.clone())
+        else {
+            return;
+        };
+        let Some(copy) = self.place_copy(&clip, &lane, clip.start, Some("separate")) else {
+            return;
+        };
+        if clip.kind == model::ClipKind::Video {
+            self.apply_in(
+                Some("separate"),
+                Command::UpdateClip {
+                    clip_id: copy.clone(),
+                    patch: ClipPatch {
+                        muted: Some(true),
+                        name: Some(format!("{} (capa)", clip.name)),
+                        ..ClipPatch::default()
+                    },
+                },
+            );
+        }
+        if let Some(session) = self.session.as_mut() {
+            session.end_gesture();
+        }
+        self.selection = vec![copy];
+        // The copy keeps a cutout the source had; otherwise the smart
+        // brush is up, for the person to paint what to keep.
+        if clip.cutout.is_none() {
+            self.cutout_mode(2);
+        }
+    }
+
     /// Copy: the selected clips, or `anchor` alone when it is not among
     /// them - the clip a menu was opened on. Each is held with the row of
     /// its lane, so a paste into another timeline lands it on the same row
