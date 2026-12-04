@@ -71,6 +71,12 @@ print("audio elegido:", cap.ff.pick_audio("auto"))
 cap.toggle_record()
 time.sleep(7)
 print("segundos grabados (con audio):", cap.rec_seconds(), "| audio ok:", cap.rec_audio)
+import importlib  # noqa: E402
+try:
+    importlib.import_module("soundcard")
+    print("soundcard se carga bien")
+except Exception as e:
+    sys.exit(f"FALLO: soundcard no carga: {e!r}")
 cap.toggle_record()
 for _ in range(30):
     if any("guardada" in m for m in msgs):

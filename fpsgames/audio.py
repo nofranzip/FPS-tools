@@ -97,15 +97,17 @@ class AudioFeeder:
         self.connected = True
         if self.stop_flag.is_set():
             return
-        try:
-            ctypes.windll.ole32.CoInitializeEx(None, 0)
-        except Exception:
-            pass
         np = None
         recs = []
         try:
+            import sys
             import numpy as np
+            # soundcard prepara COM al importarse (en este hilo). Si ya estaba importado (grabacion anterior,
+            # otro hilo), hay que prepararlo aca a mano. Prepararlo ANTES de importarlo hace que falle.
+            first = "soundcard" not in sys.modules
             import soundcard as sc
+            if not first:
+                ctypes.windll.ole32.CoInitializeEx(None, 0)
             recs = self._recorders(sc)
         except Exception as e:
             print(f"[audio] no se pudo iniciar la captura: {e!r}", flush=True)
