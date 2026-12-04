@@ -10,35 +10,40 @@
   let S = null;        // estado del proceso principal
   let draft = null;    // perfil activo editable (fuente de verdad en la interfaz)
   let draftId = null;
-  let cat = 'aim';
+  let cat = 'mouse';
+  let appView = 'mouse';
   let sel = null;
 
   // ---------- Definiciones ----------
   const CATS = [
-    { id: 'aim', name: 'Aim Tools', icon: 'aim', desc: 'Entrenamiento de puntería, sensibilidad y mira personalizada.' },
-    { id: 'mouse', name: 'Mouse Tools', icon: 'mouse', desc: 'Auto clicker, rapid fire y entrenamiento de técnicas de clic.' },
+    { id: 'mouse', name: 'Clics', icon: 'click', desc: 'Auto Clicker y Rapid Fire.' },
+    { id: 'aim', name: 'Puntería', icon: 'aim', desc: 'Mira en pantalla y sensibilidad por perfil con botón sniper.' },
     { id: 'macros', name: 'Macros', icon: 'macro', desc: 'Secuencias de clics y teclas asignadas a botones del mouse o atajos de teclado.' },
-    { id: 'automation', name: 'Automation', icon: 'auto', desc: 'Clics automáticos en posiciones, recorridos del cursor y atajos personalizados. Todo se guarda por perfil.' },
+    { id: 'automation', name: 'Automatización', icon: 'auto', desc: 'Clics automáticos en posiciones y atajos personalizados. Todo se guarda por perfil.' },
   ];
 
   const STATIC_TOOLS = {
     aim: [
-      { key: 'aimlab', name: 'Aim Lab 3D', icon: 'target', kind: 'activity', desc: 'Sala 3D en primera persona con la sensibilidad y FOV de tu juego (Fortnite, Minecraft, COD, CS2…).' },
-      { key: 'aimtrainer', name: 'Aim Trainer', icon: 'trainer', kind: 'activity', desc: 'Objetivos que aparecen al azar. Mide aciertos, precisión y tiempo de reacción.' },
-      { key: 'aimtracking', name: 'Aim Tracking', icon: 'tracking', kind: 'activity', desc: 'Sigue un objetivo en movimiento. Mide el porcentaje de tiempo sobre él.' },
-      { key: 'sensitivity', name: 'Sensitivity Controller', icon: 'gauge', kind: 'tool', engine: true, desc: 'Sensibilidad, aceleración, scroll y doble clic por perfil, más botón sniper.' },
-      { key: 'crosshair', name: 'Crosshair', icon: 'crosshair', kind: 'tool', desc: 'Mira personalizada superpuesta en el centro de la pantalla.' },
+      { key: 'crosshair', name: 'Mira en pantalla', icon: 'crosshair', kind: 'tool', desc: 'Mira personalizada fija en el centro de la pantalla, encima del juego.' },
+      { key: 'sensitivity', name: 'Sensibilidad y sniper', icon: 'gauge', kind: 'tool', engine: true, desc: 'Sensibilidad de Windows por perfil y botón sniper que la baja mientras lo mantienes.' },
     ],
     mouse: [
       { key: 'autoclicker', name: 'Auto Clicker', icon: 'click', kind: 'tool', engine: true, desc: 'Clics automáticos a la velocidad que elijas. Se activa con un atajo.' },
       { key: 'rapidfire', name: 'Rapid Fire', icon: 'rapid', kind: 'tool', engine: true, desc: 'Mientras mantienes un botón lateral, dispara clics repetidos.' },
-      { key: 'clickcounter', name: 'Contador de clics', icon: 'timer', kind: 'counter', desc: 'Cuenta tus clics reales en cualquier programa: hoy, esta sesión y en total, por botón.' },
-      { key: 'cpstest', name: 'Click Speed Test', icon: 'timer', kind: 'activity', desc: 'Mide tus clics por segundo con gráfico y récords.' },
-      { key: 'jitter', name: 'Jitter Click', icon: 'jitter', kind: 'activity', desc: 'Practica y mide la técnica jitter.' },
-      { key: 'butterfly', name: 'Butterfly Click', icon: 'butterfly', kind: 'activity', desc: 'Practica y mide la técnica butterfly (dos dedos).' },
-      { key: 'drag', name: 'Drag Click', icon: 'drag', kind: 'activity', desc: 'Practica y mide la técnica drag click.' },
     ],
   };
+
+  // Apartado Entrenamiento (separado de CHEATS)
+  const TRAINING = [
+    { key: 'aimlab', name: 'Aim Lab 3D', icon: 'target', kind: 'activity', desc: 'Sala 3D con la sensibilidad y FOV de tu juego: Fortnite, Minecraft, COD, CS2, Valorant…' },
+    { key: 'aimtrainer', name: 'Aim Trainer', icon: 'trainer', kind: 'activity', desc: 'Objetivos al azar. Mide aciertos, precisión y reacción.' },
+    { key: 'aimtracking', name: 'Aim Tracking', icon: 'tracking', kind: 'activity', desc: 'Sigue un objetivo en movimiento.' },
+    { key: 'cpstest', name: 'Test de CPS', icon: 'timer', kind: 'activity', desc: 'Clics por segundo con gráfico AVG / RT, de 3 a 180 s.' },
+    { key: 'jitter', name: 'Jitter Click', icon: 'jitter', kind: 'activity', desc: 'Practica y mide la técnica jitter.' },
+    { key: 'butterfly', name: 'Butterfly Click', icon: 'butterfly', kind: 'activity', desc: 'Practica y mide la técnica butterfly.' },
+    { key: 'drag', name: 'Drag Click', icon: 'drag', kind: 'activity', desc: 'Practica y mide la técnica drag click.' },
+  ];
+  const COUNTER_DEF = { key: 'clickcounter', name: 'Contador de clics', icon: 'timer', kind: 'counter', desc: 'Tus clics reales en cualquier programa.' };
 
   const XH_PRESETS = [
     { name: 'Clásica', cfg: { shape: 'cross', color: '#3dff8a', size: 7, thickness: 2, gap: 3, outline: true, dot: false } },
@@ -96,9 +101,10 @@
       draftDirtyReset = false;
     }
     renderTop();
-    renderNav();
     renderEngine();
+    if (appView === 'cheats') renderNav();
     updateStatuses();
+    if (typeof paintClicks === 'function') paintClicks();
   }
   let draftDirtyReset = false;
 
@@ -153,6 +159,8 @@
 
   function toolDef(key) {
     for (const c of Object.values(STATIC_TOOLS)) { const t = c.find((x) => x.key === key); if (t) return t; }
+    { const t = TRAINING.find((x) => x.key === key); if (t) return t; }
+    if (key === 'clickcounter') return COUNTER_DEF;
     const p = prof();
     if (key.startsWith('macro:')) { const m = p.macros.find((x) => 'macro:' + x.id === key); if (m) return { key, name: m.name, icon: 'macro', kind: 'macro', engine: true, desc: macroSummary(m) }; }
     if (key.startsWith('seq:')) { const q = p.sequences.find((x) => 'seq:' + x.id === key); if (q) return { key, name: q.name, icon: 'seq', kind: 'sequence', engine: true, desc: q.points.length + ' puntos · ' + (q.repeat ? q.repeat + ' vez/veces' : 'en bucle') }; }
@@ -189,49 +197,69 @@
 
   function activeCount(c) { return toolsFor(c).filter((t) => !['activity', 'counter'].includes(t.kind) && isOn(t.key)).length; }
 
-  // ---------- Barra superior ----------
+  // ---------- Barra superior con apartados ----------
+  const VIEWS = [['mouse', 'mouse', 'Mi mouse'], ['cheats', 'bolt', 'CHEATS'], ['training', 'target', 'Entrenamiento'], ['windows', 'monitor', 'Windows'], ['settings', 'gear', 'Ajustes']];
   function renderEngine() {
     const e = S.engine;
     const st = { ready: ['ok', 'Motor activo'], starting: ['warn pulse', 'Iniciando motor…'], error: ['bad', 'Motor con error'], unsupported: ['bad', 'No compatible'], stopped: ['', 'Detenido'] }[e.state] || ['', e.state];
-    const master = S.store.master;
     const a = prof().autoclicker;
     $('#topnav').innerHTML = `
-      <img src="../icon.png" alt="">
-      <button class="tab" data-tab="panel">Panel del mouse</button>
-      <button class="tab on">CHEATS</button>
+      <img src="../icon.png" alt=""><b class="brand-name">FPSmouse</b>
+      <div class="vtabs">${VIEWS.map(([id, ic, name]) => `<button class="vtab ${id === appView ? 'on' : ''}" data-view-tab="${id}">${icon(ic)}<span>${name}</span></button>`).join('')}</div>
       <div class="grow"></div>
-      <div class="chip" title="${esc(e.error || '')}"><span class="dot ${st[0]}"></span>${st[1]}${e.state === 'ready' ? ` · <b>${e.buttons || '?'}</b> botones` : ''}</div>
-      ${e.state === 'ready' && !e.admin ? `<button class="btn sm ghost" data-admin title="Necesario para juegos que se ejecutan como administrador">${icon('shield')} Ejecutar como admin</button>` : ''}
+      <div class="chip" title="${esc(st[1] + (e.error ? ': ' + e.error : ''))}"><span class="dot ${st[0]}"></span></div>
+      ${e.state === 'ready' && !e.admin ? `<button class="icon-btn" data-admin title="Ejecutar como administrador (necesario para juegos que se abren como admin)">${icon('shield')}</button>` : ''}
       <span class="sep"></span>
-      <button class="chip btn ghost" data-counter title="Contador de clics">${icon('mouse')} <b data-cnt="today">${fmtN(sum5(S.clicks && S.clicks.today))}</b> clics hoy · <b data-cnt="cps">${S.clicks ? S.clicks.cps : 0}</b> CPS</button>
-      <span class="sep"></span>
-      <div class="chip">${icon('click')} Auto Click
-        <button class="btn sm ${S.runtime.auto ? 'primary' : ''}" data-quickauto>${S.runtime.auto ? icon('stop') + ' Detener' : icon('play') + ' ' + esc(a.hotkey || 'Iniciar')}</button></div>
-      <span class="sep"></span>
-      <div class="chip">Pánico <button class="hk ${S.store.panicKey ? '' : 'empty'}" data-panic style="padding:2px 7px;font-size:10.5px">${esc(S.store.panicKey || '—')}</button></div>
-      <div class="chip">CHEATS <label class="sw"><input type="checkbox" data-master ${master ? 'checked' : ''}><span></span></label></div>
+      <button class="chip btn ghost" data-counter title="Contador de clics">${icon('mouse')} <b data-cnt="today">${fmtN(sum5(S.clicks && S.clicks.today))}</b> clics hoy</button>
+      <button class="btn sm ${S.runtime.auto ? 'primary' : ''}" data-quickauto title="Auto Click">${icon('click')} ${S.runtime.auto ? 'Detener' : 'Auto Click' + (a.hotkey ? ' · ' + esc(a.hotkey) : '')}</button>
+      <div class="chip" title="Pausa o reanuda todos los CHEATS. Tecla de pánico: ${esc(S.store.panicKey)}"><label class="sw"><input type="checkbox" data-master ${S.store.master ? 'checked' : ''}><span></span></label></div>
       <button class="icon-btn" data-stopall title="Detener todo ahora">${icon('stop')}</button>`;
   }
   $('#topnav').addEventListener('change', async (e) => {
-    if (e.target.matches('[data-master]')) { onState(await api.setMaster(e.target.checked)); renderMain(); }
+    if (e.target.matches('[data-master]')) { onState(await api.setMaster(e.target.checked)); if (appView === 'cheats') renderMain(); }
   });
   $('#topnav').addEventListener('click', async (e) => {
+    const vt = e.target.closest('[data-view-tab]'); if (vt) { setView(vt.dataset.viewTab); return; }
     if (e.target.closest('[data-stopall]')) { await api.stopAll(); toast('Todo detenido', 'stop'); }
     if (e.target.closest('[data-admin]')) { await api.relaunchAdmin(); }
-    if (e.target.closest('[data-counter]')) { cat = 'mouse'; sel = 'clickcounter'; renderNav(); renderMain(); return; }
-    if (e.target.closest('[data-tab="panel"]')) { api.openPanel && api.openPanel(); }
+    if (e.target.closest('[data-counter]')) { setView('training'); return; }
     if (e.target.closest('[data-quickauto]')) {
-      if (!isOn('autoclicker')) { setEnabled('autoclicker', true); toast('Auto Clicker activado. Pulsa ' + (prof().autoclicker.hotkey || 'su atajo') + ' para empezar a clicar.', 'click'); cat = 'mouse'; sel = 'autoclicker'; renderMain(); return; }
+      if (!isOn('autoclicker')) { setView('cheats'); cat = 'mouse'; sel = 'autoclicker'; setEnabled('autoclicker', true); renderNav(); renderMain(); toast('Auto Clicker activado. Pulsa ' + (prof().autoclicker.hotkey || 'su atajo') + ' para empezar.', 'click'); return; }
       if (S.runtime.auto) api.toggleAuto(); else countdown(3, () => api.toggleAuto());
     }
-    const pk = e.target.closest('[data-panic]');
-    if (pk) captureHotkey(pk, async (acc) => { if (acc) onState(await api.setPanic(acc)); else renderEngine(); });
   });
+
+  function setView(v) {
+    appView = v;
+    document.getElementById('app').dataset.view = v;
+    renderEngine();
+    const host = $('#view');
+    if (v === 'cheats') { host.innerHTML = ''; renderNav(); renderMain(); return; }
+    host.className = 'view anim-in';
+    if (v === 'mouse') { host.innerHTML = '<div class="mz" id="mz"></div>'; window.MouseView.mount($('#mz')); }
+    if (v === 'training') renderTraining(host);
+    if (v === 'windows') window.AppViews.mountWindows(host);
+    if (v === 'settings') window.AppViews.mountSettings(host);
+  }
+  window.fpsSetView = setView;
+  window.fpsToast = (m, i) => toast(m, i);
+
+  // ---------- Entrenamiento ----------
+  function renderTraining(host) {
+    host.innerHTML = `<div class="vw-head"><h1>Entrenamiento</h1><p>Practica tu puntería y tu velocidad de clic, y mira tus récords.</p></div>
+      <div class="tr-grid">${TRAINING.map((t, i) => `<button class="tr-card" data-train="${t.key}" style="animation-delay:${i * 30}ms">
+        <div class="ico">${icon(t.icon)}</div><div class="tr-txt"><b>${esc(t.name)}</b><span>${esc(t.desc)}</span><small data-pilltxt="${t.key}">${esc(status(t.key).text)}</small></div>
+        <span class="tr-go">${icon('play')}</span></button>`).join('')}</div>
+      <div class="vw-head" style="margin-top:22px"><h1 style="font-size:18px">${icon('mouse')} Contador de clics</h1><p>Cuenta tus clics reales en cualquier programa mientras FPSmouse está abierto.</p></div>
+      <div class="tr-counter panel-body"></div>`;
+    builders.counter($('.tr-counter', host), document.createElement('div'));
+    host.onclick = (e) => { const c = e.target.closest('[data-train]'); if (c) startActivity(c.dataset.train); };
+  }
 
   // ---------- Riel de perfiles ----------
   function renderTop() {
     const act = S.store.active;
-    $('#rail').innerHTML = S.profiles.map((p) => `<button class="ptile ${p.id === act ? 'on' : ''}" data-prof="${p.id}">${icon(p.icon || 'star')}<span class="lbl">${esc(p.name)}</span></button>`).join('')
+    $('#rail').innerHTML = S.profiles.map((p) => `<button class="ptile named ${p.id === act ? 'on' : ''}" data-prof="${p.id}">${icon(p.icon || 'star')}<small>${esc(p.name)}</small><span class="lbl">${esc(p.name)}</span></button>`).join('')
       + `<hr><button class="ptile add" data-newprof>${icon('plus')}<span class="lbl">Nuevo perfil</span></button>
          <button class="ptile add" data-profmenu>${icon('dots')}<span class="lbl">Opciones del perfil</span></button>`;
   }
@@ -330,6 +358,7 @@
     const st = (t) => { const s = status(t.key); return s.cls === 'run' ? 'ok pulse' : s.cls === 'ok' ? 'ok' : s.cls === 'bad' ? 'bad' : s.cls === 'warn' ? 'warn' : ''; };
     $('#left').innerHTML = `
       <div class="lt"><h2>${c.name}</h2></div>
+      <div class="lt-prof">${icon((S.profiles.find((p) => p.id === S.store.active) || {}).icon || 'star')} Perfil: <b>${esc((S.profiles.find((p) => p.id === S.store.active) || {}).name || '')}</b></div>
       <div class="mm"><span>${S.store.master ? 'Herramientas activas' : 'En pausa'}</span><label class="sw"><input type="checkbox" data-master2 ${S.store.master ? 'checked' : ''}><span></span></label></div>
       <div class="list">${tools.map((t) => `<button class="litem ${sel === t.key ? 'on' : ''}" data-key="${esc(t.key)}">${icon(t.icon)}<span class="nm">${esc(t.name)}</span>${t.kind === 'activity' ? '' : `<span class="dot ${st(t)}"></span>`}</button>`).join('')
         || '<div class="hint" style="padding:6px 14px;color:var(--faint)">Todavía no hay nada aquí.</div>'}
@@ -388,7 +417,7 @@
     $('#stage').innerHTML = `
       <div class="tiles">${S.store.master ? '' : `<div class="paused-banner" style="grid-column:1/-1;margin:0">${icon('alert')}<span>Herramientas en pausa.</span><button class="btn sm" data-resume>Reanudar</button></div>`}${tiles}</div>
       <div class="mouse-wrap">${mouseSvg(view)}</div>
-      <div class="views">${['top', 'side', 'front'].map((v) => `<button data-view="${v}" class="${v === view ? 'on' : ''}">${mouseSvg(v, true)}</button>`).join('')}</div>
+      <div class="views">${['top', 'side', 'front'].map((v) => `<button data-mview="${v}" class="${v === view ? 'on' : ''}">${mouseSvg(v, true)}</button>`).join('')}</div>
       <div class="hint-line">${cat === 'macros' ? 'CLIC EN UN BOTÓN PARA ASIGNARLE UNA MACRO' : 'SELECCIONA UNA HERRAMIENTA PARA CONFIGURARLA'}</div>`;
     renderLeft();
     renderPanel();
@@ -448,7 +477,7 @@
   $('#stage').addEventListener('mouseleave', () => highlightMouse());
   $('#stage').addEventListener('click', (e) => {
     if (e.target.closest('[data-resume]')) { api.setMaster(true).then((s) => { onState(s); renderMain(); }); return; }
-    const v = e.target.closest('[data-view]'); if (v) { view = v.dataset.view; renderMain(); return; }
+    const v = e.target.closest('[data-mview]'); if (v) { view = v.dataset.mview; renderMain(); return; }
     const add = e.target.closest('[data-add]'); if (add) { addItem(add.dataset.add); return; }
     const ph = e.target.closest('[data-phys]');
     if (ph && !ph.dataset.key) {
@@ -510,6 +539,9 @@
   function startActivity(kind) {
     if (kind === 'aimlab') {
       if (!window.AimLab) { toast('Cargando Aim Lab…', 'info'); setTimeout(() => startActivity(kind), 400); return; }
+      // Si el perfil activo es de un juego, el Aim Lab abre con ese juego
+      const gameOf = { minecraft: 'minecraft', fortnite: 'fortnite', valorant: 'valorant', cs2: 'cs2', cod: 'cod', apex: 'apex' }[S.store.active];
+      if (gameOf) { try { const c = JSON.parse(localStorage.getItem('fpsmouse.aimlab.v1') || '{}'); c.game = gameOf; localStorage.setItem('fpsmouse.aimlab.v1', JSON.stringify(c)); } catch {} }
       window.AimLab.open(document.body, () => updateStatuses(), prof().crosshair.enabled ? prof().crosshair : null);
       return;
     }
@@ -1277,5 +1309,6 @@
 
   // ---------- Inicio ----------
   api.onUpdate((st) => onState(st, true));
-  api.state().then((st) => { onState(st); renderMain(); });
+  api.state().then((st) => { onState(st); setView(appView); });
+  if (api.onView) api.onView((v) => setView(v));
 })();

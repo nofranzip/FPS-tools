@@ -1,34 +1,16 @@
 // FPSmouse — familia FPS tools.
 // Panel de configuración de mouse (basado en OpenMouse, AGPL-3.0) incluido dentro del programa:
 // funciona sin internet. Incluye Ajustes de Windows y el apartado CHEATS.
-const { app, BrowserWindow, session, shell, Menu, ipcMain, protocol, net, Tray, nativeImage, Notification } = require('electron');
+const { app, BrowserWindow, session, shell, Menu, ipcMain, Tray, nativeImage, Notification } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const { pathToFileURL } = require('url');
 const winmouse = require('./winmouse');
 const { Cheats } = require('./cheats-main');
 
-const SCHEME = 'fpsmouse';
-const PANEL_ORIGIN = SCHEME + '://app';
-const PANEL_URL = PANEL_ORIGIN + '/';
-const PANEL_DIR = path.join(__dirname, 'panel');
+const APP_PAGE = path.join(__dirname, 'cheats', 'cheats.html');
 
-// Colores FPSmouse aplicados al panel
-const ORANGE_CSS = `
-:root, :root[data-interface-theme], [data-interface-theme] {
-  --accent: #ff8a2a !important; --accent-rgb: 255 138 42 !important; --on-accent: #1a0c02 !important;
-  --live: #ff8a2a !important; --live-dim: rgba(255,138,42,0.12) !important;
-  --indigo: #ff8a2a !important; --indigo-dim: rgba(255,138,42,0.12) !important;
-}
-::selection { background: rgba(255,138,42,.35); }
-`;
-
-// Interfaz del panel en español
+// Interfaz en español
 app.commandLine.appendSwitch('lang', 'es');
-
-protocol.registerSchemesAsPrivileged([
-  { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
-]);
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -81,30 +63,16 @@ function buildMenus() {
     { label: 'Iniciar FPSmouse con Windows', type: 'checkbox', checked: autoStartActive(), click: (i) => setAutoStart(i.checked) },
     { label: 'Al cerrar, seguir en la bandeja', type: 'checkbox', checked: settings.closeToTray, click: (i) => { settings.closeToTray = i.checked; saveSettings(); buildMenus(); } },
   ];
-  Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { label: 'Panel del mouse', click: () => win.loadURL(PANEL_URL) },
-    { label: 'CHEATS', accelerator: 'F3', click: () => cheats.open() },
-    { label: 'Ajustes de Windows', accelerator: 'F2', click: openWindowsSettings },
-    { label: 'Opciones', submenu: opciones },
-    { label: 'Ver', submenu: [
-      { label: 'Recargar', accelerator: 'F5', click: () => win.loadURL(PANEL_URL) },
-      { label: 'Pantalla completa', accelerator: 'F11', click: () => win.setFullScreen(!win.isFullScreen()) },
-      { label: 'Herramientas de desarrollo', accelerator: 'Ctrl+Shift+I', click: () => win.webContents.toggleDevTools() },
-    ] },
-    { label: 'Ayuda', submenu: [
-      { label: 'FPS tools en GitHub', click: () => shell.openExternal('https://github.com/nofranzip/FPS-tools') },
-      { label: 'Basado en OpenMouse (AGPL-3.0)', click: () => shell.openExternal('https://github.com/OpenMouse-Project/openmouse') },
-      { type: 'separator' },
-      { label: 'Salir de FPSmouse', click: quitApp },
-    ] },
-  ]));
+  Menu.setApplicationMenu(null);
 
   if (!tray) return;
   const today = s && s.clicks ? s.clicks.today.slice(0, 5).reduce((a, b) => a + b, 0) : 0;
   tray.setToolTip('FPSmouse' + (s ? ' · ' + (s.store.master ? 'CHEATS activos' : 'CHEATS en pausa') + ' · ' + today.toLocaleString('es-CL') + ' clics hoy' : ''));
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Abrir FPSmouse', click: showMain },
-    { label: 'Abrir CHEATS', click: () => cheats.open() },
+    { label: 'Mi mouse', click: () => openView('mouse') },
+    { label: 'CHEATS', click: () => openView('cheats') },
+    { label: 'Entrenamiento', click: () => openView('training') },
     { type: 'separator' },
     ...(s ? [
       { label: s.runtime.auto ? 'Detener Auto Click' : 'Iniciar Auto Click' + (auto.hotkey ? ' (' + auto.hotkey + ')' : ''), enabled: auto.enabled && s.engine.state === 'ready', click: () => cheats.toggleAuto() },
@@ -119,6 +87,11 @@ function buildMenus() {
   ]));
 }
 
+function openView(v) {
+  showMain();
+  if (win && !win.isDestroyed()) win.webContents.send('app:view', v);
+}
+
 function createTray() {
   const img = nativeImage.createFromPath(path.join(__dirname, process.platform === 'win32' ? 'icon.ico' : 'icon.png')).resize({ width: 16, height: 16 });
   tray = new Tray(img);
@@ -128,48 +101,23 @@ function createTray() {
 }
 let pendingHidCallback = null;
 
-function servePanel() {
-  protocol.handle(SCHEME, (req) => {
-    const url = new URL(req.url);
-    let rel = decodeURIComponent(url.pathname);
-    if (rel === '/' || rel === '') rel = '/index.html';
-    // Archivos propios de FPSmouse (apartado CHEATS, mira, ícono)
-    if (rel.startsWith('/cheats/') || rel === '/crosshair.js' || rel === '/icon.png') {
-      const own = path.normalize(path.join(__dirname, rel));
-      if (!own.startsWith(path.join(__dirname, path.sep)) || !fs.existsSync(own)) return new Response('Not found', { status: 404 });
-      return net.fetch(pathToFileURL(own).toString());
-    }
-    const file = path.normalize(path.join(PANEL_DIR, rel));
-    if (!file.startsWith(PANEL_DIR)) return new Response('Forbidden', { status: 403 });
-    // Rutas de la app (SPA) que no son archivos -> index.html
-    const target = fs.existsSync(file) && fs.statSync(file).isFile() ? file : path.join(PANEL_DIR, 'index.html');
-    return net.fetch(pathToFileURL(target).toString());
-  });
-}
-
 function createWindow() {
   win = new BrowserWindow({
-    width: 1280,
-    height: 820,
-    minWidth: 900,
-    minHeight: 600,
+    width: 1360,
+    height: 860,
+    minWidth: 1100,
+    minHeight: 680,
     backgroundColor: '#0b0c0e',
     title: 'FPSmouse',
     icon: path.join(__dirname, 'icon.png'),
     show: false,
-    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
+    autoHideMenuBar: true,
+    webPreferences: { preload: path.join(__dirname, 'cheats-preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
-
+  win.setMenu(null);
   buildMenus();
 
-  win.on('page-title-updated', (e) => { e.preventDefault(); win.setTitle('FPSmouse'); });
-  win.webContents.on('did-finish-load', () => {
-    if (win.webContents.getURL().startsWith(PANEL_ORIGIN)) {
-      win.webContents.insertCSS(ORANGE_CSS);
-      // Sin internet, las fotos de los mouses no cargan: se ocultan en vez de verse rotas
-      win.webContents.executeJavaScript("document.addEventListener('error',function(e){var t=e.target;if(t&&t.tagName==='IMG'){t.style.visibility='hidden';}},true);document.querySelectorAll('img').forEach(function(i){if(i.complete&&i.naturalWidth===0)i.style.visibility='hidden';});").catch(() => {});
-    }
-  });
+  win.on('page-title-updated', (e) => e.preventDefault());
   win.once('ready-to-show', () => { if (!START_HIDDEN) win.show(); });
 
   // Cerrar = seguir en la bandeja (si está activado)
@@ -182,15 +130,22 @@ function createWindow() {
       settings.trayHintShown = true; saveSettings();
     }
   });
-  win.loadURL(PANEL_URL);
 
-  // Links externos se abren en el navegador por defecto
+  // Teclas útiles sin barra de menú
+  win.webContents.on('before-input-event', (e, input) => {
+    if (input.type !== 'keyDown') return;
+    if (input.key === 'F11') { win.setFullScreen(!win.isFullScreen()); e.preventDefault(); }
+    if (input.control && input.shift && input.key.toLowerCase() === 'i') win.webContents.toggleDevTools();
+  });
+
+  win.loadFile(APP_PAGE);
+
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (e, url) => {
-    if (url.startsWith(PANEL_ORIGIN)) return;
+    if (url.startsWith('file://')) return;
     e.preventDefault();
     if (/^https?:\/\//i.test(url)) shell.openExternal(url);
   });
@@ -202,12 +157,12 @@ function createWindow() {
 
 function setupSession() {
   const ses = session.defaultSession;
-  const trusted = (origin) => typeof origin === 'string' && origin.startsWith(PANEL_ORIGIN);
+  const trusted = (origin) => typeof origin === 'string' && (origin === 'file://' || origin.startsWith('file:'));
 
   ses.setPermissionCheckHandler((_wc, permission, origin) => (permission === 'hid' ? trusted(origin) : true));
   ses.setDevicePermissionHandler((details) => details.deviceType === 'hid' && trusted(details.origin));
 
-  // Sin analíticas: el panel funciona igual sin ellas
+  // Sin analíticas
   ses.webRequest.onBeforeRequest({ urls: ['*://*.posthog.com/*', '*://*.i.posthog.com/*'] }, (_d, cb) => cb({ cancel: true }));
 
   ses.on('select-hid-device', (event, details, callback) => {
@@ -249,30 +204,27 @@ function openPicker(devices) {
   });
 }
 
-let winSettings = null;
-function openWindowsSettings() {
-  if (winSettings && !winSettings.isDestroyed()) { winSettings.focus(); return; }
-  winSettings = new BrowserWindow({
-    parent: win, width: 460, height: 720, resizable: false, backgroundColor: '#141519',
-    title: 'Ajustes de Windows', icon: path.join(__dirname, 'icon.png'), autoHideMenuBar: true,
-    webPreferences: { preload: path.join(__dirname, 'windows-preload.js'), contextIsolation: true, sandbox: true },
-  });
-  winSettings.setMenu(null);
-  winSettings.loadFile(path.join(__dirname, 'windows.html'));
-}
 ipcMain.handle('winmouse-get', () => winmouse.getSettings());
 ipcMain.handle('winmouse-set', (_e, s) => winmouse.setSettings(s));
+ipcMain.handle('app:settings', (_e, patch) => {
+  if (patch && typeof patch === 'object') {
+    if ('autoStart' in patch) setAutoStart(!!patch.autoStart);
+    if ('closeToTray' in patch) { settings.closeToTray = !!patch.closeToTray; saveSettings(); buildMenus(); }
+  }
+  return { autoStart: autoStartActive(), closeToTray: settings.closeToTray };
+});
+ipcMain.handle('app:open-external', (_e, url) => { if (typeof url === 'string' && /^https:\/\//i.test(url)) shell.openExternal(url); return true; });
 
 app.on('second-instance', () => showMain());
 
 app.whenReady().then(() => {
   app.setAppUserModelId('com.nova323.fpsmouse');
   loadSettings();
-  servePanel();
   setupSession();
   createWindow();
   cheats = new Cheats();
   cheats.onChange = () => { clearTimeout(cheats._trayT); cheats._trayT = setTimeout(buildMenus, 300); };
+  cheats.attach(win);
   cheats.start(win);
   createTray();
 });

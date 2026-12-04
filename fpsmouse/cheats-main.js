@@ -8,13 +8,19 @@ const { spawn } = require('child_process');
 const { Engine, BTN } = require('./engine');
 
 const BUILTIN_PROFILES = [
+  { id: 'general', name: 'Uso general' },
   { id: 'gaming', name: 'Gaming' },
   { id: 'fps', name: 'FPS' },
   { id: 'minecraft', name: 'Minecraft' },
-  { id: 'general', name: 'Uso general' },
+  { id: 'fortnite', name: 'Fortnite' },
+  { id: 'valorant', name: 'Valorant' },
+  { id: 'cs2', name: 'CS2' },
+  { id: 'cod', name: 'Call of Duty' },
+  { id: 'apex', name: 'Apex Legends' },
+  { id: 'roblox', name: 'Roblox' },
   { id: 'custom', name: 'Personalizado' },
 ].map((p) => ({ ...p, builtin: true }));
-const PROFILE_ICONS = ['gamepad', 'target', 'cube', 'monitor', 'star', 'bolt', 'sword', 'flame'];
+const PROFILE_ICONS = ['gamepad', 'target', 'cube', 'monitor', 'star', 'bolt', 'sword', 'flame', 'crosshair', 'shield', 'rapid', 'trainer'];
 
 const TOOL_DEFAULTS = {
   sensitivity: { enabled: false, speed: 10, precision: false, scroll: 3, doubleClick: 500 },
@@ -27,11 +33,19 @@ const TOOL_DEFAULTS = {
   shortcuts: [],
 };
 
+// Valores por defecto de cada perfil. Todo empieza apagado; solo cambian los ajustes sugeridos.
+const NO_ACCEL = { speed: 10, precision: false };
 const PROFILE_PRESETS = {
-  gaming: {},
-  fps: { sensitivity: { speed: 10, precision: false }, crosshair: { shape: 'cross', color: '#3dff8a', size: 8, gap: 3 } },
-  minecraft: { autoclicker: { cps: 10 }, crosshair: { shape: 'dot', size: 4, color: '#ffffff' } },
   general: { sensitivity: { speed: 10, precision: true } },
+  gaming: { sensitivity: NO_ACCEL },
+  fps: { sensitivity: NO_ACCEL, crosshair: { shape: 'cross', color: '#3dff8a', size: 8, gap: 3 } },
+  minecraft: { sensitivity: NO_ACCEL, autoclicker: { cps: 10, button: 'L' }, crosshair: { shape: 'cross', color: '#ffffff', size: 6, thickness: 2, gap: 0, outline: true } },
+  fortnite: { sensitivity: NO_ACCEL, crosshair: { shape: 'crosscircle', color: '#00e5ff', size: 5, thickness: 2, gap: 4 } },
+  valorant: { sensitivity: NO_ACCEL, crosshair: { shape: 'cross', color: '#3dff8a', size: 4, thickness: 2, gap: 3, outline: true } },
+  cs2: { sensitivity: NO_ACCEL, crosshair: { shape: 'cross', color: '#3dff8a', size: 5, thickness: 1, gap: 2, outline: true } },
+  cod: { sensitivity: NO_ACCEL, crosshair: { shape: 'dot', color: '#ff3b3b', size: 5, outline: true } },
+  apex: { sensitivity: NO_ACCEL, crosshair: { shape: 'circle', color: '#ffffff', size: 8, thickness: 2, gap: 2, dot: true } },
+  roblox: { sensitivity: { speed: 10, precision: true }, autoclicker: { cps: 12 }, crosshair: { shape: 'dot', color: '#ffffff', size: 5 } },
   custom: {},
 };
 
@@ -172,7 +186,7 @@ class Cheats {
     let data = null;
     try { data = JSON.parse(fs.readFileSync(this.file, 'utf8')); } catch {}
     const store = { version: 1, active: 'general', master: true, panicKey: 'Ctrl+Alt+X', meta: [], profiles: {}, sensBackup: null };
-    store.meta = BUILTIN_PROFILES.map((p) => ({ ...p, icon: { gaming: 'gamepad', fps: 'target', minecraft: 'cube', general: 'monitor', custom: 'star' }[p.id] }));
+    store.meta = BUILTIN_PROFILES.map((p) => ({ ...p, icon: { gaming: 'gamepad', fps: 'target', minecraft: 'cube', general: 'monitor', custom: 'star', fortnite: 'bolt', valorant: 'crosshair', cs2: 'sword', cod: 'flame', apex: 'shield', roblox: 'rapid' }[p.id] }));
     if (data && Array.isArray(data.meta)) {
       for (const m of data.meta) {
         const b = store.meta.find((x) => x.id === m.id);
@@ -516,18 +530,12 @@ class Cheats {
   }
 
   // ---------- Ventana CHEATS ----------
+  attach(win) { this.win = win; }
+
   open() {
-    if (this.win && !this.win.isDestroyed()) { this.win.show(); this.win.focus(); return; }
-    this.win = new BrowserWindow({
-      width: 1240, height: 800, minWidth: 1020, minHeight: 640, backgroundColor: '#0b0c0e',
-      title: 'FPSmouse — CHEATS', icon: path.join(__dirname, 'icon.png'), autoHideMenuBar: true, show: false,
-      webPreferences: { preload: path.join(__dirname, 'cheats-preload.js'), contextIsolation: true, sandbox: true },
-    });
-    this.win.setMenu(null);
-    this.win.loadURL('fpsmouse://app/cheats/cheats.html');
-    this.win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:\/\//i.test(url)) shell.openExternal(url); return { action: 'deny' }; });
-    this.win.webContents.on('will-navigate', (e) => e.preventDefault());
-    this.win.once('ready-to-show', () => this.win.show());
+    if (!this.win || this.win.isDestroyed()) return;
+    this.win.show(); this.win.focus();
+    this.win.webContents.send('app:view', 'cheats');
   }
 
   state() {

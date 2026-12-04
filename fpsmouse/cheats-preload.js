@@ -23,5 +23,10 @@ contextBridge.exposeInMainWorld('cheats', {
   openPanel: () => ipcRenderer.invoke('cheats:open-panel'),
   resetClicks: (scope) => ipcRenderer.invoke('cheats:reset-clicks', scope),
   onClicks: (fn) => ipcRenderer.on('cheats:clicks', (_e, c) => fn(c)),
+  winGet: () => ipcRenderer.invoke('winmouse-get'),
+  winSet: (v) => ipcRenderer.invoke('winmouse-set', v),
+  appSettings: (patch) => ipcRenderer.invoke('app:settings', patch || null),
+  openExternal: (url) => ipcRenderer.invoke('app:open-external', url),
+  onView: (fn) => ipcRenderer.on('app:view', (_e, v) => fn(v)),
   onUpdate: (fn) => ipcRenderer.on('cheats:update', (_e, s) => fn(s)),
 });

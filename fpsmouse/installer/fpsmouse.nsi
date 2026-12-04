@@ -4,7 +4,7 @@ SetCompressor /SOLID lzma
 RequestExecutionLevel user
 
 !define APPNAME "FPSmouse"
-!define VERSION "1.0.0"
+!define VERSION "1.1.0"
 !define PUBLISHER "FPS tools - Nova_323"
 !define SRC "..\dist\win-unpacked"
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\FPSmouse"
@@ -23,7 +23,7 @@ BrandingText "FPS tools · FPSmouse ${VERSION}"
 !define MUI_UNICON "..\icon.ico"
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TITLE "Instalar FPSmouse"
-!define MUI_WELCOMEPAGE_TEXT "FPSmouse es el programa de configuración de mouse de FPS tools: panel del mouse (DPI, botones, polling), ajustes de Windows y el apartado CHEATS.$\r$\n$\r$\nFunciona sin internet."
+!define MUI_WELCOMEPAGE_TEXT "FPSmouse es el programa de configuración de mouse de FPS tools: Mi mouse (DPI, sensibilidad de clic, polling, botones), CHEATS, Entrenamiento, ajustes de Windows y temas de color.$\r$\n$\r$\nFunciona sin internet."
 !define MUI_FINISHPAGE_RUN "$INSTDIR\FPSmouse.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "Abrir FPSmouse ahora"
 

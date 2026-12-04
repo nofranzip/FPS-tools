@@ -1,7 +1,7 @@
 {
   "name": "fpsmouse",
   "productName": "FPSmouse",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "FPSmouse: configuración de mouse y CHEATS (familia FPS tools)",
   "author": "Nova_323",
   "homepage": "https://github.com/nofranzip/FPS-tools",
@@ -10,7 +10,8 @@
   "scripts": {
     "start": "electron .",
     "bundle": "esbuild cheats/aimlab.js --bundle --format=iife --minify --target=chrome120 --outfile=cheats/aimlab.bundle.js",
-    "dist": "npm run bundle && electron-builder --win dir portable --x64"
+    "dist": "npm run bundle && electron-builder --win dir portable --x64",
+    "core": "node mouse/build.mjs"
   },
   "build": {
     "appId": "com.nova323.fpsmouse",
@@ -23,13 +24,17 @@
       "cheats-main.js",
       "*-preload.js",
       "picker.html",
-      "windows.html",
       "crosshair.html",
       "crosshair.js",
       "crosshair-overlay.js",
-      "cheats/**", "!cheats/aimlab.js", "!cheats/vendor/three.module.min.js",
+      "cheats/**",
+      "!cheats/aimlab.js",
+      "!cheats/vendor/three.module.min.js",
+      "mouse/mouse-core.js",
+      "mouse/mouse-ui.js",
+      "mouse/views.js",
+      "mouse/views.css",
       "engine/**",
-      "panel/**",
       "icon.png",
       "icon.ico",
       "LICENSE"
@@ -63,11 +68,13 @@
     },
     "portable": {
       "artifactName": "FPSmouse-Portable-${version}.exe"
-    }
+    },
+    "afterPack": "build/after-pack.cjs"
   },
   "devDependencies": {
     "electron": "^33.2.0",
     "electron-builder": "^25.1.8",
-    "esbuild": "^0.24.2"
+    "esbuild": "^0.24.2",
+    "resedit": "^2.0.3"
   }
 }
