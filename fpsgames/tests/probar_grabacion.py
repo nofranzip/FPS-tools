@@ -82,6 +82,8 @@ info = json.loads(subprocess.run([probe, "-v", "error", "-show_streams", "-show_
 tipos = [s.get("codec_type") for s in info.get("streams", [])]
 dur = float(info.get("format", {}).get("duration", 0))
 print("avisos audio:", msgs, "| pistas:", tipos, "| duracion:", round(dur, 1))
-if "audio" not in tipos or dur < 4:
+durs = {s.get("codec_type"): float(s.get("duration", 0) or 0) for s in info.get("streams", [])}
+print("duracion por pista:", durs)
+if "audio" not in tipos or not 4 <= dur <= 20:
     sys.exit("FALLO: grabacion con audio")
 print("AUDIO OK")
