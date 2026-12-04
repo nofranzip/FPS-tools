@@ -46,7 +46,7 @@ if IS_WIN:
     import winreg
 
 APP_NAME = "FPSgames"
-VERSION = "1.8.0"
+VERSION = "1.8.1"
 BASE_DIR = getattr(sys, "_MEIPASS", None) or os.path.dirname(os.path.abspath(__file__))
 if IS_WIN:
     DATA_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "FPSgames")
@@ -1144,6 +1144,12 @@ class App:
         self.cfg.save()
         return {"ok": True}
 
+    def api_show(self, _):
+        """Otra copia de FPSgames pidio mostrar la ventana."""
+        if getattr(self, "ui", None):
+            threading.Thread(target=self.ui.open, daemon=True).start()
+        return {"ok": True}
+
     def api_poll(self, _):
         self.last_poll = time.time()
         msgs, self.toasts = self.toasts, []
@@ -1250,6 +1256,45 @@ def make_handler(app):
     return H
 
 
+_MUTEX = None
+
+
+def _instance_file():
+    return os.path.join(DATA_DIR, "instancia.json")
+
+
+def _write_instance(port, token):
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        with open(_instance_file(), "w", encoding="utf-8") as fh:
+            json.dump({"port": port, "token": token, "pid": os.getpid()}, fh)
+    except OSError:
+        pass
+
+
+def _already_running():
+    """Una sola copia de FPSgames: si ya hay una abierta, le pide que muestre su ventana y devuelve True."""
+    global _MUTEX
+    if not IS_WIN or "--smoke" in sys.argv:
+        return False
+    import ctypes
+    import urllib.request
+    _MUTEX = ctypes.windll.kernel32.CreateMutexW(None, False, "Local\\FPSgames_una_sola_copia")
+    if ctypes.windll.kernel32.GetLastError() != 183:          # 183 = ya existe
+        return False
+    for _ in range(10):
+        try:
+            with open(_instance_file(), encoding="utf-8") as fh:
+                info = json.load(fh)
+            req = urllib.request.Request(f"http://127.0.0.1:{info['port']}/api/show", data=b"{}", method="POST",
+                                         headers={"X-Token": info["token"], "Content-Type": "application/json"})
+            urllib.request.urlopen(req, timeout=3).read()
+            return True
+        except Exception:
+            time.sleep(0.5)                                     # la otra copia todavia esta arrancando
+    return True                                                 # hay otra copia viva: no abrir una segunda
+
+
 def main():
     global DATA_DIR, CONFIG_PATH
     print(f"[arranque] FPSgames {VERSION} · Python {sys.version.split()[0]} · {sys.platform}", flush=True)
@@ -1258,10 +1303,15 @@ def main():
         import demo as demo_mod
         DATA_DIR = os.path.join(demo_mod.DIR, "datos")      # no toca tu configuracion real
         CONFIG_PATH = os.path.join(DATA_DIR, "config.json")
+    if not demo and _already_running():
+        print("[arranque] FPSgames ya estaba abierto: se trae al frente y esta copia se cierra", flush=True)
+        return
     app = App(demo=demo)
     server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(app))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_address[1]}/?t={app.token}"
+    if not demo:
+        _write_instance(server.server_address[1], app.token)
 
     print("[arranque] atajos", flush=True)
     if IS_WIN:

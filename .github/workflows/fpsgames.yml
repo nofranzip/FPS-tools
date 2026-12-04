@@ -50,6 +50,8 @@ jobs:
           python tests/medir_cpu.py
           python tests/medir_cpu.py --navegador
           python tests/medir_cpu.py --sin-ventana
+      - name: Probar que se abre una sola copia
+        run: python tests/probar_unica.py
       - name: Probar cierre de emergencia
         run: python tests/probar_cierre.py
       - name: Probar deteccion de juegos y portadas
