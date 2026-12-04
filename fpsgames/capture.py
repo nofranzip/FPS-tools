@@ -131,13 +131,17 @@ class FFmpeg:
         return False
 
     def pick_audio(self, setting):
-        if setting == "none" or not self.audio_devices:
+        """None (sin audio) | ("pipe",) sonido del PC capturado directo | ("dshow", nombre) un dispositivo."""
+        if setting == "none":
             return None
-        if setting and setting != "auto":
-            return setting if setting in self.audio_devices else None
-        for d in self.audio_devices:
+        if setting and setting not in ("auto", "pc"):
+            return ("dshow", setting) if setting in self.audio_devices else None
+        import audio
+        if audio.available():
+            return ("pipe",)
+        for d in self.audio_devices:                     # respaldo: Mezcla estereo si esta activada
             if re.search(r"mezcla est|stereo mix|what u hear|cable output|loopback", d, re.I):
-                return d
+                return ("dshow", d)
         return None
 
     def input_args(self, fps, audio):
@@ -152,9 +156,13 @@ class FFmpeg:
         else:
             a += ["-f", "gdigrab", "-framerate", str(fps), "-draw_mouse", "1", "-i", "desktop"]
             vf = ["scale=trunc(iw/2)*2:trunc(ih/2)*2", f"format={pix}"]
-        if audio:
-            a += ["-f", "dshow", "-i", f"audio={audio}"]
+        if audio and audio[0] == "pipe":
+            a += ["-f", "s16le", "-ar", "48000", "-ac", "2", "-thread_queue_size", "4096", "-i", "pipe:0"]
+        elif audio:
+            a += ["-f", "dshow", "-i", f"audio={audio[1]}"]
         a += ["-map", "0:v"] + (["-map", "1:a", "-c:a", "aac", "-b:a", "160k"] if audio else [])
+        if audio and audio[0] == "pipe":
+            a += ["-shortest"]                    # al cortar el audio, FFmpeg cierra bien el archivo
         if vf:
             a += ["-vf", ",".join(vf)]
         a += ["-c:v", name, *enc_args, "-g", str(fps * 2)]
@@ -195,6 +203,17 @@ class Capture:
                              stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=log,
                              creationflags=NO_WINDOW)
         p._log_path = log.name
+        return p
+
+    def _spawn_av(self, args, audio, tag):
+        """Lanza FFmpeg y, si el audio viene del PC, le conecta la captura de sonido."""
+        p = self._spawn(args, tag)
+        p._feeder = None
+        if audio and audio[0] == "pipe":
+            import audio as audio_mod
+            f = audio_mod.AudioFeeder(mic=bool(self.s.get("rec_mic")))
+            f.start(p)
+            p._feeder = f
         return p
 
     def last_error(self, tag="grabacion"):
@@ -266,11 +285,14 @@ class Capture:
             # se graba en MKV (si algo se corta, el video igual sirve) y al terminar se pasa a MP4
             self.rec_file = os.path.join(out_dir("rec"), name + ".mkv")
             self.rec_args = self.ff.input_args(fps, audio) + [self.rec_file]
-            self.rec_proc = self._spawn(self.rec_args)
+            self.rec_proc = self._spawn_av(self.rec_args, audio, "grabacion")
             self.rec_start = time.time()
-            self.rec_audio = bool(audio)
+            time.sleep(0.6)
+            fd = getattr(self.rec_proc, "_feeder", None)
+            self.rec_audio = bool(audio) and (fd is None or fd.ok)
             threading.Thread(target=self._watch_record, args=(self.rec_proc,), daemon=True).start()
-            self.notify("Grabando" + ("" if audio else " (sin audio del PC)"))
+            mic = " + micrófono" if self.rec_audio and self.s.get("rec_mic") else ""
+            self.notify("Grabando" + (f" con audio{mic}" if self.rec_audio else " (sin audio del PC)"))
             _beep()
             return True
 
@@ -280,8 +302,9 @@ class Capture:
             if proc.poll() is not None and time.time() - self.rec_start < 6 and self._fallback_gdi("grabacion"):
                 fps = int(self.s.get("rec_fps", 60))
                 audio = self.ff.pick_audio(self.s.get("audio_device", "auto"))
+                _quit(proc)
                 self.rec_args = self.ff.input_args(fps, audio) + [self.rec_file]
-                proc = self.rec_proc = self._spawn(self.rec_args)
+                proc = self.rec_proc = self._spawn_av(self.rec_args, audio, "grabacion")
                 self.rec_start = time.time()
                 continue
             if proc.poll() is not None:
@@ -359,7 +382,7 @@ class Capture:
             "-f", "segment", "-segment_time", str(seg), *wrap,
             "-segment_format", "mpegts", "-reset_timestamps", "1",
             os.path.join(self.buf_dir, "buf_%06d.ts")]
-        self.buf_proc = self._spawn(args, "clips")
+        self.buf_proc = self._spawn_av(args, audio, "clips")
         threading.Thread(target=self._watch_buffer, args=(self.buf_proc, game_name), daemon=True).start()
 
     def _watch_buffer(self, proc, game_name):
@@ -423,8 +446,12 @@ def _quit(p):
     if not p:
         return
     try:
-        p.stdin.write(b"q")
-        p.stdin.flush()
+        feeder = getattr(p, "_feeder", None)
+        if feeder:                          # audio del PC por la entrada: cortar el audio cierra el archivo
+            feeder.stop()
+        elif p.poll() is None:
+            p.stdin.write(b"q")
+            p.stdin.flush()
         p.wait(timeout=10)
     except Exception:
         try:

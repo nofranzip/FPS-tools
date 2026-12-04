@@ -100,7 +100,8 @@ class Lyrics:
 class NowPlaying:
     """Hilo que mantiene 'que esta sonando' y la linea de letra actual."""
 
-    def __init__(self, cache_dir):
+    def __init__(self, cache_dir, needed=lambda: True):
+        self.needed = needed
         self.lyrics = Lyrics(cache_dir)
         self.available = _wmc is not None
         self.state = {"title": None, "artist": None, "app": None, "playing": False,
@@ -133,6 +134,11 @@ class NowPlaying:
     def _loop(self):
         loop = asyncio.new_event_loop()
         while True:
+            if not self.needed():           # nadie lo esta mostrando: no preguntar a Windows
+                self.state.update(title=None, playing=False)
+                self._key = None
+                time.sleep(2)
+                continue
             try:
                 d = loop.run_until_complete(self._read())
             except Exception as e:

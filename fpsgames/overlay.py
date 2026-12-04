@@ -196,7 +196,8 @@ class Overlays:
                 self._place(rec, s.get("rec_corner", "abajo-der"), 14)
             self._show(rec, bool(rtxt))
 
-            root.after(300, tick)
+            busy = self.show_perf or self.show_music or self.show_chat or rtxt or time.time() < self.flash_until
+            root.after(300 if busy else 1000, tick)
 
         tick()
         root.mainloop()

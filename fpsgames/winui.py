@@ -82,7 +82,11 @@ def open_app_window(url, profile_dir, width=1440, height=880, x=None, y=None):
         return None
     os.makedirs(profile_dir, exist_ok=True)
     args = [exe, f"--app={url}", f"--user-data-dir={profile_dir}", f"--window-size={width},{height}",
-            "--no-first-run", "--no-default-browser-check", "--disable-extensions"]
+            "--no-first-run", "--no-default-browser-check", "--disable-extensions",
+            # lo minimo: sin sincronizar, sin actualizar componentes, sin procesos de mas
+            "--disable-background-networking", "--disable-sync", "--disable-component-update",
+            "--disable-default-apps", "--disable-features=Translate,MediaRouter,OptimizationHints,BraveRewards",
+            "--renderer-process-limit=1", "--metrics-recording-only"]
     if x is not None and y is not None:
         args.append(f"--window-position={x},{y}")
     return subprocess.Popen(args)
@@ -93,3 +97,42 @@ def self_command():
     if getattr(sys, "frozen", False):
         return [sys.executable]
     return [sys.executable, os.path.abspath(os.path.join(os.path.dirname(__file__), "fpsgames.py"))]
+
+
+def kill_tree(pid):
+    try:
+        import psutil
+        p = psutil.Process(pid)
+        procs = [p] + p.children(recursive=True)
+        for c in procs:
+            try:
+                c.kill()
+            except psutil.Error:
+                pass
+        psutil.wait_procs(procs, timeout=3)
+    except Exception:
+        pass
+
+
+def focus_window(title_start):
+    """Trae al frente la ventana cuyo titulo empieza con title_start."""
+    if not IS_WIN:
+        return
+    from ctypes import wintypes
+    user32 = ctypes.windll.user32
+    found = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def cb(hwnd, _):
+        n = user32.GetWindowTextLengthW(hwnd)
+        if n and user32.IsWindowVisible(hwnd):
+            buf = ctypes.create_unicode_buffer(n + 1)
+            user32.GetWindowTextW(hwnd, buf, n + 1)
+            if buf.value.startswith(title_start):
+                found.append(hwnd)
+        return True
+
+    user32.EnumWindows(cb, 0)
+    for h in found[:1]:
+        user32.ShowWindow(h, 9)            # SW_RESTORE
+        user32.SetForegroundWindow(h)

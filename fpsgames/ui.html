@@ -18,8 +18,8 @@ svg{display:block}
 /* fondo grande */
 #hero{position:fixed;inset:0 0 auto 0;height:62vh;z-index:0;overflow:hidden;pointer-events:none}
 #hero .img{position:absolute;inset:0;background-size:cover;background-position:center 30%;
-  opacity:0;transition:opacity .6s ease;filter:saturate(1.05)}
-#hero .img.blur{filter:blur(28px) saturate(1.2);transform:scale(1.15)}
+  opacity:0;transition:opacity .6s ease}
+#hero .img.blur{opacity:0}#hero .img.blur.on{opacity:.28}
 #hero .img.on{opacity:.55}
 #hero::after{content:"";position:absolute;inset:0;
   background:linear-gradient(180deg,rgba(13,14,16,.35) 0%,rgba(13,14,16,.55) 45%,var(--bg) 100%),
@@ -31,7 +31,7 @@ main{position:relative;z-index:1;padding:28px 56px 60px}
 /* barra superior */
 .top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin-bottom:34px}
 .brand{display:flex;align-items:center;gap:10px;justify-self:start;height:52px;padding:0 18px 0 8px;
-  border-radius:26px;background:rgba(20,21,24,.55);border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(10px)}
+  border-radius:26px;background:rgba(20,21,24,.55);border:1px solid rgba(255,255,255,.12);}
 .logo{width:36px;height:36px;border-radius:9px;display:block}
 .brand b{font-size:15px;font-weight:600}
 .nav{display:flex;gap:14px;align-items:center}
@@ -44,7 +44,7 @@ main{position:relative;z-index:1;padding:28px 56px 60px}
 .nav button:hover .tip{opacity:1}
 .right{justify-self:end;display:flex;gap:12px;align-items:center}
 .stats{display:flex;gap:12px;white-space:nowrap;height:44px;align-items:center;padding:0 16px;border-radius:6px;font-size:13px;
-  background:rgba(20,21,24,.6);border:1px solid rgba(255,255,255,.1);color:var(--muted);backdrop-filter:blur(10px)}
+  background:rgba(20,21,24,.6);border:1px solid rgba(255,255,255,.1);color:var(--muted);}
 .stats span b{color:var(--text);font-weight:600;margin-left:4px}
 .gm{white-space:nowrap;height:44px;padding:0 14px;border-radius:6px;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;
   background:#3a3d43;transition:background .15s}
@@ -55,7 +55,7 @@ main{position:relative;z-index:1;padding:28px 56px 60px}
 .iconbtn:hover{background:rgba(255,255,255,.1)}
 
 .tools2{display:flex;align-items:center;height:44px;padding:0 4px;border-radius:6px;background:rgba(20,21,24,.6);
-  border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(10px)}
+  border:1px solid rgba(255,255,255,.1);}
 .tools2 button{height:36px;min-width:38px;padding:0 8px;border-radius:5px;display:flex;align-items:center;justify-content:center;gap:6px;color:#d7d9de}
 .tools2 button:hover{background:rgba(255,255,255,.1);color:#fff}
 .tools2 button.on{background:var(--accent);color:#fff}
@@ -66,7 +66,7 @@ main{position:relative;z-index:1;padding:28px 56px 60px}
 #recTime{font-size:13px;font-weight:600}
 @keyframes pulse{50%{opacity:.35}}
 .np{display:flex;align-items:center;gap:14px;max-width:620px;margin:-14px 0 34px;padding:12px 16px;border-radius:8px;
-  background:rgba(25,23,36,.75);border:1px solid rgba(139,123,255,.35);backdrop-filter:blur(10px)}
+  background:rgba(25,23,36,.75);border:1px solid rgba(139,123,255,.35);}
 .np .ic{width:38px;height:38px;border-radius:8px;background:var(--accent);display:grid;place-items:center;flex:none}
 .np b{display:block;font-size:15px}
 .np span{font-size:13px;color:var(--muted)}
@@ -104,7 +104,7 @@ main{position:relative;z-index:1;padding:28px 56px 60px}
 .tabs button.active{color:var(--text)}
 .tabs button.active::after{content:"";position:absolute;left:-18px;right:-18px;bottom:-4px;height:4px;border-radius:2px;background:var(--text)}
 .chips{display:flex;gap:10px;margin-bottom:22px}
-.chip{height:54px;padding:0 22px;border-radius:27px;font-size:20px;background:rgba(60,63,70,.75);backdrop-filter:blur(8px);
+.chip{height:54px;padding:0 22px;border-radius:27px;font-size:20px;background:rgba(60,63,70,.75);
   transition:background .15s}
 .chip:hover{background:rgba(85,88,96,.85)}
 .chip.active{background:var(--text);color:#111}
@@ -158,7 +158,7 @@ h2.row{font-size:22px;font-weight:600;margin:6px 0 16px}
 
 /* buscar */
 .search{display:flex;align-items:center;gap:14px;height:64px;padding:0 22px;border-radius:6px;margin-bottom:26px;
-  background:rgba(30,32,36,.85);border:1.5px solid rgba(255,255,255,.18);backdrop-filter:blur(10px)}
+  background:rgba(30,32,36,.85);border:1.5px solid rgba(255,255,255,.18);}
 .search input{flex:1;background:none;border:0;outline:0;color:var(--text);font-size:22px;font-family:inherit}
 .empty{color:var(--muted);font-size:18px;padding:60px 0;text-align:center;grid-column:1/-1}
 
@@ -269,7 +269,7 @@ textarea{width:100%;height:96px;margin-top:10px;background:#0f1012;border:1px so
   padding:9px 10px 9px 18px;border-radius:30px;background:#2a1216;border:1px solid #ff3b4766;box-shadow:0 10px 40px rgba(0,0,0,.55);
   transition:transform .25s ease,opacity .25s ease,visibility .25s;font-size:15px}
 #recBar.on{transform:translate(-50%,0);opacity:1;visibility:visible;pointer-events:auto}
-#recBar .dot{width:12px;height:12px;border-radius:50%;background:var(--rec);animation:pulse 1.1s infinite}
+#recBar .dot{width:12px;height:12px;border-radius:50%;background:var(--rec)}#recBar.on .dot{animation:pulse 1.1s infinite}
 #recBar b{font-variant-numeric:tabular-nums;font-size:17px}
 #recBar span{color:#d9b8bb;font-size:13px}
 #recBar button{height:34px;padding:0 16px;border-radius:17px;background:var(--rec);font-weight:700;font-size:14px}
@@ -299,7 +299,7 @@ textarea{width:100%;height:96px;margin-top:10px;background:#0f1012;border:1px so
 /* jugando + cierre de emergencia */
 #playBar{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);opacity:0;visibility:hidden;z-index:44;display:flex;align-items:center;gap:14px;
   padding:8px 8px 8px 16px;border-radius:12px;background:rgba(27,28,33,.96);border:1px solid var(--line);box-shadow:0 12px 40px rgba(0,0,0,.6);
-  transition:all .25s ease;backdrop-filter:blur(10px)}
+  transition:all .25s ease;}
 #playBar.on{transform:translate(-50%,0);opacity:1;visibility:visible}
 #playBar span.live{font-size:11px;color:#fff}
 #playBar b{font-size:15px;max-width:340px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -450,12 +450,13 @@ body.playing #toast{bottom:92px}
     <select data-set="rec_max_min"><option value="0">Sin límite</option><option value="5">5 minutos</option><option value="10">10 minutos</option><option value="30">30 minutos</option><option value="60">1 hora</option><option value="120">2 horas</option><option value="240">4 horas</option></select></div>
   <div class="field"><b>Cuadros por segundo del video</b><span>60 se ve más fluido; 30 ocupa menos.</span>
     <select data-set="rec_fps"><option value="30">30 FPS</option><option value="60">60 FPS</option></select></div>
-  <div class="field"><b>Audio del PC</b><span>Para grabar el sonido del juego, activa "Mezcla estéreo" en el sonido de Windows.</span>
+  <div class="field"><b>Audio</b><span>Por defecto graba el sonido del PC directo (lo que escuchas), sin configurar nada.</span>
     <select data-set="audio_device" id="audioSel"></select></div>
   <div class="keys"><kbd>Ctrl+Shift+S</kbd>Captura rápida<kbd>Ctrl+Shift+C</kbd>Guardar clip<kbd>Ctrl+Shift+R</kbd>Grabar / detener
     <kbd>Ctrl+Shift+F</kbd>Ver FPS<kbd>Ctrl+Shift+M</kbd>Modo música<kbd>Ctrl+Shift+T</kbd>Modo stream<kbd>Ctrl+Shift+K ×2</kbd>Cerrar el juego (emergencia)</div>
 
   <h4>Rendimiento</h4>
+  <div id="optLight"></div>
   <div id="optPerf"></div>
   <div id="fpsStatus"></div>
   <button class="dbtn" id="fpsSetup">Activar contador de FPS</button>
@@ -513,6 +514,7 @@ body.playing #toast{bottom:92px}
     <label style="grid-column:1/-1">Largo de los clips<select data-set="clip_seconds"><option value="15">15 segundos</option><option value="30">30 segundos</option><option value="60">1 minuto</option><option value="120">2 minutos</option><option value="300">5 minutos</option><option value="600">10 minutos</option><option value="900">15 minutos</option><option value="1800">30 minutos</option><option value="3600">1 hora</option><option value="-1">Todo desde que abriste el juego</option></select></label>
     <label>Límite de cada grabación<select data-set="rec_max_min"><option value="0">Sin límite</option><option value="5">5 minutos</option><option value="10">10 minutos</option><option value="30">30 minutos</option><option value="60">1 hora</option><option value="120">2 horas</option><option value="240">4 horas</option></select></label>
     <label>Fluidez<select data-set="rec_fps"><option value="30">30 FPS</option><option value="60">60 FPS</option></select></label>
+    <label>Micrófono<select data-set="rec_mic"><option value="false">No grabar</option><option value="true">Grabar mi micrófono</option></select></label>
     <label>Aviso en el juego<select data-set="rec_indicator"><option value="true">Mostrar "REC"</option><option value="false">No mostrar</option></select></label>
   </div>
   <div class="rfoot"><span id="rDisk"></span><button id="rFolder">Ver grabaciones</button></div>
@@ -821,7 +823,10 @@ const GROUPS={
     ['close_apps','Cerrar programas en segundo plano','Cierra los programas de la lista mientras juegas.'],
     ['reopen_apps','Volver a abrirlos al salir','Abre de nuevo lo que se cerró cuando terminas de jugar.']],
   optCap:[['clips','Clips (repetición instantánea)','Mientras juegas va guardando lo último, para que con un botón te quedes con la jugada.'],
+    ['rec_mic','Grabar también mi micrófono','Mezcla tu micrófono con el sonido del juego en grabaciones y clips.'],
     ['rec_indicator','Aviso "REC" en el juego','Mientras grabas aparece un punto rojo con el tiempo en una esquina del juego.']],
+  optLight:[['hide_in_game','Cerrar la ventana mientras juegas','FPSgames cierra su ventana al abrir un juego para no gastar nada. Clips, atajos y overlays siguen funcionando; queda un ícono junto al reloj.'],
+    ['reopen_after_game','Volver a abrirla al cerrar el juego','La ventana aparece sola cuando terminas de jugar.']],
   optPerf:[['perf_auto','Mostrar FPS al abrir un juego','Aparece en la esquina con CPU, GPU, temperatura y RAM. Se ve en ventana o pantalla completa sin bordes.']],
   optMusic:[['music_mode','Modo música','Muestra en una esquina la canción que suena y su letra.']],
   optStream:[['stream_mode','Modo stream','Muestra el chat encima del juego mientras transmites.']],
@@ -843,7 +848,7 @@ async function setS(obj){const r=await api('settings',{set:obj});settings=r.sett
 $('#drawer').addEventListener('click',e=>{const b=e.target.closest('.sw');if(b)setS({[b.dataset.k]:!settings[b.dataset.k]});});
 document.querySelectorAll('[data-set]').forEach(el=>el.addEventListener('change',()=>{
   const k=el.dataset.set; let v=el.value.trim(); if(['clip_seconds','rec_fps','rec_max_min'].includes(k))v=parseInt(v,10);
-  if(k==='rec_indicator')v=(v==='true'); setS({[k]:v});}));
+  if(k==='rec_indicator'||k==='rec_mic')v=(v==='true'); setS({[k]:v});}));
 $('#apps').onchange=()=>setS({apps_to_close:$('#apps').value.split('\n').map(s=>s.trim()).filter(Boolean)});
 $('#gmBtn').onclick=async()=>{await setS({game_mode:!settings.game_mode});toast(settings.game_mode?'Modo juego activado':'Modo juego desactivado');};
 
@@ -855,7 +860,7 @@ async function loadTools(){
               : st(false,'Falta FFmpeg para grabar y guardar clips.')+'<button class="dbtn" id="ffBtn">Instalar FFmpeg</button>');
   const ff=$('#ffBtn'); if(ff) ff.onclick=async()=>{const r=await api('install_ffmpeg');toast(r.msg);};
   const sel=$('#audioSel');
-  sel.innerHTML=`<option value="auto">Automático${t.audio_pick?' ('+esc(t.audio_pick)+')':''}</option><option value="none">Sin audio</option>`+
+  sel.innerHTML=`<option value="auto">Sonido del PC${t.loopback?'':' (no disponible)'}</option><option value="none">Sin audio</option>`+
     (t.audio||[]).map(d=>`<option value="${esc(d)}">${esc(d)}</option>`).join('');
   sel.value=settings.audio_device||'auto';
   $('#fpsStatus').innerHTML = t.presentmon && t.fps_error!=='permiso' ? st(true,'Contador de FPS listo') :
@@ -930,7 +935,10 @@ async function poll(){
 $('#logo').src='/logo?t='+T;
 api('settings').then(r=>{settings=r.settings;renderOpts();loadTools();});
 load(); poll(); loadProfile();
-(function loop(){ setTimeout(()=>{ poll().finally(loop); }, recState.rec!=null?1000:2000); })();
+// solo se actualiza si la ventana se ve; minimizada o tapada no gasta nada
+(function loop(){ setTimeout(()=>{ if(document.hidden){ loop(); return; } poll().finally(loop); },
+  document.hidden?3000:(recState.rec!=null||playInfo.id?1000:3000)); })();
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) poll(); });
 </script>
 </body>
 </html>

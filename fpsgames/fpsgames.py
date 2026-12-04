@@ -45,7 +45,7 @@ if IS_WIN:
     import winreg
 
 APP_NAME = "FPSgames"
-VERSION = "1.6.0"
+VERSION = "1.7.0"
 BASE_DIR = getattr(sys, "_MEIPASS", None) or os.path.dirname(os.path.abspath(__file__))
 if IS_WIN:
     DATA_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "FPSgames")
@@ -65,6 +65,7 @@ DEFAULT_CONFIG = {
         "game_mode": True, "power_plan": True, "high_priority": True,
         "close_apps": True, "apps_to_close": ["OneDrive.exe", "msedge.exe", "Teams.exe"], "reopen_apps": True,
         "clips": True, "clip_seconds": 30, "rec_fps": 60, "audio_device": "auto",
+        "rec_mic": False,          # mezclar el microfono en grabaciones y clips
         "rec_max_min": 0,          # limite de cada grabacion en minutos (0 = sin limite)
         "rec_indicator": True,     # aviso "REC" encima del juego mientras graba
         "rec_corner": "abajo-der",
@@ -73,6 +74,8 @@ DEFAULT_CONFIG = {
         "stream_mode": False, "twitch_channel": "", "chat_url": "", "chat_corner": "abajo-izq",
         "discord_rpc": False, "discord_app_id": "", "discord_server_id": "",
         "ui_mode": "auto",
+        "hide_in_game": True,       # cerrar la ventana mientras juegas (queda el icono junto al reloj)
+        "reopen_after_game": True,
         "game_folders": [],       # carpetas extra donde buscar juegos (sueltos, piratas, etc.)
         "covers_online": True,    # bajar portadas de internet (lo unico que se baja para la biblioteca)        # auto = ventana propia y, si falla, ventana del navegador | navegador
     },
@@ -257,30 +260,62 @@ def detect_gog():
 
 # ================================================================ estadisticas
 class Stats:
-    def __init__(self):
+    """CPU, RAM y tarjeta de video. Solo mide cuando algo lo esta mostrando (la ventana o el
+    overlay de FPS); el resto del tiempo duerme. La NVIDIA se lee directo (NVML), sin abrir programas."""
+
+    def __init__(self, needed=lambda: True):
+        self.needed = needed
         self.data = {"cpu": 0, "ram": 0, "gpu": None, "gpu_temp": None}
-        self.nvsmi = shutil.which("nvidia-smi") or (r"C:\Windows\System32\nvidia-smi.exe"
-                                                    if IS_WIN and os.path.isfile(r"C:\Windows\System32\nvidia-smi.exe") else None)
+        self._nvml = None
+        try:
+            import pynvml
+            pynvml.nvmlInit()
+            self._nvml = (pynvml, pynvml.nvmlDeviceGetHandleByIndex(0))
+        except Exception:
+            self._nvml = None
+        self.nvsmi = None if self._nvml else (shutil.which("nvidia-smi") or (
+            r"C:\Windows\System32\nvidia-smi.exe" if IS_WIN and os.path.isfile(r"C:\Windows\System32\nvidia-smi.exe") else None))
+        self._last_smi = 0
         threading.Thread(target=self._loop, daemon=True).start()
+
+    def _gpu(self):
+        if self._nvml:
+            nv, h = self._nvml
+            try:
+                self.data["gpu"] = int(nv.nvmlDeviceGetUtilizationRates(h).gpu)
+                self.data["gpu_temp"] = int(nv.nvmlDeviceGetTemperature(h, nv.NVML_TEMPERATURE_GPU))
+            except Exception:
+                pass
+        elif self.nvsmi and time.time() - self._last_smi > 10:     # respaldo: como mucho cada 10 s
+            self._last_smi = time.time()
+            try:
+                out = subprocess.run([self.nvsmi, "--query-gpu=utilization.gpu,temperature.gpu",
+                                      "--format=csv,noheader,nounits"], capture_output=True, text=True,
+                                     timeout=4, creationflags=NO_WINDOW).stdout
+                u, t = [x.strip() for x in out.splitlines()[0].split(",")]
+                self.data["gpu"], self.data["gpu_temp"] = int(u), int(t)
+            except Exception:
+                pass
 
     def _loop(self):
         while True:
-            if psutil:
-                self.data["cpu"] = round(psutil.cpu_percent(interval=None))
-                self.data["ram"] = round(psutil.virtual_memory().percent)
-            if self.nvsmi:
-                try:
-                    out = subprocess.run([self.nvsmi, "--query-gpu=utilization.gpu,temperature.gpu",
-                                          "--format=csv,noheader,nounits"], capture_output=True, text=True,
-                                         timeout=4, creationflags=NO_WINDOW).stdout
-                    u, t = [x.strip() for x in out.splitlines()[0].split(",")]
-                    self.data["gpu"], self.data["gpu_temp"] = int(u), int(t)
-                except Exception:
-                    pass
-            time.sleep(1.5)
+            if self.needed():
+                if psutil:
+                    self.data["cpu"] = round(psutil.cpu_percent(interval=None))
+                    self.data["ram"] = round(psutil.virtual_memory().percent)
+                self._gpu()
+                time.sleep(2)
+            else:
+                time.sleep(2)
 
 
 # ================================================================ app
+def _audio_label(a):
+    if not a:
+        return None
+    return "sonido del PC" if a[0] == "pipe" else a[1]
+
+
 class _Nada:
     """Reemplazo inofensivo para una pieza que no pudo arrancar."""
     def __init__(self, **kw):
@@ -312,12 +347,14 @@ class App:
         self.last_poll = 0
         self.url = ""
         self.ui_kind = "ninguna"
+        self.ui = None
         self.active = None              # id del juego abierto
         self.active_since = None
         self.token = secrets.token_hex(16)
         self.ov = _Nada()                # hasta que carguen los overlays
         # Cada pieza arranca por separado: si una falla en este PC, se desactiva y la app sigue
-        self.stats = _safe("estadisticas", Stats, _Nada(data={"cpu": 0, "ram": 0, "gpu": None, "gpu_temp": None}))
+        self.stats = _safe("estadisticas", lambda: Stats(self._stats_needed),
+                           _Nada(data={"cpu": 0, "ram": 0, "gpu": None, "gpu_temp": None}))
         self.cap = _safe("capturas", lambda: capture.Capture(self.cfg, self.toast), None)
         if self.cap is None:
             self.cap = capture.Capture.__new__(capture.Capture)
@@ -328,7 +365,7 @@ class App:
         self.fps = _safe("contador de FPS", lambda: capture.FpsMeter(os.path.join(DATA_DIR, "herramientas"), self.toast),
                          _Nada(fps=None, low1=None, error=None, available=lambda: False, start=lambda n: None,
                                stop=lambda: None, download=lambda: None))
-        self.music = _safe("musica", lambda: media.NowPlaying(DATA_DIR),
+        self.music = _safe("musica", lambda: media.NowPlaying(DATA_DIR, self._music_needed),
                            _Nada(available=False, snapshot=lambda: {"title": None}))
         self.chat = twitch.TwitchChat()
         self.rpc = _safe("discord", lambda: discord_link.RichPresence(lambda: self.settings),
@@ -357,6 +394,16 @@ class App:
     @property
     def settings(self):
         return self.cfg.data["settings"]
+
+    def _ui_watching(self):
+        """La ventana esta abierta y a la vista (pide datos seguido)."""
+        return time.time() - getattr(self, "last_poll", 0) < 6
+
+    def _stats_needed(self):
+        return self._ui_watching() or getattr(self.ov, "show_perf", False)
+
+    def _music_needed(self):
+        return bool(self.settings.get("music_mode")) or self._ui_watching()
 
     def ui_url(self):
         return self.url
@@ -648,6 +695,8 @@ class App:
                                     pass
                         self.cap.start_buffer(game["name"])
                         self.rpc.set_game(game["name"])
+                        if self.settings.get("hide_in_game", True) and getattr(self, "ui", None):
+                            self.ui.close(for_game=True)      # la ventana no gasta nada mientras juegas
                         self.fps.start(main_p.info["name"])
                         if self.settings.get("perf_auto"):
                             self.ov.show_perf = True
@@ -666,6 +715,9 @@ class App:
                 self.ov.show_perf = False
             self._game_mode_off(state)
             self.active = self.active_since = None
+            ui = getattr(self, "ui", None)
+            if ui and ui.hidden_for_game and self.settings.get("reopen_after_game", True):
+                ui.open()
             if started:
                 self.toast(f"Cerraste {game['name']}. Todo volvió a la normalidad.")
 
@@ -920,10 +972,11 @@ class App:
     # ---- herramientas
     def api_tools(self, _):
         f = self.cap.ff
+        import audio as audio_mod
         enc = getattr(f, "encoder", None)
         enc = enc if isinstance(enc, str) else None
-        return {"ffmpeg": bool(f.path), "nvenc": f.nvenc, "encoder": enc, "ddagrab": f.ddagrab, "audio": f.audio_devices,
-                "audio_pick": f.pick_audio(self.settings.get("audio_device", "auto")),
+        return {"ffmpeg": bool(f.path), "nvenc": f.nvenc, "encoder": enc, "loopback": audio_mod.available(), "ddagrab": f.ddagrab, "audio": f.audio_devices,
+                "audio_pick": _audio_label(f.pick_audio(self.settings.get("audio_device", "auto"))),
                 "presentmon": self.fps.available(), "fps_error": self.fps.error,
                 "music": self.music.available, "windows": IS_WIN, "discord": self.rpc.status, "version": VERSION,
                 "folder": capture.out_root()}
@@ -1163,7 +1216,7 @@ def _smoke_watch(app):
     t0 = time.time()
     while time.time() - t0 < 80:
         if app.ui_seen:
-            print(f"SMOKE OK (interfaz: {app.ui_kind})", flush=True)
+            print(f"SMOKE OK (interfaz: {getattr(getattr(app, 'ui', None), 'kind', '?')})", flush=True)
             break
         time.sleep(1)
     else:
@@ -1171,52 +1224,161 @@ def _smoke_watch(app):
     os._exit(0 if app.ui_seen else 2)
 
 
+class UI:
+    """La ventana de FPSgames. Mientras juegas se cierra entera (no gasta nada) y queda un icono
+    junto al reloj; al cerrar el juego vuelve sola."""
+
+    def __init__(self, app, url):
+        self.app, self.url = app, url
+        self.proc = None
+        self.kind = None                # "webview" | "navegador"
+        self.started = 0
+        self.closing = False            # la cerramos nosotros (no el usuario)
+        self.hidden_for_game = False
+        self.want_exit = False
+        self.lock = threading.Lock()
+        self.tray = None
+
+    # ---- modo de ventana
+    def _mode(self):
+        s = self.app.settings
+        if "--navegador" in sys.argv:
+            return "navegador"
+        # si una version anterior tuvo que usar el navegador, la ventana propia se reintenta en cada version nueva
+        if s.get("ui_mode") == "navegador" and s.get("ui_mode_version") != VERSION:
+            return "auto"
+        return s.get("ui_mode", "auto")
+
+    def alive(self):
+        return self.proc is not None and self.proc.poll() is None
+
+    def open(self):
+        with self.lock:
+            self.hidden_for_game = False
+            if self.alive():
+                winui.focus_window(APP_NAME)
+                return
+            self.app.ui_seen = None
+            self.closing = False
+            if self._mode() != "navegador":
+                print("[ventana] abriendo ventana propia (WebView2)", flush=True)
+                self.kind = "webview"
+                self.proc = subprocess.Popen(winui.self_command() + ["--ui", self.url, "--data", DATA_DIR])
+            else:
+                self._open_browser()
+            self.started = time.time()
+
+    def _open_browser(self):
+        print(f"[ventana] navegador: {winui.find_browser()}", flush=True)
+        self.kind = "navegador"
+        self.proc = winui.open_app_window(self.url, os.path.join(DATA_DIR, "navegador"))
+        self.started = time.time()
+
+    def close(self, for_game=False):
+        with self.lock:
+            self.hidden_for_game = for_game
+            if not self.alive():
+                return
+            self.closing = True
+            winui.kill_tree(self.proc.pid)
+            print("[ventana] cerrada" + (" mientras juegas" if for_game else ""), flush=True)
+
+    # ---- bucle principal (hilo principal)
+    def run(self):
+        if "--sin-ventana" in sys.argv:          # como mientras juegas: solo lo de fondo
+            self.hidden_for_game = True
+        else:
+            self.open()
+        self._start_tray()
+        while not self.want_exit:
+            time.sleep(0.5)
+            with self.lock:
+                if self.proc is None:
+                    if self.kind == "navegador" and not self.hidden_for_game:   # sin navegador: queda en el predeterminado
+                        continue
+                    continue
+                rc = self.proc.poll()
+                failed_webview = self.kind == "webview" and not self.closing and (
+                    (rc is not None and (rc != 0 or not self.app.ui_seen)) or
+                    (rc is None and self.app.ui_seen is None and time.time() - self.started > 25))
+                if failed_webview:
+                    print(f"[ventana] WebView2 fallo (codigo {rc}); se usa la ventana del navegador", flush=True)
+                    if rc is None:
+                        winui.kill_tree(self.proc.pid)
+                    self.app.settings["ui_mode"] = "navegador"
+                    self.app.settings["ui_mode_version"] = VERSION
+                    self.app.cfg.save()
+                    self.app.ui_seen = None
+                    self._open_browser()
+                    continue
+                if rc is None:
+                    continue
+                if self.closing:                       # la cerramos para el juego: seguir en segundo plano
+                    self.proc = None
+                    continue
+                # el usuario cerro la ventana
+                if self.kind == "navegador" and time.time() - self.app.last_poll < 5:
+                    continue                           # algunos navegadores sueltan el proceso antes de cerrar
+                if self.app.active:
+                    print("[ventana] cerrada por el usuario con un juego abierto: sigue en segundo plano", flush=True)
+                    self.proc = None
+                    self.hidden_for_game = True
+                    continue
+                break
+        if self.tray:
+            try:
+                self.tray.stop()
+            except Exception:
+                pass
+
+    # ---- icono junto al reloj
+    def _start_tray(self):
+        if not IS_WIN or "--smoke" in sys.argv:
+            return
+        try:
+            import pystray
+            from PIL import Image
+        except ImportError:
+            return
+        try:
+            img = Image.open(os.path.join(BASE_DIR, "assets", "icon.png"))
+
+            def quit_all(icon, item):
+                self.want_exit = True
+                self.close()
+
+            menu = pystray.Menu(
+                pystray.MenuItem("Abrir FPSgames", lambda i, it: self.open(), default=True),
+                pystray.MenuItem("Cerrar el juego (emergencia)",
+                                 lambda i, it: self.app.api_kill({}), enabled=lambda it: bool(self.app.active)),
+                pystray.Menu.SEPARATOR,
+                pystray.MenuItem("Salir de FPSgames", quit_all))
+            self.tray = pystray.Icon("FPSgames", img, "FPSgames", menu)
+            self.tray.run_detached()
+        except Exception as e:
+            print(f"[ventana] sin icono en la bandeja: {e!r}", flush=True)
+            self.tray = None
+
+
 def _run_ui(app, url):
-    """Abre la interfaz. Primero la ventana propia (WebView2) en un proceso aparte, asi si se cae
-    no se lleva el resto de la app. Si no carga o se cierra con error, abre la ventana del navegador."""
-    app.ui_kind = "ninguna"
-    mode = app.settings.get("ui_mode", "auto")
-    if "--navegador" in sys.argv:
-        mode = "navegador"
-    if mode != "navegador":
-        print("[ventana] abriendo ventana propia (WebView2)", flush=True)
-        app.ui_kind = "webview"
-        child = subprocess.Popen(winui.self_command() + ["--ui", url, "--data", DATA_DIR])
-        t0 = time.time()
-        while True:
-            rc = child.poll()
-            if rc is not None:
-                break
-            if app.ui_seen is None and time.time() - t0 > 25:
-                print("[ventana] no cargo en 25 s, se cierra", flush=True)
-                child.kill()
-                rc = -1
-                break
-            time.sleep(0.4)
-        if rc == 0 and app.ui_seen:
-            return                                  # el usuario cerro la ventana: fin normal
-        print(f"[ventana] WebView2 fallo (codigo {rc}); se usa la ventana del navegador", flush=True)
-        app.settings["ui_mode"] = "navegador"        # la proxima vez, directo al navegador
-        app.cfg.save()
-        app.ui_seen = None
-    app.ui_kind = "navegador"
-    print(f"[ventana] navegador: {winui.find_browser()}", flush=True)
-    proc = winui.open_app_window(url, os.path.join(DATA_DIR, "navegador"))
-    if proc is None:                                # sin navegador compatible: queda abierta en el predeterminado
-        while True:
-            time.sleep(3600)
-    proc.wait()
-    # algunos navegadores devuelven el control antes de cerrar: esperar a que la ventana deje de pedir datos
-    while app.ui_seen and time.time() - app.last_poll < 8:
-        time.sleep(2)
+    app.ui = UI(app, url)
+    app.ui_kind = "ui"
+    app.ui.run()
 
 
 def run_window(url):
-    """Proceso hijo: solo la ventana de WebView2."""
+    """Proceso hijo: solo la ventana de WebView2 (con registro detallado si algo falla)."""
+    import logging
+    logging.basicConfig(level=logging.INFO, stream=sys.stdout, format="[webview] %(levelname)s %(message)s")
+    print("[ventana-hija] importando pywebview", flush=True)
     import webview
-    webview.create_window(APP_NAME, url, width=1440, height=880, min_size=(1000, 640),
-                          background_color="#0d0e10")
-    webview.start()
+    print(f"[ventana-hija] pywebview {getattr(webview, '__version__', '?')}", flush=True)
+    w = webview.create_window(APP_NAME, url, width=1440, height=880, min_size=(1000, 640),
+                              background_color="#0d0e10")
+    w.events.loaded += lambda: print("[ventana-hija] pagina cargada", flush=True)
+    print("[ventana-hija] abriendo (edgechromium)", flush=True)
+    webview.start(gui="edgechromium")
+    print("[ventana-hija] cerrada", flush=True)
 
 
 def _crash(exc_text):
