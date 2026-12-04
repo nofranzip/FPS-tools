@@ -157,12 +157,12 @@ class FFmpeg:
             a += ["-f", "gdigrab", "-framerate", str(fps), "-draw_mouse", "1", "-i", "desktop"]
             vf = ["scale=trunc(iw/2)*2:trunc(ih/2)*2", f"format={pix}"]
         if audio and audio[0] == "pipe":
-            a += ["-f", "s16le", "-ar", "48000", "-ac", "2", "-i", "pipe:0"]
+            a += ["-f", "s16le", "-ar", "48000", "-ac", "2", "-use_wallclock_as_timestamps", "1", "-i", "{AUDIO_PIPE}"]
         elif audio:
             a += ["-f", "dshow", "-i", f"audio={audio[1]}"]
         a += ["-map", "0:v"] + (["-map", "1:a", "-c:a", "aac", "-b:a", "160k"] if audio else [])
         if audio and audio[0] == "pipe":
-            a += ["-shortest"]                    # al cortar el audio, FFmpeg cierra bien el archivo
+            a += ["-af", "aresample=async=1000"]  # rellena huecos y mantiene el audio al ritmo del video
         if vf:
             a += ["-vf", ",".join(vf)]
         a += ["-c:v", name, *enc_args, "-g", str(fps * 2)]
@@ -207,13 +207,15 @@ class Capture:
 
     def _spawn_av(self, args, audio, tag):
         """Lanza FFmpeg y, si el audio viene del PC, le conecta la captura de sonido."""
-        p = self._spawn(args, tag)
-        p._feeder = None
+        f = None
         if audio and audio[0] == "pipe":
             import audio as audio_mod
             f = audio_mod.AudioFeeder(mic=bool(self.s.get("rec_mic")))
-            f.start(p)
-            p._feeder = f
+            pipe = f.create_pipe()
+            args = [pipe if x == "{AUDIO_PIPE}" else x for x in args]
+            f.start()
+        p = self._spawn(args, tag)
+        p._feeder = f
         return p
 
     def last_error(self, tag="grabacion"):
@@ -446,18 +448,21 @@ def _quit(p):
     if not p:
         return
     try:
-        feeder = getattr(p, "_feeder", None)
-        if feeder:                          # audio del PC por la entrada: cortar el audio cierra el archivo
-            feeder.stop()
-        elif p.poll() is None:
+        if p.poll() is None:
             p.stdin.write(b"q")
             p.stdin.flush()
         p.wait(timeout=10)
+        feeder = getattr(p, "_feeder", None)
+        if feeder:
+            feeder.stop()
     except Exception:
         try:
             p.kill()
         except Exception:
             pass
+        feeder = getattr(p, "_feeder", None)
+        if feeder:
+            feeder.stop()
 
 
 def _beep():

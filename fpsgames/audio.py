@@ -2,9 +2,11 @@
 Audio para grabaciones y clips, sin configurar nada en Windows:
 - Sonido del PC: captura directa de lo que suena (WASAPI loopback, igual que OBS).
 - Microfono: opcional, se mezcla con el sonido del PC.
-Se le entrega a FFmpeg como audio crudo (48 kHz, estereo, 16 bits) por su entrada estandar.
-Si no hay sonido sonando, manda silencio para que el video no se trabe.
+Se le entrega a FFmpeg como audio crudo (48 kHz, estereo, 16 bits) por un "tubo" de Windows
+(named pipe). Si no hay sonido sonando, manda silencio para que el video no se trabe.
 """
+import ctypes
+import uuid
 import threading
 import time
 
@@ -29,20 +31,46 @@ class AudioFeeder:
         self.thread = None
         self.ok = False                 # True si de verdad se esta capturando el sonido del PC
 
-    def start(self, proc):
+    # ---- tubo de Windows
+    def create_pipe(self):
+        """Crea el tubo y devuelve su ruta (para pasarsela a FFmpeg con -i)."""
+        from ctypes import wintypes
+        k32 = ctypes.windll.kernel32
+        k32.CreateNamedPipeW.restype = wintypes.HANDLE
+        k32.CreateNamedPipeW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD,
+                                         wintypes.DWORD, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p]
+        self.path = r"\\.\pipe\fpsgames_audio_" + uuid.uuid4().hex[:10]
+        self.handle = k32.CreateNamedPipeW(self.path, 0x00000002, 0, 1, 1 << 20, 1 << 20, 0, None)
+        if not self.handle or self.handle == wintypes.HANDLE(-1).value:
+            raise OSError("no se pudo crear el tubo de audio")
+        self.connected = False
+        return self.path
+
+    def _write(self, data):
+        from ctypes import wintypes
+        n = wintypes.DWORD()
+        ok = ctypes.windll.kernel32.WriteFile(wintypes.HANDLE(self.handle), data, len(data), ctypes.byref(n), None)
+        if not ok:
+            raise BrokenPipeError()
+
+    def start(self, proc=None):
         self.proc = proc
         self.stop_flag.clear()
         self.thread = threading.Thread(target=self._run, daemon=True)
         self.thread.start()
 
     def stop(self):
-        """Corta el audio: FFmpeg ve el fin del audio y termina el archivo (con -shortest)."""
         self.stop_flag.set()
+        if not getattr(self, "connected", True):      # FFmpeg nunca abrio el tubo: destrabar la espera
+            try:
+                with open(self.path, "rb"):
+                    pass
+            except OSError:
+                pass
         if self.thread:
             self.thread.join(timeout=3)
         try:
-            if self.proc and self.proc.stdin:
-                self.proc.stdin.close()
+            ctypes.windll.kernel32.CloseHandle(ctypes.c_void_p(self.handle))
         except Exception:
             pass
 
@@ -62,8 +90,14 @@ class AudioFeeder:
         return recs
 
     def _run(self):
+        # esperar a que FFmpeg abra el tubo
+        ok = ctypes.windll.kernel32.ConnectNamedPipe(ctypes.c_void_p(self.handle), None)
+        if not ok and ctypes.windll.kernel32.GetLastError() != 535:     # 535 = ya estaba conectado
+            return
+        self.connected = True
+        if self.stop_flag.is_set():
+            return
         try:
-            import ctypes
             ctypes.windll.ole32.CoInitializeEx(None, 0)
         except Exception:
             pass
@@ -119,9 +153,9 @@ class AudioFeeder:
                     written += missing
                 try:
                     if out:
-                        self.proc.stdin.write(out)
+                        self._write(out)
                     if pad:
-                        self.proc.stdin.write(pad)
+                        self._write(pad)
                 except (BrokenPipeError, OSError, ValueError):
                     break
                 time.sleep(0.01)
