@@ -24,6 +24,10 @@ print("ffmpeg:", cap.ff.path, "| ddagrab:", cap.ff.ddagrab, "| nvenc:", cap.ff.n
 cap.toggle_record()
 time.sleep(6)
 print("segundos grabados:", cap.rec_seconds())
+if not cap.recording():
+    print("avisos:", msgs)
+    print("error ffmpeg:", cap.last_error())
+    sys.exit("FALLO: la grabacion se corto")
 cap.toggle_record()
 for _ in range(30):
     if any("Grabación" in m or "grabación" in m for m in msgs):
