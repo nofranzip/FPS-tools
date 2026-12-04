@@ -45,7 +45,7 @@ if IS_WIN:
     import winreg
 
 APP_NAME = "FPSgames"
-VERSION = "1.4.1"
+VERSION = "1.5.0"
 BASE_DIR = getattr(sys, "_MEIPASS", None) or os.path.dirname(os.path.abspath(__file__))
 if IS_WIN:
     DATA_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "FPSgames")
@@ -509,9 +509,108 @@ class App:
                 except OSError:
                     pass
 
+    # ---------------------------------------------------- cierre de emergencia
+    PROTECTED = {"explorer.exe", "dwm.exe", "winlogon.exe", "csrss.exe", "svchost.exe", "lsass.exe", "services.exe",
+                 "fpsgames.exe", "fpsgames-portable.exe", "python.exe", "pythonw.exe", "obs64.exe", "obs32.exe",
+                 "discord.exe", "brave.exe", "msedge.exe", "msedgewebview2.exe", "chrome.exe", "firefox.exe",
+                 "steam.exe", "steamwebhelper.exe", "epicgameslauncher.exe", "claude.exe", "taskmgr.exe",
+                 "searchui.exe", "searchapp.exe", "startmenuexperiencehost.exe", "shellexperiencehost.exe",
+                 "applicationframehost.exe", "textinputhost.exe", "lockapp.exe", "sihost.exe", "ctfmon.exe"}
+
+    def _game_procs(self):
+        """Procesos del juego abierto desde FPSgames (y sus hijos)."""
+        folder = getattr(self, "active_dir", None)
+        if not (psutil and self.active and folder):
+            return []
+        out = []
+        for p in psutil.process_iter(["exe"]):
+            try:
+                if p.info["exe"] and os.path.normcase(p.info["exe"]).startswith(folder + os.sep):
+                    out.append(p)
+            except (psutil.Error, OSError):
+                pass
+        return out
+
+    def _foreground_proc(self):
+        """El programa de la ventana que esta al frente (si no es algo protegido)."""
+        if not (IS_WIN and psutil):
+            return None
+        import ctypes
+        hwnd = ctypes.windll.user32.GetForegroundWindow()
+        pid = ctypes.c_ulong()
+        ctypes.windll.user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        try:
+            p = psutil.Process(pid.value)
+            mine = {os.getpid(), os.getppid()}
+            if p.pid in mine or (p.name() or "").lower() in self.PROTECTED:
+                return None
+            return p
+        except (psutil.Error, OSError):
+            return None
+
+    def _kill_target(self):
+        if self.active:
+            procs = self._game_procs()
+            if procs:
+                return self.games.get(self.active, {}).get("name", "el juego"), procs
+        p = self._foreground_proc()
+        if p:
+            try:
+                name = gamescan.file_product_name(p.exe()) or p.name()
+            except (psutil.Error, OSError):
+                name = p.name()
+            return name, [p]
+        return None, []
+
+    def _kill(self, procs):
+        allp = []
+        for p in procs:
+            try:
+                allp.append(p)
+                allp += p.children(recursive=True)
+            except (psutil.Error, OSError):
+                pass
+        allp = [p for p in {p.pid: p for p in allp}.values() if p.pid not in (os.getpid(), os.getppid())]
+        for p in allp:
+            try:
+                p.kill()
+            except (psutil.Error, OSError):
+                pass
+        _, alive = psutil.wait_procs(allp, timeout=3)
+        for p in alive:                     # ultimo recurso
+            if IS_WIN:
+                subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], capture_output=True, creationflags=NO_WINDOW)
+        return len(allp)
+
+    def api_kill(self, _):
+        """Cierre de emergencia desde la app (ya confirmado en la interfaz)."""
+        name, procs = self._kill_target() if self.active else (None, [])
+        if not procs:
+            return {"ok": False, "msg": "No hay un juego abierto desde FPSgames"}
+        self._kill(procs)
+        self.toast(f"Se cerró {name}")
+        return {"ok": True}
+
+    def hotkey_kill(self):
+        """Ctrl+Shift+K dos veces seguidas: cierra el juego (o la ventana del frente)."""
+        name, procs = self._kill_target()
+        if not procs:
+            self.toast("No hay un juego para cerrar")
+            return
+        pids = tuple(sorted(p.pid for p in procs))
+        armed = getattr(self, "_kill_armed", None)
+        if armed and armed[0] == pids and time.time() - armed[1] < 4:
+            self._kill_armed = None
+            self._kill(procs)
+            self.toast(f"Se cerró {name}")
+        else:
+            self._kill_armed = (pids, time.time())
+            self.toast(f"Aprieta Ctrl+Shift+K otra vez para cerrar {name}")
+
     def _watch(self, game):
         state = self._game_mode_on()
         folder = os.path.normcase(os.path.abspath(game["dir"])) if game.get("dir") else None
+        self.active_dir = folder
         started = None
         try:
             if not (psutil and folder):
@@ -901,7 +1000,10 @@ class App:
         self.last_poll = time.time()
         msgs, self.toasts = self.toasts, []
         np = self.music.snapshot()
+        pg = self.games.get(self.active) if self.active else None
         return {"stats": self.stats.data, "fps": self.fps.fps, "toasts": msgs, "playing": self.active,
+                "playing_name": pg["name"] if pg else None,
+                "playing_for": int(time.time() - self.active_since) if self.active and self.active_since else None,
                 "rev": self.covers.rev, "scanning": self.scanning, "covers_busy": self.covers.busy,
                 "rec": self.cap.rec_seconds(), "rec_audio": self.cap.rec_audio,
                 "clip_seconds": self.settings.get("clip_seconds", 30), "rec_max_min": self.settings.get("rec_max_min", 0),
@@ -1022,6 +1124,7 @@ def main():
             "overlay": lambda: app.api_overlay({"what": "perf"}),
             "music": lambda: app.api_overlay({"what": "music"}),
             "stream": lambda: app.api_overlay({"what": "stream"}),
+            "kill": app.hotkey_kill,
         })
 
     if demo and "--window" not in sys.argv:

@@ -563,6 +563,7 @@ HOTKEYS = {
     "overlay": "<ctrl>+<shift>+f",
     "music": "<ctrl>+<shift>+m",
     "stream": "<ctrl>+<shift>+t",
+    "kill": "<ctrl>+<shift>+k",
 }
 
 

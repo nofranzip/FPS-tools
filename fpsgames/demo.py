@@ -132,6 +132,19 @@ def patch(app):
     app.cap.ff.nvenc = True
     app.cap.ff.audio_devices = ["Mezcla estéreo (Realtek(R) Audio)", "Micrófono (USB Audio)"]
     app.cap.buffering = lambda: True
+    orig_play = app.api_play
+
+    def demo_play(a):
+        r = orig_play(a)
+        app.active, app.active_since = a.get("id"), time.time() - 1325
+        return r
+
+    def demo_kill(_):
+        name = app.games.get(app.active, {}).get("name")
+        app.active = app.active_since = None
+        app.toast(f"Se cerró {name}")
+        return {"ok": True}
+    app.api_play, app.api_kill = demo_play, demo_kill
     rec = {"on": False, "t": 0}
 
     def toggle():

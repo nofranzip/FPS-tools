@@ -45,6 +45,7 @@ Con el instalador, FFmpeg ya queda listo. En la versión portable, *Ajustes › 
 | `Ctrl+Shift+F` | Mostrar / ocultar FPS |
 | `Ctrl+Shift+M` | Modo música |
 | `Ctrl+Shift+T` | Modo stream |
+| `Ctrl+Shift+K` dos veces | Cerrar el juego de emergencia (aunque esté pegado) |
 
 ## Configurar
 

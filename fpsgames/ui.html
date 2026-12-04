@@ -296,6 +296,24 @@ textarea{width:100%;height:96px;margin-top:10px;background:#0f1012;border:1px so
 .tools2 button.buf{position:relative}
 .tools2 button.buf::after{content:"";position:absolute;right:5px;top:6px;width:7px;height:7px;border-radius:50%;background:#55c27a}
 
+/* jugando + cierre de emergencia */
+#playBar{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);opacity:0;visibility:hidden;z-index:44;display:flex;align-items:center;gap:14px;
+  padding:8px 8px 8px 16px;border-radius:12px;background:rgba(27,28,33,.96);border:1px solid var(--line);box-shadow:0 12px 40px rgba(0,0,0,.6);
+  transition:all .25s ease;backdrop-filter:blur(10px)}
+#playBar.on{transform:translate(-50%,0);opacity:1;visibility:visible}
+#playBar span.live{font-size:11px;color:#fff}
+#playBar b{font-size:15px;max-width:340px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#playBar span{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+#playBar button{height:38px;padding:0 16px;border-radius:8px;background:#3a1418;color:#ff8a92;border:1px solid #ff3b4766;font-weight:700;font-size:14px;display:flex;align-items:center;gap:8px}
+#playBar button:hover{background:#ff3b47;color:#fff}
+body.playing #toast{bottom:92px}
+#killModal > div{width:440px}
+#killModal p{color:#d0d3d8;font-size:15px;line-height:1.5;margin:10px 0 18px}
+#killModal .row2{display:flex;gap:10px}
+#killModal .row2 button{flex:1;height:46px;border-radius:8px;font-weight:700;font-size:15px}
+#killYes{background:var(--rec)}
+#killNo{background:var(--panel2)}
+
 /* menu contextual y avisos */
 #ctx{position:fixed;z-index:50}
 #toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,30px);opacity:0;z-index:60;background:#24272c;
@@ -435,7 +453,7 @@ textarea{width:100%;height:96px;margin-top:10px;background:#0f1012;border:1px so
   <div class="field"><b>Audio del PC</b><span>Para grabar el sonido del juego, activa "Mezcla estéreo" en el sonido de Windows.</span>
     <select data-set="audio_device" id="audioSel"></select></div>
   <div class="keys"><kbd>Ctrl+Shift+S</kbd>Captura rápida<kbd>Ctrl+Shift+C</kbd>Guardar clip<kbd>Ctrl+Shift+R</kbd>Grabar / detener
-    <kbd>Ctrl+Shift+F</kbd>Ver FPS<kbd>Ctrl+Shift+M</kbd>Modo música<kbd>Ctrl+Shift+T</kbd>Modo stream</div>
+    <kbd>Ctrl+Shift+F</kbd>Ver FPS<kbd>Ctrl+Shift+M</kbd>Modo música<kbd>Ctrl+Shift+T</kbd>Modo stream<kbd>Ctrl+Shift+K ×2</kbd>Cerrar el juego (emergencia)</div>
 
   <h4>Rendimiento</h4>
   <div id="optPerf"></div>
@@ -477,6 +495,13 @@ textarea{width:100%;height:96px;margin-top:10px;background:#0f1012;border:1px so
   <button class="dbtn" id="add2Btn">Agregar juego a mano</button>
   <p class="sub" style="margin-top:18px" id="ver"></p>
 </aside>
+<div id="playBar"><span class="live">JUGANDO</span><b id="playName"></b><span id="playTime"></span>
+  <button id="killBtn" title="Cierra el juego al tiro, aunque esté pegado (Ctrl+Shift+K dos veces)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>Cerrar juego</button></div>
+<div id="killModal" class="modal"><div>
+  <h3>¿Cerrar <span id="killName"></span>?</h3>
+  <p>Se cierra al tiro, aunque esté pegado. Lo que no hayas guardado en el juego se pierde.</p>
+  <div class="row2"><button id="killNo">Cancelar</button><button id="killYes">Cerrar el juego</button></div>
+</div></div>
 <div id="recBar"><i class="dot"></i><b id="recBarT">0:00</b><span id="recBarS"></span><button id="recBarStop">Detener</button></div>
 <div id="recPanel">
   <h3>Grabación <button class="iconbtn" id="recClose" style="width:32px;height:32px">✕</button></h3>
@@ -624,7 +649,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&document.activeElement.classList.contains('tile'))play(document.activeElement.dataset.id);
   if(e.key==='/'&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)){e.preventDefault();view='search';render();$('#q').focus();}
-  if(e.key==='Escape'){closeDrawer();$('#picker').classList.remove('open');$('#adder').classList.remove('open');$('#ctx').classList.remove('open');}
+  if(e.key==='Escape'){closeDrawer();$('#killModal').classList.remove('open');$('#picker').classList.remove('open');$('#adder').classList.remove('open');$('#ctx').classList.remove('open');}
 });
 
 /* menú clic derecho */
@@ -634,7 +659,7 @@ document.addEventListener('contextmenu',e=>{
   const t=e.target.closest('.tile'); if(!t)return;
   const g=games.find(x=>x.id===t.dataset.id);
   const m=$('#ctx');
-  m.innerHTML=`<button data-a="play">Jugar</button><button data-a="fav">${g.fav?'Quitar de favoritos':'Agregar a favoritos'}</button>
+  m.innerHTML=(g.id===playing?`<button data-a="kill" style="color:#ff8a92">Cerrar juego (emergencia)</button><hr>`:'')+`<button data-a="play">Jugar</button><button data-a="fav">${g.fav?'Quitar de favoritos':'Agregar a favoritos'}</button>
     <button data-a="want">Quiero jugar (perfil)</button><button data-a="favgame">Poner como juego favorito</button>
     <button data-a="folder">Abrir carpeta del juego</button><button data-a="cover">Cambiar portada…</button>
     ${g.source==='manual'?'<button data-a="rename">Cambiar nombre…</button>':''}<hr>
@@ -646,6 +671,7 @@ document.addEventListener('contextmenu',e=>{
   m.onclick=async ev=>{
     const a=ev.target.closest('button')?.dataset.a; if(!a)return;
     m.classList.remove('open');
+    if(a==='kill')return askKill();
     if(a==='play')return play(g.id);
     if(a==='fav')await api('toggle',{id:g.id,what:'fav'});
     if(a==='hide')await api('toggle',{id:g.id,what:'hidden'});
@@ -776,6 +802,17 @@ $('#rFolder').onclick=()=>{ $('#recPanel').classList.remove('open'); view='galle
   document.querySelectorAll('#gchips .chip').forEach(x=>x.classList.toggle('active',x.dataset.k==='rec')); render(); };
 document.addEventListener('click',()=>$('#recPanel').classList.remove('open'));
 
+
+/* cierre de emergencia */
+let playInfo={id:null,name:null,secs:null};
+function renderPlay(){ const on=!!playInfo.id; document.body.classList.toggle('playing',on); $('#playBar').classList.toggle('on',on);
+  if(on){ $('#playName').textContent=playInfo.name||''; $('#playTime').textContent=playInfo.secs!=null?fmt(playInfo.secs):'abriendo…'; } }
+function askKill(){ $('#killName').textContent=playInfo.name||'el juego'; $('#killModal').classList.add('open'); }
+$('#killBtn').onclick=e=>{e.stopPropagation();askKill();};
+$('#killNo').onclick=()=>$('#killModal').classList.remove('open');
+$('#killModal').onclick=e=>{ if(e.target.id==='killModal')$('#killModal').classList.remove('open'); };
+$('#killYes').onclick=async()=>{ $('#killModal').classList.remove('open'); const r=await api('kill'); if(r.msg)toast(r.msg); setTimeout(poll,500); };
+
 /* ajustes */
 const GROUPS={
   optList:[['game_mode','Modo juego','Activar todo lo de abajo al abrir un juego.'],
@@ -878,6 +915,7 @@ async function poll(){
     const rb=$('#recBtn'); rb.classList.toggle('rec',r.rec!=null);
     $('#recTime').textContent=r.rec!=null?fmt(r.rec):'';
     recState=r; renderRec();
+    playInfo={id:r.playing,name:r.playing_name,secs:r.playing_for}; renderPlay();
     $('#clipBtn').classList.toggle('dim',!r.buffer);
     $('#perfBtn').classList.toggle('on',!!r.perf);
     $('#musicBtn').classList.toggle('on',!!r.music);
