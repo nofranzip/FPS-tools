@@ -207,3 +207,22 @@ def patch_profile(app):
         ("Geometry Dash", "steam://rungameid/322170"),
         ("Calculadora", "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"),
         ("Spotify", "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify"))]
+
+
+def patch_optimize(app):
+    procs = [("Warframe", "Warframe.x64.exe", 41.2, 3900, True, False), ("Brave", "brave.exe", 9.8, 1406, False, False),
+             ("Claude", "claude.exe", 6.4, 853, False, False), ("Firefox", "firefox.exe", 3.1, 548, False, False),
+             ("SteelSeries GG", "SteelSeriesGG.exe", 2.6, 310, False, False), ("Discord", "discord.exe", 1.9, 388, False, False),
+             ("Antivirus de Windows", "MsMpEng.exe", 1.2, 210, False, True), ("GridCraft spreadsheet", "gridcraft.exe", 0.4, 224, False, False),
+             ("FPSmouse", "fpsmouse.exe", 0.2, 8, False, False), ("Ventanas web (WebView2)", "msedgewebview2.exe", 0.1, 120, False, False)]
+    app.api_opt_usage = lambda _: {"cpu_pc": 85, "cpu_total": 67, "ram_used": 11.6, "ram_total": 16.0,
+                                   "procs": [{"name": n, "exe": e, "cpu": c, "ram": r, "game": g, "system": s,
+                                              "can_close": not (g or s)} for n, e, c, r, g, s in procs]}
+    app.api_opt_state = lambda _: {"windows": True, "games_with_exe": 14,
+                                   "tweaks": {"gpu_high": False, "gamemode_on": True, "gamebar_off": False},
+                                   "recorders": [
+                                       {"id": "fpsgames", "name": "FPSgames (clips)", "on": True, "can_toggle": True, "how": "Los clips de FPSgames graban con la tarjeta de video."},
+                                       {"id": "gamebar", "name": "Xbox Game Bar", "on": True, "can_toggle": True, "how": "FPSgames lo puede apagar con el interruptor."},
+                                       {"id": "steelseries", "name": "SteelSeries GG Moments", "on": True, "can_toggle": False, "how": "En SteelSeries GG › Moments, apaga la grabación automática."},
+                                       {"id": "nvidia", "name": "NVIDIA (repetición instantánea)", "on": False, "can_toggle": False, "how": "Aprieta Alt+Z › Repetición instantánea › Desactivar."},
+                                       {"id": "discord", "name": "Discord Clips", "on": True, "can_toggle": False, "how": "En Discord: Ajustes › Clips › desactiva \"Activar clips\"."}]}

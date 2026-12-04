@@ -36,6 +36,7 @@ import covers
 import gamescan
 import discord_link
 import media
+import optimize
 import overlay
 import twitch
 import winui
@@ -45,7 +46,7 @@ if IS_WIN:
     import winreg
 
 APP_NAME = "FPSgames"
-VERSION = "1.7.0"
+VERSION = "1.8.0"
 BASE_DIR = getattr(sys, "_MEIPASS", None) or os.path.dirname(os.path.abspath(__file__))
 if IS_WIN:
     DATA_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "FPSgames")
@@ -64,7 +65,7 @@ DEFAULT_CONFIG = {
     "settings": {
         "game_mode": True, "power_plan": True, "high_priority": True,
         "close_apps": True, "apps_to_close": ["OneDrive.exe", "msedge.exe", "Teams.exe"], "reopen_apps": True,
-        "clips": True, "clip_seconds": 30, "rec_fps": 60, "audio_device": "auto",
+        "clips": True, "clips_cpu": False, "clip_seconds": 30, "rec_fps": 60, "audio_device": "auto",
         "rec_mic": False,          # mezclar el microfono en grabaciones y clips
         "rec_max_min": 0,          # limite de cada grabacion en minutos (0 = sin limite)
         "rec_indicator": True,     # aviso "REC" encima del juego mientras graba
@@ -310,6 +311,10 @@ class Stats:
 
 
 # ================================================================ app
+OPT_KEEP = {"fpsgames.exe", "fpsgames-portable.exe", "python.exe", "pythonw.exe", "explorer.exe", "dwm.exe",
+            "msedgewebview2.exe", "taskmgr.exe", "claude.exe"}
+
+
 def _audio_label(a):
     if not a:
         return None
@@ -363,8 +368,9 @@ class App:
                                      rec_proc=None, rec_file=None, rec_start=0, rec_audio=False, buf_proc=None,
                                      buf_dir="", game_name=None, lock=threading.Lock())
         self.fps = _safe("contador de FPS", lambda: capture.FpsMeter(os.path.join(DATA_DIR, "herramientas"), self.toast),
-                         _Nada(fps=None, low1=None, error=None, available=lambda: False, start=lambda n: None,
-                               stop=lambda: None, download=lambda: None))
+                         _Nada(fps=None, low1=None, error=None, available=lambda: False, start=lambda n=(): None,
+                               stop=lambda: None, download=lambda: None, set_pids=lambda p: None,
+                               has_permission=lambda: False))
         self.music = _safe("musica", lambda: media.NowPlaying(DATA_DIR, self._music_needed),
                            _Nada(available=False, snapshot=lambda: {"title": None}))
         self.chat = twitch.TwitchChat()
@@ -384,6 +390,7 @@ class App:
             import demo as demo_mod
             demo_mod.patch(self)
             demo_mod.patch_profile(self)
+            demo_mod.patch_optimize(self)
         s = self.settings
         self.ov.show_music = s.get("music_mode", False)
         self._apply_stream()
@@ -465,7 +472,7 @@ class App:
         if self.fps.fps is not None:
             parts.append(f"FPS {self.fps.fps}" + (f"  (1% {self.fps.low1})" if self.fps.low1 else ""))
         elif self.fps.error == "permiso":
-            parts.append("FPS: activa el permiso en Ajustes")
+            parts.append("FPS: reinicia sesión en Windows una vez")
         parts.append(f"CPU {d['cpu']}%")
         if d["gpu"] is not None:
             parts.append(f"GPU {d['gpu']}%  {d['gpu_temp']}°C")
@@ -678,12 +685,6 @@ class App:
                     if started is None:
                         started = time.time()
                         self.active_since = started
-                        def disk_size(p):
-                            try:
-                                return os.path.getsize(p.info["exe"]) + (10**10 if "shipping" in p.info["name"].lower() else 0)
-                            except OSError:
-                                return 0
-                        main_p = max(procs, key=disk_size)
                         protected = gamescan.has_anticheat(game.get("dir"))
                         if protected:
                             print(f"[juego] {game['name']} tiene anticheat: no se toca su proceso", flush=True)
@@ -697,9 +698,11 @@ class App:
                         self.rpc.set_game(game["name"])
                         if self.settings.get("hide_in_game", True) and getattr(self, "ui", None):
                             self.ui.close(for_game=True)      # la ventana no gasta nada mientras juegas
-                        self.fps.start(main_p.info["name"])
+                        self.fps.start({p.pid for p in procs})
                         if self.settings.get("perf_auto"):
                             self.ov.show_perf = True
+                    else:
+                        self.fps.set_pids({p.pid for p in procs})   # el juego puede abrir procesos nuevos
                 elif started is not None or time.time() > deadline:
                     break
                 time.sleep(3)
@@ -978,6 +981,7 @@ class App:
         return {"ffmpeg": bool(f.path), "nvenc": f.nvenc, "encoder": enc, "loopback": audio_mod.available(), "ddagrab": f.ddagrab, "audio": f.audio_devices,
                 "audio_pick": _audio_label(f.pick_audio(self.settings.get("audio_device", "auto"))),
                 "presentmon": self.fps.available(), "fps_error": self.fps.error,
+                "fps_permission": bool(self.fps.has_permission()) if IS_WIN else False,
                 "music": self.music.available, "windows": IS_WIN, "discord": self.rpc.status, "version": VERSION,
                 "folder": capture.out_root()}
 
@@ -1003,6 +1007,87 @@ class App:
         ok = capture.FpsMeter.grant_permission()
         return {"ok": ok, "msg": "Permiso pedido. Cierra sesión en Windows y vuelve a entrar para que funcione."
                 if ok else "No se pudo pedir el permiso"}
+
+    # ---- optimizar
+    def _game_exes(self):
+        if getattr(self, "_exes_cache", None) is None:
+            exes = []
+            for g in self.games.values():
+                l = g.get("launch") or ""
+                if l.lower().endswith(".exe") and os.path.isfile(l):
+                    exes.append(l)
+                elif g.get("source") in ("steam", "epic", "gog") and g.get("dir"):
+                    e = gamescan.pick_exe(g["dir"])
+                    if e:
+                        exes.append(e)
+            self._exes_cache = sorted(set(exes))
+        return self._exes_cache
+
+    def api_opt_usage(self, _):
+        if not hasattr(self, "usage"):
+            self.usage = optimize.Usage()
+        self.last_poll = time.time()
+        data = self.usage.top()
+        game_pids = {p.pid for p in self._game_procs()} if self.active else set()
+        for r in data["procs"]:
+            r["game"] = bool(game_pids & set(r["pids"]))
+            r["can_close"] = not (r["system"] or r["game"] or r["exe"].lower() in OPT_KEEP)
+            r.pop("pids", None)
+        mem = psutil.virtual_memory() if psutil else None
+        data["ram_used"] = round(mem.used / 1e9, 1) if mem else None
+        data["ram_total"] = round(mem.total / 1e9, 1) if mem else None
+        data["cpu_pc"] = round(psutil.cpu_percent(interval=None)) if psutil else None
+        return data
+
+    def api_opt_close(self, a):
+        exe = str(a.get("exe", "")).lower()
+        if not exe or exe in OPT_KEEP or exe in optimize.SYSTEM:
+            return {"ok": False, "msg": "Ese programa no se puede cerrar desde aquí"}
+        game_pids = {p.pid for p in self._game_procs()} if self.active else set()
+        ui = getattr(self, "ui", None)                   # nunca cerrar la ventana de FPSgames
+        if ui and ui.alive() and psutil:
+            try:
+                root = psutil.Process(ui.proc.pid)
+                game_pids |= {root.pid} | {c.pid for c in root.children(recursive=True)}
+            except psutil.Error:
+                pass
+        n = 0
+        for pid, (name, sess, _, _) in optimize._snapshot().items():
+            if name.lower() == exe and pid not in game_pids and sess != 0:
+                try:
+                    psutil.Process(pid).kill()
+                    n += 1
+                except (psutil.Error, OSError):
+                    pass
+        return {"ok": bool(n), "msg": f"Se cerró {a.get('name') or exe}" if n else "No se pudo cerrar"}
+
+    def api_opt_state(self, _):
+        if not hasattr(self, "tweaks"):
+            self.tweaks = optimize.Tweaks(self.cfg)
+        names = {v[0] for v in optimize._snapshot().values()}
+        videos = os.path.dirname(capture.out_root())
+        recs = optimize.recorders(names, videos)
+        if self.settings.get("clips"):
+            recs.insert(0, {"id": "fpsgames", "name": "FPSgames (clips)", "on": True, "can_toggle": True,
+                            "how": "Los clips de FPSgames graban con la tarjeta de video."})
+        return {"recorders": recs, "tweaks": self.tweaks.state(self._game_exes() if IS_WIN else []),
+                "windows": IS_WIN, "games_with_exe": len(self._game_exes()) if IS_WIN else 0}
+
+    def api_opt_set(self, a):
+        if not hasattr(self, "tweaks"):
+            self.tweaks = optimize.Tweaks(self.cfg)
+        w, on = a.get("which"), bool(a.get("on"))
+        if w == "rec_fpsgames":
+            return self.api_settings({"set": {"clips": on}})
+        if w == "rec_gamebar":
+            w, on = "gamebar_off", not on
+        if not IS_WIN:
+            return {"ok": False}
+        try:
+            self.tweaks.set(w, on, self._game_exes() if w == "gpu_high" else ())
+        except OSError as e:
+            return {"ok": False, "msg": f"No se pudo cambiar: {e}"}
+        return {"ok": True}
 
     def api_friends(self, _):
         sid = self.settings.get("discord_server_id")

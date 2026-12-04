@@ -367,9 +367,17 @@ class Capture:
     def buffering(self):
         return self.buf_proc is not None and self.buf_proc.poll() is None
 
+    def gpu_path(self):
+        """True si se graba entero con la tarjeta de video (captura ddagrab + codificador de la GPU)."""
+        return bool(self.ff.ddagrab) and self.ff.encoder in ("h264_nvenc", "h264_amf", "h264_qsv")
+
     def start_buffer(self, game_name=None):
         self.game_name = game_name
         if not (IS_WIN and self.s.get("clips") and self.ff.path) or self.buffering():
+            return
+        if not self.gpu_path() and not self.s.get("clips_cpu"):
+            # grabar todo el rato con el procesador le quita rendimiento al juego: mejor no
+            self.notify("Clips en pausa: en este PC se grabarían con el procesador y bajarían tus FPS")
             return
         shutil.rmtree(self.buf_dir, ignore_errors=True)
         os.makedirs(self.buf_dir, exist_ok=True)
@@ -392,7 +400,7 @@ class Capture:
         if proc is self.buf_proc and proc.poll() is not None:
             self.buf_proc = None
             if self._fallback_gdi("clips"):
-                self.start_buffer(game_name)
+                self.start_buffer(game_name)          # vuelve a revisar si sigue siendo con la GPU
             else:
                 self.notify("Los clips no pudieron arrancar (revisa Ajustes › Capturas)")
 
@@ -525,54 +533,102 @@ class FpsMeter:
         finally:
             self.downloading = False
 
-    def start(self, process_name):
+    @staticmethod
+    def has_permission():
+        """True si Windows ya deja leer los FPS (sin pedir nada): administrador o grupo
+        'Usuarios del registro de rendimiento' activo en la sesion."""
+        if not IS_WIN:
+            return False
+        try:
+            out = subprocess.run(["whoami", "/groups", "/fo", "csv", "/nh"], capture_output=True, text=True,
+                                 errors="ignore", timeout=5, creationflags=NO_WINDOW).stdout
+            return "S-1-5-32-559" in out or "S-1-16-12288" in out
+        except Exception:
+            return True                  # si no se puede saber, intentar igual
+
+    def set_pids(self, pids):
+        self.pids = set(pids)
+
+    def start(self, pids=()):
+        """Mide los FPS del juego: escucha todas las ventanas y se queda con el proceso del juego
+        que mas cuadros dibuja (no el launcher ni otra cosa que vaya a los Hz del monitor)."""
         self.stop()
         self.fps = self.low1 = None
         self.error = None
+        self.pids = set(pids)
+        self._frames = {}
         if not IS_WIN:
             return
         if not self.available():
             threading.Thread(target=self.download, daemon=True).start()
             return
+        if not self.has_permission():
+            self.error = "permiso"
+            return
         try:
             self.proc = subprocess.Popen(
-                [self.exe, "--process_name", process_name, "--output_stdout", "--stop_existing_session",
-                 "--session_name", "FPSgames", "--terminate_on_proc_exit", "--no_console_stats"],
+                [self.exe, "--output_stdout", "--stop_existing_session", "--session_name", "FPSgames",
+                 "--no_console_stats", "--exclude", "dwm.exe"],
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="ignore",
                 creationflags=NO_WINDOW)
         except OSError:
             self.error = "permiso"
             return
         threading.Thread(target=self._read, args=(self.proc,), daemon=True).start()
+        threading.Thread(target=self._compute, args=(self.proc,), daemon=True).start()
 
     def _read(self, proc):
-        col = None
+        """Por cada cuadro solo guarda (hora, ms) del proceso del juego: casi no gasta CPU."""
+        col = pidcol = None
+        got_any = False
         for line in proc.stdout:
-            parts = line.strip().split(",")
             if col is None:
+                parts = line.strip().split(",")
                 for name in ("MsBetweenPresents", "FrameTime", "msBetweenPresents"):
                     if name in parts:
                         col = parts.index(name)
                         break
+                if "ProcessID" in parts:
+                    pidcol = parts.index("ProcessID")
                 if col is None and re.search(r"access|denied|privilege|administrator", line, re.I):
                     self.error = "permiso"
                 continue
+            parts = line.split(",", max(col, pidcol or 0) + 1)
             try:
+                pid = int(parts[pidcol]) if pidcol is not None else 0
+                if self.pids and pid not in self.pids:
+                    continue
                 ms = float(parts[col])
             except (ValueError, IndexError):
                 continue
-            if ms <= 0:
+            if ms > 0:
+                got_any = True
+                q = self._frames.get(pid)
+                if q is None:
+                    q = self._frames[pid] = deque(maxlen=3000)
+                q.append((time.monotonic(), ms))
+        if not got_any and self.error is None and proc is self.proc:
+            self.error = "sin datos"
+
+    def _compute(self, proc):
+        """Dos veces por segundo calcula FPS y 1% low del proceso que mas cuadros dibuja."""
+        while proc is self.proc:
+            time.sleep(0.5)
+            now = time.monotonic()
+            best, best_n = None, 0
+            for pid, q in list(self._frames.items()):
+                n = sum(1 for t, _ in reversed(q) if now - t <= 1.0)
+                if n > best_n:
+                    best, best_n = pid, n
+            if not best:
                 continue
-            now = time.time()
-            self.frames.append((now, ms))
-            recent = [m for t, m in self.frames if now - t <= 1.0]
-            if recent:
-                self.fps = round(1000 * len(recent) / sum(recent))
-            window = sorted((m for t, m in self.frames if now - t <= 10), reverse=True)
+            q = self._frames[best]
+            last = [m for t, m in q if now - t <= 1.0]
+            if last:
+                self.fps = round(1000 * len(last) / sum(last))
+            window = sorted((m for t, m in q if now - t <= 10), reverse=True)
             if len(window) >= 50:
                 self.low1 = round(1000 / window[max(0, len(window) // 100 - 1)])
-        if self.fps is None and self.error is None:
-            self.error = "permiso"
 
     def stop(self):
         p, self.proc = self.proc, None

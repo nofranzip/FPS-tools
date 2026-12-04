@@ -47,6 +47,7 @@ print("GRABACION OK")
 
 # ---- clips: "todo desde que abriste el juego"
 Cfg.data["settings"]["clip_seconds"] = -1
+Cfg.data["settings"]["clips_cpu"] = True        # el PC de prueba no tiene GPU: permitir clips con CPU
 msgs.clear()
 cap.start_buffer("Prueba")
 time.sleep(17)

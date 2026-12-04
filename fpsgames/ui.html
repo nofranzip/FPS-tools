@@ -314,6 +314,107 @@ body.playing #toast{bottom:92px}
 #killYes{background:var(--rec)}
 #killNo{background:var(--panel2)}
 
+/* ===================== identidad FPSgames (barra lateral, tarjetas verticales) ===================== */
+:root{--bg:#0b0b10;--side:#101018;--card:#16161f;--card2:#1d1d29;--line:#2a2a38}
+body{background:radial-gradient(1200px 600px at 85% -10%,rgba(139,123,255,.10),transparent 60%),var(--bg)}
+#side{position:fixed;left:0;top:0;bottom:0;width:92px;z-index:30;background:var(--side);border-right:1px solid var(--line);
+  display:flex;flex-direction:column;align-items:center;padding:18px 0 16px}
+#side .logo{width:46px;height:46px;border-radius:12px;margin-bottom:22px}
+.snav{display:flex;flex-direction:column;gap:6px;width:100%;padding:0 10px}
+.snav button{display:flex;flex-direction:column;align-items:center;gap:5px;padding:11px 0 9px;border-radius:12px;color:#9a99ab;
+  font-size:11.5px;font-weight:600;position:relative;transition:background .15s,color .15s}
+.snav button:hover{background:#1b1b27;color:#e9e8f2}
+.snav button.active{background:linear-gradient(180deg,rgba(139,123,255,.22),rgba(139,123,255,.10));color:#fff}
+.snav button.active::before{content:"";position:absolute;left:-10px;top:12px;bottom:12px;width:3px;border-radius:0 3px 3px 0;background:var(--accent)}
+.sbottom{margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:12px}
+.sset{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:#9a99ab}
+.sset:hover{background:#1b1b27;color:#fff}
+main{margin-left:92px;padding:22px 40px 80px}
+#hero{left:92px}
+body:not([data-view=home]) #hero{display:none}
+.top{display:flex;align-items:center;gap:14px;margin-bottom:26px;grid-template-columns:none}
+.qbox{flex:1;max-width:460px;height:44px;display:flex;align-items:center;gap:10px;padding:0 14px;border-radius:12px;
+  background:var(--card);border:1px solid var(--line);color:#8d8ca0}
+.qbox:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px rgba(139,123,255,.18)}
+.qbox input{flex:1;background:none;border:0;outline:0;color:var(--text);font:15px inherit;font-family:inherit}
+.qbox kbd{font:12px Consolas,monospace;color:#8d8ca0;border:1px solid var(--line);border-radius:5px;padding:1px 6px}
+.right{margin-left:auto}
+.stats,.tools2,.iconbtn{background:var(--card);border-color:var(--line);border-radius:12px}
+.gm{border-radius:12px}
+.sectionhead{display:flex;align-items:baseline;gap:14px;margin:4px 0 16px}
+.sectionhead h1{font-size:30px;font-weight:800;letter-spacing:-.5px}
+.sub2{color:var(--muted);font-size:14px}
+.tabs{gap:28px;margin:0 0 18px 2px;border-bottom:1px solid var(--line)}
+.tabs button{font-size:15px;font-weight:600;padding-bottom:12px}
+.tabs button.active::after{left:0;right:0;bottom:-1px;height:3px;background:var(--accent)}
+.chips{gap:8px;margin-bottom:18px;flex-wrap:wrap}
+.chip{height:36px;padding:0 16px;border-radius:10px;font-size:14px;font-weight:600;background:var(--card);border:1px solid var(--line);color:#c9c8d6}
+.chip:hover{background:var(--card2)}
+.chip.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.count{font-size:14px}
+.select > button,.tbtn{height:38px;font-size:14px;border-radius:10px;background:var(--card);border:1px solid var(--line)}
+/* tarjetas verticales con nombre abajo */
+.grid{grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:22px 18px}
+.rowgrid{grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:18px;grid-auto-rows:auto}
+.tile{aspect-ratio:auto;border-radius:12px;background:none;outline:0;overflow:visible;transition:transform .15s}
+.tile .art{position:relative;aspect-ratio:2/3;border-radius:12px;overflow:hidden;background:var(--card);
+  border:1px solid rgba(255,255,255,.06);transition:box-shadow .15s,border-color .15s}
+.tile:hover,.tile:focus-visible{transform:translateY(-4px);outline:0}
+.tile:hover .art,.tile:focus-visible .art{border-color:var(--accent);box-shadow:0 10px 30px rgba(139,123,255,.25)}
+.tile .gen{padding:14px 14px 16px;font-size:19px}
+.tile .gen::before{font-size:130px}
+.tile .cap{padding:9px 2px 0;min-width:0}
+.tile .cap b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .cap span{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--muted);margin-top:2px}
+.tile .src{position:static;font-size:9px;padding:3px 5px;background:#262635;color:#b9b8c8;border-radius:4px}
+.tile .marks{right:8px;top:8px;bottom:auto}
+.tile .shade,.tile .name{display:none}
+.tile .play i{width:54px;height:54px;background:var(--accent)}
+.tile .play svg{fill:#fff}
+.tile .live{font-size:10px}
+/* inicio */
+#hero{height:430px}
+#hero::after{background:linear-gradient(180deg,rgba(11,11,16,.2) 0%,rgba(11,11,16,.6) 55%,var(--bg) 100%),linear-gradient(90deg,rgba(11,11,16,.85) 0%,transparent 60%)}
+.feature{min-height:300px}
+.bigplay{border-radius:12px;background:var(--accent);color:#fff}
+.bigplay svg{fill:#fff}
+.bigplay:hover{background:#9d8fff}
+.ghost{border-radius:12px;background:rgba(29,29,41,.9)}
+h2.row{font-size:18px}
+/* optimizar */
+.ogrid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;align-items:start}
+.ocol{display:flex;flex-direction:column;gap:18px}
+.ocard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.ocard h3{font-size:16px;margin-bottom:4px}
+.osub{color:var(--muted);font-size:13px;margin-bottom:12px;line-height:1.45}
+.ohead{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.meters{display:flex;gap:10px}
+.meters div{background:var(--card2);border-radius:10px;padding:6px 12px;text-align:right}
+.meters span{display:block;font-size:11px;color:var(--muted)}
+.meters b{font-size:17px;font-variant-numeric:tabular-nums}
+.plist{display:flex;flex-direction:column}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) 110px 128px 80px;gap:12px;align-items:center;padding:9px 6px;border-top:1px solid var(--line);font-size:14px}
+.prow:first-child{border-top:0}
+.prow .pn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prow .pn small{color:var(--muted);font-size:11px;margin-left:6px}
+.prow .bar{height:7px;border-radius:4px;background:#262635;overflow:hidden}
+.prow .bar i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,var(--accent),#c3b9ff)}
+.prow .bar i.hot{background:linear-gradient(90deg,#ff9f43,#ff4d57)}
+.prow .val{font-variant-numeric:tabular-nums;color:#cfcede;font-size:13px;text-align:right;white-space:nowrap}
+.prow button{height:30px;border-radius:8px;background:#2a1820;color:#ff8a92;font-size:12.5px;font-weight:700;border:1px solid #ff3b4740}
+.prow button:hover{background:#ff3b47;color:#fff}
+.prow .tag{font-size:11px;color:var(--muted);text-align:center}
+.ofoot{color:var(--muted);font-size:12px;margin-top:10px}
+.rec{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.rec:first-child{border-top:0}
+.rec .dotc{width:9px;height:9px;border-radius:50%;background:#55585f;flex:none}
+.rec .dotc.on{background:#ff4d57}
+.rec div{flex:1;min-width:0}
+.rec b{display:block;font-size:14px}
+.rec span{display:block;font-size:12.5px;color:var(--muted);line-height:1.4}
+.tips{padding-left:18px;color:#cfcede;font-size:13.5px;line-height:1.55;display:flex;flex-direction:column;gap:6px;margin-top:8px}
+@media (max-width:1250px){.ogrid{grid-template-columns:1fr}}
+
 /* menu contextual y avisos */
 #ctx{position:fixed;z-index:50}
 #toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,30px);opacity:0;z-index:60;background:#24272c;
@@ -323,17 +424,24 @@ body.playing #toast{bottom:92px}
 </style>
 </head>
 <body>
+<aside id="side">
+  <img class="logo" id="logo" alt="FPSgames">
+  <nav class="snav">
+    <button data-view="home"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg><span>Inicio</span></button>
+    <button data-view="library" class="active"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="16" rx="1.5"/></svg><span>Juegos</span></button>
+    <button data-view="gallery"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg><span>Clips</span></button>
+    <button data-view="optimize"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15a8 8 0 1 1 16 0"/><path d="m12 15 4-5"/><circle cx="12" cy="15" r="1.4" fill="currentColor"/></svg><span>Optimizar</span></button>
+  </nav>
+  <div class="sbottom">
+    <button class="avbtn" data-view="profile" id="avBtn" title="Tu perfil"></button>
+    <button class="sset" id="setBtn" title="Ajustes"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
+  </div>
+</aside>
 <div id="hero"><div class="img" id="h1"></div><div class="img" id="h2"></div></div>
 
 <main>
   <div class="top">
-    <div class="brand"><img class="logo" id="logo" alt=""><b>FPSgames</b></div>
-    <div class="nav">
-      <button data-view="home"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg><span class="tip">Inicio</span></button>
-      <button data-view="library" class="active"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 4v16M9.5 4v16M14 5l4.5 15"/></svg><span class="tip">Biblioteca</span></button>
-      <button data-view="gallery"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg><span class="tip">Capturas y clips</span></button>
-      <button data-view="search"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/></svg><span class="tip">Buscar</span></button>
-    </div>
+    <div class="qbox"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/></svg><input id="q" placeholder="Buscar en tus juegos…" autocomplete="off"><kbd>/</kbd></div>
     <div class="right">
       <div class="stats" id="stats"><span id="sFpsW" hidden>FPS<b id="sFps">–</b></span><span>CPU<b id="sCpu">–</b></span><span>RAM<b id="sRam">–</b></span><span id="sGpuW">GPU<b id="sGpu">–</b></span></div>
       <div class="tools2">
@@ -346,8 +454,6 @@ body.playing #toast{bottom:92px}
         <button data-ov="stream" id="streamBtn" title="Modo stream (Ctrl+Shift+T)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 4h16v11h-5l-4 4v-4H4z"/><path d="M10 8v3M14 8v3" stroke-linecap="round"/></svg></button>
       </div>
       <button class="gm" id="gmBtn" title="Modo juego"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span>Modo juego</span></button>
-      <button class="avbtn" data-view="profile" id="avBtn" title="Tu perfil"></button>
-      <button class="iconbtn" id="setBtn" title="Ajustes"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
     </div>
   </div>
 
@@ -368,6 +474,7 @@ body.playing #toast{bottom:92px}
 
   <!-- BIBLIOTECA -->
   <section id="v-library">
+    <div class="sectionhead"><h1>Tus juegos</h1></div>
     <div class="tabs">
       <button data-tab="all" class="active">Mis juegos</button>
       <button data-tab="fav">Favoritos</button>
@@ -424,10 +531,31 @@ body.playing #toast{bottom:92px}
     </div>
   </section>
 
+  <!-- OPTIMIZAR -->
+  <section id="v-optimize" hidden>
+    <div class="sectionhead"><h1>Optimizar</h1><span class="sub2">Qué está gastando tu PC ahora mismo y ajustes rápidos para jugar mejor.</span></div>
+    <div class="ogrid">
+      <div class="ocard big">
+        <div class="ohead"><h3>Qué está usando tu PC</h3><div class="meters"><div><span>CPU</span><b id="oCpu">–</b></div><div><span>RAM</span><b id="oRam">–</b></div></div></div>
+        <div class="plist" id="oProcs"><div class="wempty">Midiendo…</div></div>
+        <p class="ofoot">Se mide igual que el Administrador de tareas, sin tocar los juegos (seguro con anticheat).</p>
+      </div>
+      <div class="ocol">
+        <div class="ocard"><h3>Grabadores en segundo plano</h3><p class="osub">Si varios graban a la vez mientras juegas, se pisan y te bajan los FPS. Deja solo uno.</p><div id="oRecs"></div></div>
+        <div class="ocard"><h3>Ajustes rápidos</h3><p class="osub">Sin permisos de administrador y se pueden deshacer.</p><div id="oTweaks"></div></div>
+        <div class="ocard"><h3>Consejos para tu PC</h3><ul class="tips">
+          <li><b>Limita los FPS</b> del juego a los Hz de tu monitor: menos trabajo para la CPU.</li>
+          <li><b>OBS:</b> usa el codificador <b>NVIDIA NVENC</b>, no x264.</li>
+          <li><b>Cierra navegadores</b> con muchas pestañas antes de jugar (Brave y Firefox a la vez gastan mucha RAM).</li>
+          <li><b>Baja los ajustes que cargan la CPU:</b> distancia de visión, cantidad de NPC, física y sombras dinámicas.</li>
+        </ul></div>
+      </div>
+    </div>
+  </section>
+
   <!-- BUSCAR -->
   <section id="v-search" hidden>
-    <div class="search"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/></svg>
-      <input id="q" placeholder="Busca un juego por su nombre…" autocomplete="off"></div>
+    <div class="sectionhead"><h1 id="qtitle">Buscar</h1></div>
     <div class="grid" id="sgrid"></div>
   </section>
 </main>
@@ -460,7 +588,7 @@ body.playing #toast{bottom:92px}
   <div id="optPerf"></div>
   <div id="fpsStatus"></div>
   <button class="dbtn" id="fpsSetup">Activar contador de FPS</button>
-  <p class="sub" style="margin-top:8px">Usa PresentMon de Intel. Pide permiso de administrador una vez y luego hay que cerrar sesión en Windows.</p>
+  <p class="sub" style="margin-top:8px" id="fpsNote">Solo si no instalaste con el instalador: el botón pide permiso de Windows una sola vez.</p>
 
   <h4>Modo música</h4>
   <div id="optMusic"></div>
@@ -546,12 +674,13 @@ function hours(sec){if(!sec)return 'Sin jugar todavía';const h=sec/3600;return 
 function tile(g){
   const h=hue(g.name);
   const art = g.cover ? `<img loading="lazy" src="${img(g.id)}" alt="">`
-    : `<div class="gen" data-l="${esc(g.name[0]||'?')}" style="background:linear-gradient(140deg,hsl(${h} 55% 32%),hsl(${(h+40)%360} 60% 14%))">${esc(g.name)}</div>`;
-  const star = g.fav ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>`:'';
+    : `<div class="gen" data-l="${esc(g.name[0]||'?')}" style="background:linear-gradient(160deg,hsl(${h} 50% 34%),hsl(${(h+40)%360} 55% 13%))">${esc(g.name)}</div>`;
+  const star = g.fav ? `<svg width="17" height="17" viewBox="0 0 24 24" fill="#fff" style="filter:drop-shadow(0 1px 3px #000)"><path d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>`:'';
   const live = playing===g.id ? `<span class="live">JUGANDO</span>`:'';
-  return `<div class="tile" tabindex="0" data-id="${esc(g.id)}">${art}<div class="shade"></div>
-    <div class="name">${esc(g.name)}</div><span class="src">${SRC[g.source]}</span><div class="marks">${live}${star}</div>
-    <div class="play"><i><svg width="26" height="26" viewBox="0 0 24 24" fill="#111"><path d="M7 4v16l13-8z"/></svg></i></div></div>`;
+  const meta = g.playtime ? hours(g.playtime).replace(' jugadas','').replace(' jugados','') : (g.last?'':'nuevo');
+  return `<div class="tile" tabindex="0" data-id="${esc(g.id)}"><div class="art">${art}<div class="marks">${live}${star}</div>
+    <div class="play"><i><svg width="24" height="24" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg></i></div></div>
+    <div class="cap"><b>${esc(g.name)}</b><span><span class="src">${SRC[g.source]}</span>${esc(meta)}</span></div></div>`;
 }
 
 function sorted(list){
@@ -603,6 +732,7 @@ async function renderFriends(){
 
 function renderSearch(){
   const q=$('#q').value.trim().toLowerCase();
+  $('#qtitle').textContent=q?`Resultados para “${$('#q').value.trim()}”`:'Buscar';
   const l=games.filter(g=>!g.hidden && (!q || g.name.toLowerCase().includes(q)));
   $('#sgrid').innerHTML = l.length ? sorted(l).map(tile).join('') : `<div class="empty">Nada con “${esc(q)}”.</div>`;
 }
@@ -620,9 +750,10 @@ function setHero(){
 }
 
 function render(){
-  for(const v of ['home','library','gallery','profile','search']) $('#v-'+v).hidden = v!==view;
+  for(const v of ['home','library','gallery','optimize','profile','search']) $('#v-'+v).hidden = v!==view;
+  document.body.dataset.view=view;
   document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
-  if(view==='home')renderHome(); else if(view==='library')renderLibrary(); else if(view==='gallery')renderGallery(); else if(view==='profile')loadProfile(); else renderSearch();
+  if(view==='home')renderHome(); else if(view==='library')renderLibrary(); else if(view==='gallery')renderGallery(); else if(view==='profile')loadProfile(); else if(view==='optimize')renderOptimize(); else renderSearch();
   setHero();
 }
 
@@ -632,13 +763,14 @@ let tt; function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('s
 async function play(id){const r=await api('play',{id});if(r.msg)toast(r.msg);load();}
 
 /* eventos */
-document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;editing=false;render();if(view==='search')setTimeout(()=>$('#q').focus(),30)});
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;editing=false;render();});
 document.querySelectorAll('.tabs button[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;document.querySelectorAll('.tabs button[data-tab]').forEach(x=>x.classList.toggle('active',x===b));renderLibrary()});
 document.querySelectorAll('#chips .chip').forEach(b=>b.onclick=()=>{src=b.dataset.src;document.querySelectorAll('#chips .chip').forEach(x=>x.classList.toggle('active',x===b));renderLibrary()});
 $('#sortBtn').onclick=e=>{e.stopPropagation();$('#sortMenu').classList.toggle('open')};
 $('#sortMenu').onclick=e=>{const b=e.target.closest('button');if(!b)return;sort=b.dataset.sort;$('#sortLbl').textContent=b.textContent;
   $('#sortMenu').querySelectorAll('button').forEach(x=>x.classList.toggle('sel',x===b));$('#sortMenu').classList.remove('open');renderLibrary()};
-$('#q').oninput=renderSearch;
+$('#q').oninput=()=>{ if($('#q').value.trim()){ if(view!=='search'){view='search';render();} else renderSearch(); } else { view='library'; render(); } };
+$('#q').onkeydown=e=>{ if(e.key==='Escape'){ $('#q').value=''; $('#q').blur(); view='library'; render(); } };
 
 document.addEventListener('click',e=>{
   if(!e.target.closest('#ctx')) $('#ctx').classList.remove('open');
@@ -650,7 +782,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&document.activeElement.classList.contains('tile'))play(document.activeElement.dataset.id);
-  if(e.key==='/'&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)){e.preventDefault();view='search';render();$('#q').focus();}
+  if(e.key==='/'&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)){e.preventDefault();$('#q').focus();}
   if(e.key==='Escape'){closeDrawer();$('#killModal').classList.remove('open');$('#picker').classList.remove('open');$('#adder').classList.remove('open');$('#ctx').classList.remove('open');}
 });
 
@@ -815,6 +947,43 @@ $('#killNo').onclick=()=>$('#killModal').classList.remove('open');
 $('#killModal').onclick=e=>{ if(e.target.id==='killModal')$('#killModal').classList.remove('open'); };
 $('#killYes').onclick=async()=>{ $('#killModal').classList.remove('open'); const r=await api('kill'); if(r.msg)toast(r.msg); setTimeout(poll,500); };
 
+
+/* optimizar */
+let optTimer=null;
+async function renderOptimize(){
+  const st=await api('opt_state');
+  $('#oRecs').innerHTML=(st.recorders||[]).map(r=>`<div class="rec"><i class="dotc ${r.on?'on':''}"></i><div><b>${esc(r.name)}</b><span>${r.on?'Activo · ':'Apagado · '}${esc(r.how)}</span></div>
+     ${r.can_toggle?`<button class="sw ${r.on?'on':''}" data-rec="${esc(r.id)}"></button>`:''}</div>`).join('') || '<div class="wempty">No se encontraron otros grabadores.</div>';
+  const T2=[['gpu_high','Usar la tarjeta NVIDIA en todos tus juegos',`Le dice a Windows que use la GPU de alto rendimiento en tus ${st.games_with_exe} juegos.`],
+            ['gamemode_on','Modo de juego de Windows','Windows le da prioridad al juego y pausa actualizaciones mientras juegas.'],
+            ['gamebar_off','Apagar la grabación de Xbox Game Bar','Deja de grabar en segundo plano (si usas los clips de FPSgames u otro grabador).']];
+  $('#oTweaks').innerHTML=st.windows?T2.map(([k,t,d])=>`<div class="opt"><div><b>${t}</b><span>${d}</span></div><button class="sw ${st.tweaks[k]?'on':''}" data-tw="${k}"></button></div>`).join(''):'<div class="wempty">Solo en Windows.</div>';
+  refreshUsage();
+  clearInterval(optTimer); optTimer=setInterval(()=>{ if(view!=='optimize'){clearInterval(optTimer);return;} if(!document.hidden) refreshUsage(); },2000);
+}
+async function refreshUsage(){
+  const d=await api('opt_usage');
+  $('#oCpu').textContent=(d.cpu_pc??d.cpu_total)+'%';
+  $('#oRam').textContent=d.ram_used!=null?`${d.ram_used}/${d.ram_total} GB`:'–';
+  const maxc=Math.max(25,...d.procs.map(p=>p.cpu));
+  $('#oProcs').innerHTML=d.procs.map(p=>`<div class="prow"><div class="pn">${esc(p.name)}${p.game?'<small>tu juego</small>':p.system?'<small>Windows</small>':''}</div>
+    <div class="bar"><i class="${p.cpu>=20?'hot':''}" style="width:${Math.min(100,p.cpu/maxc*100)}%"></i></div>
+    <div class="val">${p.cpu.toFixed(1)}% · ${p.ram>=1000?(p.ram/1000).toFixed(1)+' GB':p.ram+' MB'}</div>
+    ${p.can_close?`<button data-close="${esc(p.exe)}" data-name="${esc(p.name)}">Cerrar</button>`:'<span class="tag">—</span>'}</div>`).join('');
+}
+$('#v-optimize').addEventListener('click',async e=>{
+  const c=e.target.closest('[data-close]');
+  if(c){ if(!confirm(`¿Cerrar ${c.dataset.name}? Lo que no hayas guardado ahí se pierde.`))return;
+    const r=await api('opt_close',{exe:c.dataset.close,name:c.dataset.name}); toast(r.msg); setTimeout(refreshUsage,600); return; }
+  const tw=e.target.closest('[data-tw]');
+  if(tw){ const on=!tw.classList.contains('on'); tw.classList.toggle('on',on);
+    if(tw.dataset.tw==='gpu_high'&&on) toast('Aplicando a tus juegos…');
+    const r=await api('opt_set',{which:tw.dataset.tw,on}); if(r.msg)toast(r.msg); renderOptimize(); return; }
+  const rc=e.target.closest('[data-rec]');
+  if(rc){ const on=!rc.classList.contains('on'); rc.classList.toggle('on',on);
+    const r=await api('opt_set',{which:'rec_'+rc.dataset.rec,on}); if(r.settings){settings=r.settings;renderOpts();} renderOptimize(); }
+});
+
 /* ajustes */
 const GROUPS={
   optList:[['game_mode','Modo juego','Activar todo lo de abajo al abrir un juego.'],
@@ -863,8 +1032,11 @@ async function loadTools(){
   sel.innerHTML=`<option value="auto">Sonido del PC${t.loopback?'':' (no disponible)'}</option><option value="none">Sin audio</option>`+
     (t.audio||[]).map(d=>`<option value="${esc(d)}">${esc(d)}</option>`).join('');
   sel.value=settings.audio_device||'auto';
-  $('#fpsStatus').innerHTML = t.presentmon && t.fps_error!=='permiso' ? st(true,'Contador de FPS listo') :
-    st(false, t.fps_error==='permiso' ? 'Falta el permiso para leer los FPS.' : 'El contador de FPS se descarga la primera vez.');
+  const fpsOk=t.presentmon && t.fps_permission;
+  $('#fpsStatus').innerHTML = fpsOk ? st(true,'Contador de FPS listo: mide el juego solo, sin pedir nada') :
+    st(false, !t.presentmon ? 'El contador de FPS se descarga solo la primera vez.' :
+      'Windows aún no deja leer los FPS. Si instalaste con el instalador, cierra sesión en Windows y vuelve a entrar una vez.');
+  $('#fpsSetup').hidden = fpsOk || !t.windows; $('#fpsNote').hidden = fpsOk;
   $('#discordStatus').innerHTML = !settings.discord_rpc ? '' : st(t.discord==='conectado',
     t.discord==='conectado'?'Conectado a Discord':t.discord==='sin_id'?'Falta el ID de la app de Discord.':'Abre Discord para conectar.');
   $('#ver').textContent=`FPSgames ${t.version} · tus capturas se guardan en ${t.folder}`;
