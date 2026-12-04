@@ -88,6 +88,10 @@ jobs:
           if ($enc -notmatch "h264_nvenc") { throw "FFmpeg sin NVENC" }
           "FFmpeg con ddagrab y NVENC: ok"
 
+      - name: Probar grabacion real (6 s)
+        continue-on-error: true
+        shell: pwsh
+        run: python tests/probar_grabacion.py (Join-Path $env:RUNNER_TEMP "fpsgames-prueba\ffmpeg\bin")
       - name: Inno Setup
         shell: pwsh
         run: |

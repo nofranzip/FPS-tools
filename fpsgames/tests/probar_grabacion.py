@@ -1,0 +1,37 @@
+"""Prueba en Windows (CI): grabar 6 segundos de pantalla y que quede un .mp4."""
+import glob
+import os
+import sys
+import tempfile
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+os.environ["FPSGAMES_OUT"] = tempfile.mkdtemp()
+import capture  # noqa: E402
+
+ffdir = sys.argv[1] if len(sys.argv) > 1 else None
+if ffdir:
+    os.environ["PATH"] = ffdir + os.pathsep + os.environ["PATH"]
+
+
+class Cfg:
+    data = {"settings": {"rec_fps": 30, "audio_device": "none", "rec_max_min": 0, "clips": True, "clip_seconds": 15}}
+
+
+msgs = []
+cap = capture.Capture(Cfg(), msgs.append)
+print("ffmpeg:", cap.ff.path, "| ddagrab:", cap.ff.ddagrab, "| nvenc:", cap.ff.nvenc)
+cap.toggle_record()
+time.sleep(6)
+print("segundos grabados:", cap.rec_seconds())
+cap.toggle_record()
+for _ in range(30):
+    if any("Grabación" in m or "grabación" in m for m in msgs):
+        break
+    time.sleep(1)
+files = glob.glob(os.path.join(os.environ["FPSGAMES_OUT"], "Grabaciones", "*"))
+print("avisos:", msgs)
+print("archivos:", [(os.path.basename(f), os.path.getsize(f)) for f in files])
+if not any(f.endswith(".mp4") and os.path.getsize(f) > 10000 for f in files):
+    sys.exit("FALLO: no quedó el video")
+print("GRABACION OK")

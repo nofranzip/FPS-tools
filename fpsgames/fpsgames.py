@@ -45,7 +45,7 @@ if IS_WIN:
     import winreg
 
 APP_NAME = "FPSgames"
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 BASE_DIR = getattr(sys, "_MEIPASS", None) or os.path.dirname(os.path.abspath(__file__))
 if IS_WIN:
     DATA_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "FPSgames")
@@ -65,6 +65,9 @@ DEFAULT_CONFIG = {
         "game_mode": True, "power_plan": True, "high_priority": True,
         "close_apps": True, "apps_to_close": ["OneDrive.exe", "msedge.exe", "Teams.exe"], "reopen_apps": True,
         "clips": True, "clip_seconds": 30, "rec_fps": 60, "audio_device": "auto",
+        "rec_max_min": 0,          # limite de cada grabacion en minutos (0 = sin limite)
+        "rec_indicator": True,     # aviso "REC" encima del juego mientras graba
+        "rec_corner": "abajo-der",
         "perf_auto": True, "perf_corner": "arriba-izq",
         "music_mode": False, "music_corner": "arriba-der",
         "stream_mode": False, "twitch_channel": "", "chat_url": "", "chat_corner": "abajo-izq",
@@ -320,7 +323,7 @@ class App:
             self.cap = capture.Capture.__new__(capture.Capture)
             self.cap.__dict__.update(cfg=self.cfg, notify=self.toast, ff=_Nada(path=None, nvenc=False, ddagrab=False,
                                      audio_devices=[], pick_audio=lambda s: None, refresh=lambda: None),
-                                     rec_proc=None, rec_file=None, rec_start=0, buf_proc=None,
+                                     rec_proc=None, rec_file=None, rec_start=0, rec_audio=False, buf_proc=None,
                                      buf_dir="", game_name=None, lock=threading.Lock())
         self.fps = _safe("contador de FPS", lambda: capture.FpsMeter(os.path.join(DATA_DIR, "herramientas"), self.toast),
                          _Nada(fps=None, low1=None, error=None, available=lambda: False, start=lambda n: None,
@@ -420,9 +423,16 @@ class App:
         if d["gpu"] is not None:
             parts.append(f"GPU {d['gpu']}%  {d['gpu_temp']}°C")
         parts.append(f"RAM {d['ram']}%")
-        if self.cap.recording():
-            parts.append(f"● REC {int(time.time() - self.cap.rec_start) // 60}:{int(time.time() - self.cap.rec_start) % 60:02d}")
         return "\n".join(parts)
+
+    def rec_text(self):
+        """Texto del aviso de grabacion encima del juego (o None si no hay que mostrar nada)."""
+        sec = self.cap.rec_seconds()
+        if sec is not None:
+            lim = int(self.settings.get("rec_max_min", 0) or 0)
+            t = f"REC  {sec // 3600}:{sec // 60 % 60:02d}:{sec % 60:02d}" if sec >= 3600 else f"REC  {sec // 60}:{sec % 60:02d}"
+            return t + (f"  / {lim} min" if lim else "")
+        return None
 
     def music_snapshot(self):
         return self.music.snapshot()
@@ -891,7 +901,9 @@ class App:
         np = self.music.snapshot()
         return {"stats": self.stats.data, "fps": self.fps.fps, "toasts": msgs, "playing": self.active,
                 "rev": self.covers.rev, "scanning": self.scanning, "covers_busy": self.covers.busy,
-                "rec": int(time.time() - self.cap.rec_start) if self.cap.recording() else None,
+                "rec": self.cap.rec_seconds(), "rec_audio": self.cap.rec_audio,
+                "clip_seconds": self.settings.get("clip_seconds", 30), "rec_max_min": self.settings.get("rec_max_min", 0),
+                "disk_gb": self.cap.disk_free_gb() if self.cap.recording() else None,
                 "buffer": self.cap.buffering(), "perf": self.ov.show_perf,
                 "music": self.settings.get("music_mode"), "stream": self.settings.get("stream_mode"),
                 "now": {"title": np.get("title"), "artist": np.get("artist"), "playing": np.get("playing"),

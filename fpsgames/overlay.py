@@ -105,6 +105,16 @@ class Overlays:
         for l in (m_prev, m_cur, m_next):
             l.pack(anchor="w", fill="x", pady=(6 if l is m_prev else 1, 0))
 
+        # --- indicador de grabacion / clips (siempre visible mientras graba)
+        rec = self._win(tk, root, alpha=0.92)
+        rec_box = tk.Frame(rec, bg="#1a1214", padx=12, pady=6)
+        rec_box.pack()
+        rec_dot = tk.Label(rec_box, text="●", font=("Segoe UI", 14, "bold"), fg="#ff3b47", bg="#1a1214")
+        rec_dot.pack(side="left")
+        rec_lab = tk.Label(rec_box, font=("Segoe UI", 12, "bold"), fg="white", bg="#1a1214")
+        rec_lab.pack(side="left", padx=(6, 0))
+        blink = {"on": True}
+
         # --- chat
         chat = self._win(tk, root, alpha=0.88)
         c_head = tk.Label(chat, font=("Segoe UI", 9, "bold"), fg=ACCENT, bg=BG, anchor="w", padx=12, pady=6)
@@ -176,6 +186,15 @@ class Overlays:
                     c_txt.config(state="disabled", height=max(3, min(12, sum(1 + len(m["text"]) // 42 for m in msgs))))
                     self._place(chat, s.get("chat_corner", "abajo-izq"))
             self._show(chat, on)
+
+            # grabacion
+            rtxt = self.app.rec_text() if s.get("rec_indicator", True) else None
+            if rtxt:
+                blink["on"] = not blink["on"]
+                rec_dot.config(fg="#ff3b47" if blink["on"] or not rtxt.startswith("REC") else "#5a1d22")
+                rec_lab.config(text=rtxt)
+                self._place(rec, s.get("rec_corner", "abajo-der"), 14)
+            self._show(rec, bool(rtxt))
 
             root.after(300, tick)
 

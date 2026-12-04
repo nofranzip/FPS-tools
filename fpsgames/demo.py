@@ -132,6 +132,17 @@ def patch(app):
     app.cap.ff.nvenc = True
     app.cap.ff.audio_devices = ["Mezcla estéreo (Realtek(R) Audio)", "Micrófono (USB Audio)"]
     app.cap.buffering = lambda: True
+    rec = {"on": False, "t": 0}
+
+    def toggle():
+        rec["on"] = not rec["on"]
+        rec["t"] = time.time() - 754          # como si llevara 12:34 grabando
+        return True
+    app.cap.toggle_record = toggle
+    app.cap.recording = lambda: rec["on"]
+    app.cap.rec_seconds = lambda: int(time.time() - rec["t"]) if rec["on"] else None
+    app.cap.disk_free_gb = lambda: 312.4
+    app.cap.rec_audio = True
     app.cap.thumbnail = lambda src, dst: (__import__("shutil").copyfile(src, dst), True)[1]
     app.music.available = True
     app.music.snapshot = lambda: {"title": "Luces de Neón", "artist": "Los Pixeles", "playing": True,

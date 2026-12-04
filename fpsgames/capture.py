@@ -147,6 +147,7 @@ class Capture:
         self.rec_proc = None
         self.rec_file = None
         self.rec_start = 0
+        self.rec_audio = False
         self.buf_proc = None
         self.buf_dir = os.path.join(os.environ.get("TEMP", "/tmp"), "fpsgames_replay")
         self.game_name = None
@@ -198,6 +199,9 @@ class Capture:
     def recording(self):
         return self.rec_proc is not None and self.rec_proc.poll() is None
 
+    def rec_seconds(self):
+        return int(time.time() - self.rec_start) if self.recording() else None
+
     def toggle_record(self):
         with self.lock:
             if self.recording():
@@ -206,22 +210,66 @@ class Capture:
                 return False
             fps = int(self.s.get("rec_fps", 60))
             audio = self.ff.pick_audio(self.s.get("audio_device", "auto"))
-            self.rec_file = os.path.join(out_dir("rec"), f"{safe_name(self.game_name)}_{stamp()}.mp4")
-            self.rec_proc = self._spawn(self.ff.input_args(fps, audio) + ["-movflags", "+faststart", self.rec_file])
+            name = f"{safe_name(self.game_name)}_{stamp()}"
+            # se graba en MKV (si algo se corta, el video igual sirve) y al terminar se pasa a MP4
+            self.rec_file = os.path.join(out_dir("rec"), name + ".mkv")
+            self.rec_proc = self._spawn(self.ff.input_args(fps, audio) + [self.rec_file])
             self.rec_start = time.time()
-            self.notify("Grabando…" + ("" if audio else " (sin audio del PC)"))
+            self.rec_audio = bool(audio)
+            threading.Thread(target=self._watch_record, args=(self.rec_proc,), daemon=True).start()
+            self.notify("Grabando" + ("" if audio else " (sin audio del PC)"))
             _beep()
             return True
 
-    def _stop_record(self):
+    def _watch_record(self, proc):
+        """Corta sola al llegar al limite y avisa si FFmpeg se detuvo por su cuenta."""
+        while proc is self.rec_proc:
+            if proc.poll() is not None:
+                self.rec_proc = None
+                self._finish(self.rec_file, time.time() - self.rec_start, cut=True)
+                return
+            limit = int(self.s.get("rec_max_min", 0) or 0) * 60
+            if limit and time.time() - self.rec_start >= limit:
+                with self.lock:
+                    if proc is self.rec_proc:
+                        self._stop_record(reason="Llegó al límite de tiempo. ")
+                return
+            time.sleep(1)
+
+    def _stop_record(self, reason=""):
         p = self.rec_proc
         self.rec_proc = None
         _quit(p)
-        mins = int((time.time() - self.rec_start) // 60)
-        secs = int((time.time() - self.rec_start) % 60)
-        self.notify(f"Grabación guardada ({mins}:{secs:02d})")
-        _beep()
+        dur = time.time() - self.rec_start
+        threading.Thread(target=self._finish, args=(self.rec_file, dur, False, reason), daemon=True).start()
         return True
+
+    def _finish(self, mkv, dur, cut=False, reason=""):
+        mp4 = mkv[:-4] + ".mp4"
+        ok = False
+        if os.path.isfile(mkv) and os.path.getsize(mkv) > 0:
+            subprocess.run([self.ff.path, "-hide_banner", "-loglevel", "error", "-y", "-i", mkv, "-c", "copy",
+                            "-movflags", "+faststart", mp4], creationflags=NO_WINDOW,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            if os.path.isfile(mp4) and os.path.getsize(mp4) > 0:
+                os.remove(mkv)
+                ok = True
+            else:
+                ok = True                       # queda el .mkv, que igual se puede ver
+        mins, secs = int(dur // 60), int(dur % 60)
+        if not ok:
+            self.notify("La grabación no se pudo guardar")
+        elif cut:
+            self.notify(f"La grabación se detuvo sola ({mins}:{secs:02d}). Quedó guardada.")
+        else:
+            self.notify(f"{reason}Grabación guardada ({mins}:{secs:02d})")
+        _beep()
+
+    def disk_free_gb(self):
+        try:
+            return round(shutil.disk_usage(out_dir("rec")).free / 1e9, 1)
+        except OSError:
+            return None
 
     # ---- clips (repeticion instantanea)
     def buffering(self):
