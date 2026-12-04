@@ -45,7 +45,7 @@ if IS_WIN:
     import winreg
 
 APP_NAME = "FPSgames"
-VERSION = "1.5.0"
+VERSION = "1.6.0"
 BASE_DIR = getattr(sys, "_MEIPASS", None) or os.path.dirname(os.path.abspath(__file__))
 if IS_WIN:
     DATA_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "FPSgames")
@@ -618,7 +618,9 @@ class App:
             deadline = time.time() + 150
             while True:
                 procs = []
-                for p in psutil.process_iter(["exe", "name", "memory_info"]):
+                # solo nombre y ruta (permiso minimo): nunca se abre el juego para leer su memoria,
+                # porque los anticheat (Easy Anti-Cheat de Fortnite, etc.) cierran el juego si alguien lo hace
+                for p in psutil.process_iter(["exe", "name"]):
                     try:
                         exe = p.info["exe"]
                         if exe and os.path.normcase(exe).startswith(folder + os.sep):
@@ -629,8 +631,16 @@ class App:
                     if started is None:
                         started = time.time()
                         self.active_since = started
-                        main_p = max(procs, key=lambda p: (p.info["memory_info"].rss if p.info["memory_info"] else 0))
-                        if IS_WIN and self.settings.get("game_mode") and self.settings.get("high_priority"):
+                        def disk_size(p):
+                            try:
+                                return os.path.getsize(p.info["exe"]) + (10**10 if "shipping" in p.info["name"].lower() else 0)
+                            except OSError:
+                                return 0
+                        main_p = max(procs, key=disk_size)
+                        protected = gamescan.has_anticheat(game.get("dir"))
+                        if protected:
+                            print(f"[juego] {game['name']} tiene anticheat: no se toca su proceso", flush=True)
+                        if IS_WIN and not protected and self.settings.get("game_mode") and self.settings.get("high_priority"):
                             for p in procs:
                                 try:
                                     p.nice(psutil.HIGH_PRIORITY_CLASS)

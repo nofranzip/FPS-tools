@@ -44,6 +44,11 @@ jobs:
             $cfg = Join-Path $env:APPDATA "FPSgames\config.json"
             if (Test-Path $cfg) { (Get-Content $cfg -Raw) -replace '"ui_mode": "navegador"', '"ui_mode": "auto"' | Set-Content $cfg }
           }
+      - name: Medir consumo (CPU y RAM)
+        continue-on-error: true
+        run: |
+          python tests/medir_cpu.py --navegador
+          python tests/medir_cpu.py
       - name: Probar cierre de emergencia
         run: python tests/probar_cierre.py
       - name: Probar deteccion de juegos y portadas

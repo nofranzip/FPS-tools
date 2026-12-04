@@ -160,6 +160,28 @@ def looks_like_game(folder):
     return False
 
 
+ANTICHEAT = re.compile(r"(easyanticheat|eac_launcher|start_protected_game|battleye|beservice|be_launcher|vanguard|vgc|"
+                       r"gameguard|xigncode|nprotect|anticheatexpert|\bace[-_]|sguard|mhyprot|eaanticheat|ricochet|"
+                       r"faceit|punkbuster|hackshield|equ8|wellbia|anticheat)", re.I)
+
+
+def has_anticheat(folder, max_depth=3):
+    """True si el juego trae un anticheat (Fortnite, Valorant, Delta Force, CoD...).
+    A esos juegos FPSgames no les toca el proceso para nada."""
+    if not folder or not os.path.isdir(folder):
+        return False
+    root_depth = folder.rstrip("\\/").count(os.sep)
+    try:
+        for dirpath, dirnames, files in os.walk(folder):
+            if dirpath.count(os.sep) - root_depth >= max_depth:
+                dirnames[:] = []
+            if any(ANTICHEAT.search(n) for n in dirnames) or any(ANTICHEAT.search(n) for n in files):
+                return True
+    except OSError:
+        return False
+    return False
+
+
 def gid_for(prefix, key):
     return f"{prefix}:" + hashlib.md5(key.lower().encode("utf-8", "ignore")).hexdigest()[:12]
 
