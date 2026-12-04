@@ -426,6 +426,11 @@ public static class FpsEngine
                 th.Start();
             }
         }
+        else if (b.kind == "dpi")
+        {
+            // mode: next | up | down
+            if (down) { string m = b.mode; ThreadPool.QueueUserWorkItem(delegate { DpiStep(m == "up" ? 1 : m == "down" ? -1 : 0); }); }
+        }
         else if (b.kind == "sniper")
         {
             int sp = b.speed;
@@ -535,6 +540,60 @@ public static class FpsEngine
         }
     }
 
+    // ---------- Modo universal: sensibilidad de clic por software ----------
+    // Ignora un segundo "bajar" que llega demasiado pronto después de soltar (rebote del switch).
+    static readonly int[] debounceMs = new int[3];
+    static readonly long[] lastUp = new long[3];
+    static readonly bool[] swallowUp = new bool[3];
+    static readonly Stopwatch clock = Stopwatch.StartNew();
+    static long debounceBlocked = 0;
+
+    public static void SetDebounce(int left, int right, int middle)
+    {
+        debounceMs[0] = Clamp(left, 0, 200); debounceMs[1] = Clamp(right, 0, 200); debounceMs[2] = Clamp(middle, 0, 200);
+        Emit("debounce " + debounceMs[0] + " " + debounceMs[1] + " " + debounceMs[2]);
+    }
+
+    // Devuelve true si el evento debe bloquearse
+    static bool Debounce(int b, bool down)
+    {
+        if (b < 0 || b > 2 || debounceMs[b] <= 0) return false;
+        long now = clock.ElapsedMilliseconds;
+        if (down)
+        {
+            if (now - lastUp[b] < debounceMs[b]) { swallowUp[b] = true; Interlocked.Increment(ref debounceBlocked); Emit("bounce " + b + " " + debounceBlocked); return true; }
+            return false;
+        }
+        if (swallowUp[b]) { swallowUp[b] = false; return true; }
+        lastUp[b] = now;
+        return false;
+    }
+
+    // ---------- Modo universal: DPI virtual (niveles de velocidad de Windows) ----------
+    static int[] dpiSpeeds = new int[0];
+    static int dpiIndex = 0;
+
+    public static void SetDpiStages(string speeds, int active)
+    {
+        List<int> list = new List<int>();
+        foreach (string p in (speeds ?? "").Split(','))
+        {
+            int v; if (int.TryParse(p.Trim(), out v)) list.Add(Clamp(v, 1, 20));
+        }
+        dpiSpeeds = list.ToArray();
+        dpiIndex = dpiSpeeds.Length == 0 ? 0 : Clamp(active, 0, dpiSpeeds.Length - 1);
+        if (dpiSpeeds.Length > 0) { SpiPtr(0x71, 0, new IntPtr(dpiSpeeds[dpiIndex]), 0); Emit("dpistage " + dpiIndex); }
+    }
+
+    static void DpiStep(int dir)
+    {
+        if (dpiSpeeds.Length == 0) return;
+        if (dir == 0) dpiIndex = (dpiIndex + 1) % dpiSpeeds.Length;
+        else dpiIndex = Clamp(dpiIndex + dir, 0, dpiSpeeds.Length - 1);
+        SpiPtr(0x71, 0, new IntPtr(dpiSpeeds[dpiIndex]), 0);
+        Emit("dpistage " + dpiIndex);
+    }
+
     // ---------- Hook ----------
     static LowLevelProc hookProc = HookCallback; // referencia fija para el GC
     static IntPtr hookHandle = IntPtr.Zero;
@@ -572,6 +631,11 @@ public static class FpsEngine
                     }
                     if (rb >= 0) Emit("rec m " + rb + " " + (rd ? 1 : 0) + " " + recClock.ElapsedMilliseconds + " " + s.pt.x + " " + s.pt.y);
                 }
+                int db = -1; bool dd = false;
+                if (msg == 0x0201) { db = 0; dd = true; } else if (msg == 0x0202) { db = 0; }
+                else if (msg == 0x0204) { db = 1; dd = true; } else if (msg == 0x0205) { db = 1; }
+                else if (msg == 0x0207) { db = 2; dd = true; } else if (msg == 0x0208) { db = 2; }
+                if (db >= 0 && Debounce(db, dd)) return new IntPtr(1);
                 int btn = -1; bool down = false;
                 if (msg == 0x0207) { btn = 2; down = true; }
                 else if (msg == 0x0208) { btn = 2; }

@@ -4,7 +4,7 @@ SetCompressor /SOLID lzma
 RequestExecutionLevel user
 
 !define APPNAME "FPSmouse"
-!define VERSION "1.1.0"
+!define VERSION "1.2.0"
 !define PUBLISHER "FPS tools - Nova_323"
 !define SRC "..\dist\win-unpacked"
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\FPSmouse"

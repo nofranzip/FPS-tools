@@ -120,6 +120,37 @@ function cleanProfile(p) {
   };
 }
 
+// ---------- Modo universal (cualquier mouse) ----------
+const SPEED_MULT = [0, 1 / 32, 1 / 16, 1 / 8, 2 / 8, 3 / 8, 4 / 8, 5 / 8, 6 / 8, 7 / 8, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3, 3.25, 3.5];
+const UNIVERSAL_ACTIONS = {
+  default: null, disabled: '',
+  left: 'c:0', right: 'c:1', middle: 'c:2', double: 'dc:0',
+  'dpi-next': 'DPI', 'dpi-up': 'DPI', 'dpi-down': 'DPI',
+  'vol-up': 'k:175', 'vol-down': 'k:174', mute: 'k:173', play: 'k:179', 'next-track': 'k:176', 'prev-track': 'k:177',
+  copy: 'kd:162;k:67;ku:162', paste: 'kd:162;k:86;ku:162', undo: 'kd:162;k:90;ku:162',
+  back: 'k:166', forward: 'k:167', screenshot: 'kd:91;kd:160;k:83;ku:160;ku:91', 'alt-tab': 'kd:164;k:9;ku:164', key: 'KEY',
+};
+function nearestSpeed(mult) {
+  let best = 10, diff = Infinity;
+  for (let i = 1; i <= 20; i++) { const d = Math.abs(Math.log(SPEED_MULT[i] / mult)); if (d < diff) { diff = d; best = i; } }
+  return best;
+}
+function cleanUniversal(u) {
+  u = u || {};
+  const d = u.debounce || {}, dp = u.dpi || {}, b = u.buttons || {};
+  const btn = (x) => {
+    x = x || {};
+    const action = Object.prototype.hasOwnProperty.call(UNIVERSAL_ACTIONS, x.action) ? x.action : 'default';
+    return { action, vk: clamp(x.vk, 1, 254, 32), label: str(x.label, 20) || 'Espacio' };
+  };
+  const stages = (Array.isArray(dp.stages) ? dp.stages : [800, 1600, 3200]).slice(0, 5).map((v) => Math.round(clamp(v, 50, 30000, 800)));
+  return {
+    debounce: { enabled: bool(d.enabled), ms: Math.round(clamp(d.ms, 1, 200, 25)), leftOnly: d.leftOnly !== false },
+    dpi: { enabled: bool(dp.enabled), realDpi: Math.round(clamp(dp.realDpi, 50, 30000, 1000)), stages: stages.length ? stages : [800], active: Math.round(clamp(dp.active, 0, 4, 0)) },
+    buttons: { M: btn(b.M), X1: btn(b.X1), X2: btn(b.X2) },
+  };
+}
+
 // ---------- Conversión a pasos del motor ----------
 function macroSteps(steps) {
   return steps.map((s) => {
@@ -156,6 +187,8 @@ class Cheats {
     this.file = path.join(app.getPath('userData'), 'cheats.json');
     this.engine = new Engine();
     this.store = this.load();
+    this.store.universal = cleanUniversal(this.store.universal);
+    this.uRuntime = { dpiIndex: this.store.universal.dpi.active, bounces: 0 };
     this.loadClicks();
     this.issues = {};
     this.runtime = { auto: false, runs: [], sniper: false, crosshairVisible: false };
@@ -177,6 +210,12 @@ class Cheats {
     this.engine.on('rec', (ev) => { if (this.win && !this.win.isDestroyed()) this.win.webContents.send('cheats:rec', ev); });
     this.engine.on('recording', (on) => { this.recording = on; if (this.win && !this.win.isDestroyed()) this.win.webContents.send('cheats:recording', on); });
     this.engine.on('clicks', (arr) => this.onClicks(arr));
+    this.engine.on('dpistage', (i) => {
+      this.uRuntime.dpiIndex = i;
+      const u = this.store.universal; if (u.dpi.active !== i) { u.dpi.active = i; this.save(); }
+      this.pushUniversal();
+    });
+    this.engine.on('bounce', (b) => { this.uRuntime.bounces = b.total; this.pushUniversal(); });
     this.engine.on('engine-error', (msg) => { this.lastError = msg; this.push(); });
 
     this.ipc();
@@ -200,6 +239,7 @@ class Cheats {
       store.master = data.master !== false;
       store.panicKey = str(data.panicKey, 40) || 'Ctrl+Alt+X';
       store.sensBackup = data.sensBackup && typeof data.sensBackup.speed === 'number' ? data.sensBackup : null;
+      store.universal = data.universal;
     }
     for (const m of store.meta) {
       const saved = data && data.profiles && data.profiles[m.id];
@@ -279,16 +319,50 @@ class Cheats {
     // Tecla de pánico: siempre activa
     hotkey('panic', 'Tecla de pánico', this.store.panicKey, () => this.setMaster(!this.store.master));
 
+    // Mi mouse · modo universal (funciona con cualquier mouse y no depende de CHEATS)
+    const U = this.store.universal;
+    const uIssues = {};
+    if (engineOk) {
+      eng.send({ cmd: 'debounce', l: U.debounce.enabled ? U.debounce.ms : 0, r: U.debounce.enabled && !U.debounce.leftOnly ? U.debounce.ms : 0, m: 0 });
+      const speeds = U.dpi.stages.map((v) => nearestSpeed(v / U.dpi.realDpi));
+      if (U.dpi.enabled) {
+        const send = () => { eng.send({ cmd: 'sens', speed: speeds[Math.min(U.dpi.active, speeds.length - 1)], precision: false, scroll: 0, dbl: 0, persist: true }); eng.send({ cmd: 'dpistages', speeds: speeds.join(','), active: Math.min(U.dpi.active, speeds.length - 1) }); };
+        if (!this.store.sensBackup) { eng.once('sens', (s) => { if (!this.store.sensBackup) { this.store.sensBackup = s; this.save(); } send(); }); eng.send({ cmd: 'getsens' }); }
+        else send();
+      } else {
+        eng.send({ cmd: 'dpistages', speeds: '', active: 0 });
+      }
+      for (const b of ['M', 'X1', 'X2']) {
+        const a = U.buttons[b];
+        if (a.action === 'default') continue;
+        const id = 'u:' + b;
+        if (!mouseOk(id, b)) { uIssues[id] = issues[id]; delete issues[id]; continue; }
+        if (!claim(id, 'Mi mouse (' + b + ')', b)) { uIssues[id] = issues[id]; delete issues[id]; continue; }
+        if (a.action.startsWith('dpi-')) {
+          if (!U.dpi.enabled) { uIssues[id] = { type: 'config', msg: 'Activa el DPI virtual para usar este botón.' }; continue; }
+          eng.send({ cmd: 'bind', id, btn: BTN[b], kind: 'dpi', block: true, out: 0, cps: 1, steps: '', mode: { 'dpi-next': 'next', 'dpi-up': 'up', 'dpi-down': 'down' }[a.action], speed: 0 });
+        } else {
+          const steps = a.action === 'key' ? 'k:' + a.vk : a.action === 'disabled' ? 'w:0' : UNIVERSAL_ACTIONS[a.action];
+          eng.send({ cmd: 'bind', id, btn: BTN[b], kind: 'macro', block: true, out: 0, cps: 1, steps, mode: 'once', speed: 0 });
+        }
+      }
+    } else if (st.state !== 'starting') {
+      uIssues.engine = { type: 'incompatible', msg: engineMsg || 'El motor de entrada no está disponible.' };
+    }
+    this.uIssues = uIssues;
+
     if (!this.store.master) {
       this.updateOverlay(null);
-      this.restoreSensitivity();
+      if (!U.dpi.enabled) this.restoreSensitivity();
       this.issues = issues;
       this.push();
       return;
     }
 
-    // Sensibilidad (perfil)
-    if (p.sensitivity.enabled && needEngine('sensitivity')) {
+    // Sensibilidad (perfil). Si el DPI virtual de Mi mouse está activo, manda él.
+    if (p.sensitivity.enabled && U.dpi.enabled) {
+      issues.sensitivity = { type: 'config', msg: 'La velocidad la controla el DPI virtual de Mi mouse. Desactívalo allí para usar la de este perfil.' };
+    } else if (p.sensitivity.enabled && needEngine('sensitivity')) {
       if (!this.store.sensBackup) {
         // Guardar la sensibilidad original antes de cambiarla (una sola vez)
         eng.once('sens', (s) => {
@@ -299,7 +373,7 @@ class Cheats {
       } else {
         eng.send({ cmd: 'sens', speed: p.sensitivity.speed, precision: p.sensitivity.precision, scroll: p.sensitivity.scroll, dbl: p.sensitivity.doubleClick, persist: true });
       }
-    } else if (!p.sensitivity.enabled) {
+    } else if (!p.sensitivity.enabled && !U.dpi.enabled) {
       this.restoreSensitivity();
     }
 
@@ -430,6 +504,19 @@ class Cheats {
     return { today: c.days[this.today()] || [0, 0, 0, 0, 0, 0], session: c.session, total: c.total, cps: c.cps, best: c.best, since: c.since };
   }
 
+  universalState() {
+    const U = this.store.universal;
+    return {
+      settings: U, issues: this.uIssues || {}, runtime: this.uRuntime,
+      effective: U.dpi.stages.map((v) => { const sp = nearestSpeed(v / U.dpi.realDpi); return { wanted: v, speed: sp, effective: Math.round(U.dpi.realDpi * SPEED_MULT[sp]) }; }),
+      engine: this.engine.status,
+    };
+  }
+
+  pushUniversal() {
+    if (this.win && !this.win.isDestroyed()) this.win.webContents.send('mouse:universal', this.universalState());
+  }
+
   pushClicks() {
     if (this.onChange) this.onChange();
     if (this.win && !this.win.isDestroyed()) this.win.webContents.send('cheats:clicks', this.clickState());
@@ -556,6 +643,7 @@ class Cheats {
 
   push() {
     if (this.onChange) this.onChange();
+    this.pushUniversal();
     if (this.win && !this.win.isDestroyed()) this.win.webContents.send('cheats:update', this.state());
   }
 
@@ -618,6 +706,17 @@ class Cheats {
       return this.state();
     });
     ipcMain.handle('cheats:cursor', () => this.engine.cursor());
+    ipcMain.handle('mouse:universal-get', () => this.universalState());
+    ipcMain.handle('mouse:universal-set', (_e, patch) => {
+      const cur = this.store.universal;
+      const merged = { ...cur, ...(patch || {}) };
+      if (patch && patch.buttons) merged.buttons = { ...cur.buttons, ...patch.buttons };
+      this.store.universal = cleanUniversal(merged);
+      this.save();
+      this.apply();
+      return this.universalState();
+    });
+    ipcMain.handle('mouse:devices', () => listWindowsMice());
     ipcMain.handle('cheats:reset-clicks', (_e, scope) => {
       const z = () => [0, 0, 0, 0, 0, 0];
       if (scope === 'session') this.clicks.session = z();
@@ -672,6 +771,27 @@ class Cheats {
     }
     this.engine.stop();
   }
+}
+
+// Mouse que Windows reconoce (también genéricos, sin marca ni drivers)
+function listWindowsMice() {
+  return new Promise((resolve) => {
+    if (process.platform !== 'win32') return resolve([]);
+    const ps = "Get-CimInstance Win32_PointingDevice | Select-Object Name,Manufacturer,DeviceID,NumberOfButtons,Status | ConvertTo-Json -Compress";
+    const { execFile } = require('child_process');
+    execFile('powershell.exe', ['-NoProfile', '-Command', ps], { windowsHide: true, timeout: 15000 }, (err, out) => {
+      if (err) return resolve([]);
+      try {
+        let list = JSON.parse(out || '[]'); if (!Array.isArray(list)) list = [list];
+        resolve(list.map((m) => {
+          const id = String(m.DeviceID || '');
+          const vid = (id.match(/VID_([0-9A-F]{4})/i) || [])[1] || null, pid = (id.match(/PID_([0-9A-F]{4})/i) || [])[1] || null;
+          const bus = /^HID\\/i.test(id) || /USB/i.test(id) ? (/BTH|BLUETOOTH|{00001124/i.test(id) ? 'Bluetooth' : 'USB') : /ACPI|PS2|I8042/i.test(id) ? 'Touchpad / PS2' : 'Otro';
+          return { name: m.Name || 'Mouse', maker: m.Manufacturer || '', vid, pid, bus, buttons: m.NumberOfButtons || null, ok: m.Status === 'OK' };
+        }));
+      } catch { resolve([]); }
+    });
+  });
 }
 
 function btnName(b) { return { M: 'central (rueda)', X1: 'lateral 1 (atrás)', X2: 'lateral 2 (adelante)' }[b] || b; }

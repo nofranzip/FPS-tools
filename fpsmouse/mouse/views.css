@@ -121,3 +121,12 @@
 .topnav { gap: 8px; overflow: hidden; }
 @media (max-width: 1280px) { .topnav .brand-name, .topnav [data-admin] { display: none; } .vtab { padding: 0 12px; } }
 @media (max-width: 1500px) { .topnav .brand-name { display: none; } .topnav [data-admin] span, .topnav .chip .lbl-hide { display: none; } }
+.mz-brand { flex-direction: column; align-items: flex-end; max-width: 300px; text-align: right; }
+.mz-stage-in { width: 96px; font: 600 18px var(--mono); padding: 4px 6px; background: transparent; border-color: transparent; }
+.mz-stage-in:hover, .mz-stage-in:focus { border-color: var(--line-2); background: var(--bg); }
+div.mz-stage { cursor: pointer; }
+.mz-btn-row { flex-wrap: wrap; }
+.mz-btn-row.bad { border-color: rgb(255 95 95 / .45); }
+.mz-poll { height: 120px; border: 1px dashed var(--line-2); border-radius: 12px; display: grid; place-items: center; align-content: center; gap: 2px; text-align: center; cursor: crosshair; user-select: none; background: radial-gradient(circle, var(--accent-soft), transparent 70%); }
+.mz-poll b { font: 700 38px var(--mono); color: var(--accent); }
+.mz-poll span { font-size: 11.5px; color: var(--muted); }

@@ -83,6 +83,10 @@ class Engine extends EventEmitter {
       this.emit('sniper', rest[0] === '1');
     } else if (kind === 'cursor') {
       this.emit('cursor', { x: +rest[0], y: +rest[1] });
+    } else if (kind === 'dpistage') {
+      this.emit('dpistage', +rest[0]);
+    } else if (kind === 'bounce') {
+      this.emit('bounce', { button: +rest[0], total: +rest[1] });
     } else if (kind === 'clicks') {
       this.emit('clicks', rest.map(Number));
     } else if (kind === 'rec') {

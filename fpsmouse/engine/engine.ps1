@@ -32,6 +32,8 @@ while ($true) {
       'type'     { [FpsEngine]::TypeText([string]$c.text) }
       'sens'     { [FpsEngine]::SetSensitivity([int]$c.speed, [bool]$c.precision, [int]$c.scroll, [int]$c.dbl, [bool]$c.persist) }
       'getsens'  { [FpsEngine]::GetSensitivity() }
+      'debounce' { [FpsEngine]::SetDebounce([int]$c.l, [int]$c.r, [int]$c.m) }
+      'dpistages' { [FpsEngine]::SetDpiStages([string]$c.speeds, [int]$c.active) }
       'record'   { [FpsEngine]::Record([bool]$c.on) }
       'cursor'   { [FpsEngine]::ReportCursor() }
       'stopall'  { [FpsEngine]::StopAll() }

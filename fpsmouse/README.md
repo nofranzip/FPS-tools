@@ -4,7 +4,7 @@
 
 Programa de configuración de mouse para Windows, de la familia **FPS tools**. Junta en un solo lugar el panel del mouse (DPI, botones, polling rate), los ajustes de Windows y el apartado **CHEATS**: herramientas de clic, macros, automatización, mira en pantalla, contador de clics y un Aim Lab 3D. **Funciona sin internet.**
 
-![Mi mouse](docs/mi-mouse.png)
+![Mi mouse con cualquier mouse](docs/cualquier-mouse.png)
 
 | CHEATS | Entrenamiento |
 |---|---|
@@ -20,7 +20,7 @@ El programa tiene cinco apartados, cada uno con su botón arriba:
 
 | Apartado | |
 |---|---|
-| **Mi mouse** | Detecta tu mouse (y lo recuerda). DPI por niveles con botones rápidos, polling rate, sensibilidad de clic (debounce), altura de levantado, botones e iluminación. Los cambios se guardan en el mouse con un botón. Sin internet. |
+| **Mi mouse** | **Con cualquier mouse, aunque no tenga marca ni drivers:** DPI virtual por niveles (con botón lateral para cambiarlos), reasignar botones laterales y rueda (teclas, volumen, copiar/pegar, cambiar DPI…), arreglar el doble clic fantasma y medidor de polling rate. **Con mouse de marca gamer** además detecta tu mouse (y lo recuerda). DPI por niveles con botones rápidos, polling rate, sensibilidad de clic (debounce), altura de levantado, botones e iluminación. Los cambios se guardan en el mouse con un botón. Sin internet. |
 | **CHEATS** | **Clics**: Auto Clicker y Rapid Fire. **Puntería**: mira en pantalla (9 tipos y estilos rápidos) y sensibilidad por perfil con botón sniper. **Macros** con grabación, y **Automatización** (secuencias de clics y atajos). |
 | **Entrenamiento** | Aim Lab 3D con la sensibilidad y FOV de tu juego, Aim Trainer, Aim Tracking, Test de CPS con gráfico AVG/RT, práctica de jitter/butterfly/drag y contador de clics (hoy, sesión, total). |
 | **Windows** | Velocidad del puntero, aceleración, doble clic, rueda y botón principal. |
@@ -34,7 +34,7 @@ El programa tiene cinco apartados, cada uno con su botón arriba:
 
 ## Instalar
 
-Descarga **`FPSmouse-Setup-1.1.0.exe`** desde [Releases](../../releases) e instálalo, o usa **`FPSmouse-Portable-1.1.0.exe`** sin instalar. Para que las herramientas funcionen en juegos que se ejecutan como administrador, abre FPSmouse como administrador (hay un botón en CHEATS).
+Descarga **`FPSmouse-Setup-1.2.0.exe`** desde [Releases](../../releases) e instálalo, o usa **`FPSmouse-Portable-1.2.0.exe`** sin instalar. Para que las herramientas funcionen en juegos que se ejecutan como administrador, abre FPSmouse como administrador (hay un botón en CHEATS).
 
 ## Compilar
 

@@ -28,5 +28,9 @@ contextBridge.exposeInMainWorld('cheats', {
   appSettings: (patch) => ipcRenderer.invoke('app:settings', patch || null),
   openExternal: (url) => ipcRenderer.invoke('app:open-external', url),
   onView: (fn) => ipcRenderer.on('app:view', (_e, v) => fn(v)),
+  universalGet: () => ipcRenderer.invoke('mouse:universal-get'),
+  universalSet: (patch) => ipcRenderer.invoke('mouse:universal-set', patch),
+  mouseDevices: () => ipcRenderer.invoke('mouse:devices'),
+  onUniversal: (fn) => ipcRenderer.on('mouse:universal', (_e, u) => fn(u)),
   onUpdate: (fn) => ipcRenderer.on('cheats:update', (_e, s) => fn(s)),
 });

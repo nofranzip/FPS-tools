@@ -105,7 +105,7 @@
         <section class="mz-card"><header>${icon('power')}<div><h3>Inicio y bandeja</h3><p>Cómo se comporta FPSmouse en Windows.</p></div></header>
           <div class="st-sw"><span>Iniciar FPSmouse con Windows</span><label class="sw"><input type="checkbox" data-autostart ${app.autoStart ? 'checked' : ''}><span></span></label></div>
           <div class="st-sw"><span>Al cerrar, seguir en la bandeja (junto al reloj)</span><label class="sw"><input type="checkbox" data-tray ${app.closeToTray ? 'checked' : ''}><span></span></label></div></section>
-        <section class="mz-card"><header>${icon('info')}<div><h3>Acerca de</h3><p>FPSmouse 1.1.0 · FPS tools</p></div></header>
+        <section class="mz-card"><header>${icon('info')}<div><h3>Acerca de</h3><p>FPSmouse 1.2.0 · FPS tools</p></div></header>
           <div class="hint">Los drivers de cada marca de mouse vienen del proyecto libre OpenMouse (licencia AGPL-3.0). La interfaz y CHEATS son de FPSmouse.</div>
           <div class="mz-row"><button class="btn sm" data-link="https://github.com/nofranzip/FPS-tools">${icon('link')} FPS tools en GitHub</button><button class="btn sm" data-link="https://github.com/OpenMouse-Project/openmouse">${icon('link')} Código de los drivers</button></div></section>
       </div>`;
