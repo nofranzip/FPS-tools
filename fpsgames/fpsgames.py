@@ -811,7 +811,9 @@ class App:
     # ---- herramientas
     def api_tools(self, _):
         f = self.cap.ff
-        return {"ffmpeg": bool(f.path), "nvenc": f.nvenc, "ddagrab": f.ddagrab, "audio": f.audio_devices,
+        enc = getattr(f, "encoder", None)
+        enc = enc if isinstance(enc, str) else None
+        return {"ffmpeg": bool(f.path), "nvenc": f.nvenc, "encoder": enc, "ddagrab": f.ddagrab, "audio": f.audio_devices,
                 "audio_pick": f.pick_audio(self.settings.get("audio_device", "auto")),
                 "presentmon": self.fps.available(), "fps_error": self.fps.error,
                 "music": self.music.available, "windows": IS_WIN, "discord": self.rpc.status, "version": VERSION,

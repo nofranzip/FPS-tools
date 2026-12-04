@@ -21,9 +21,13 @@ class Cfg:
 msgs = []
 cap = capture.Capture(Cfg(), msgs.append)
 print("ffmpeg:", cap.ff.path, "| ddagrab:", cap.ff.ddagrab, "| nvenc:", cap.ff.nvenc)
+print("codificadores disponibles:", [e[0] for e in cap.ff.encoders])
 cap.toggle_record()
-time.sleep(6)
-print("segundos grabados:", cap.rec_seconds())
+for _ in range(40):                      # da tiempo a que pruebe otros metodos si el primero falla
+    time.sleep(1)
+    if (cap.rec_seconds() or 0) >= 5:
+        break
+print("segundos grabados:", cap.rec_seconds(), "| con:", cap.ff.encoder, "| ddagrab:", cap.ff.ddagrab)
 if not cap.recording():
     print("avisos:", msgs)
     print("error ffmpeg:", cap.last_error())

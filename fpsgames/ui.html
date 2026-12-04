@@ -810,7 +810,7 @@ async function loadTools(){
   const t=await api('tools');
   const st=(ok,txt)=>`<div class="status"><i class="${ok?'':'no'}"></i>${txt}</div>`;
   $('#capStatus').innerHTML = !t.windows ? st(false,'Las capturas y clips funcionan en Windows.') :
-    (t.ffmpeg ? st(true,`FFmpeg listo · ${t.nvenc?'graba con la tarjeta NVIDIA (NVENC), casi sin bajar FPS':'graba con el procesador'}`)
+    (t.ffmpeg ? st(true,`FFmpeg listo · ${({h264_nvenc:'graba con la tarjeta NVIDIA (NVENC), casi sin bajar FPS',h264_amf:'graba con la tarjeta AMD',h264_qsv:'graba con el gráfico Intel',h264_mf:'graba con el codificador de Windows'})[t.encoder]||'graba con el procesador'}`)
               : st(false,'Falta FFmpeg para grabar y guardar clips.')+'<button class="dbtn" id="ffBtn">Instalar FFmpeg</button>');
   const ff=$('#ffBtn'); if(ff) ff.onclick=async()=>{const r=await api('install_ffmpeg');toast(r.msg);};
   const sel=$('#audioSel');

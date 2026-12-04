@@ -92,10 +92,24 @@ class FFmpeg:
         except (OSError, subprocess.TimeoutExpired):
             return ""
 
+    # codificadores en orden de preferencia: (nombre, argumentos, formato de imagen)
+    ENCODERS = [
+        ("h264_nvenc", ["-preset", "p4", "-rc", "vbr", "-cq", "23", "-b:v", "0"], "yuv420p"),   # NVIDIA
+        ("h264_amf", ["-quality", "balanced", "-rc", "cqp", "-qp_i", "22", "-qp_p", "24"], "nv12"),  # AMD
+        ("h264_qsv", ["-preset", "veryfast", "-global_quality", "23"], "nv12"),                 # Intel
+        ("h264_mf", ["-b:v", "12M", "-rate_control", "cbr"], "nv12"),                           # Windows
+        ("libx264", ["-preset", "ultrafast", "-crf", "24"], "yuv420p"),
+        ("mpeg4", ["-q:v", "4"], "yuv420p"),                                                    # siempre esta
+    ]
+
     def _probe(self):
         self.ddagrab = "ddagrab" in self._run(["-filters"])
+        enc = self._run(["-encoders"])
         has_nv = shutil.which("nvidia-smi") is not None or os.path.isfile(r"C:\Windows\System32\nvidia-smi.exe")
-        self.nvenc = has_nv and "h264_nvenc" in self._run(["-encoders"])
+        self.encoders = [e for e in self.ENCODERS if re.search(rf"\s{e[0]}\s", enc) and (e[0] != "h264_nvenc" or has_nv)]
+        if not self.encoders:
+            self.encoders = [self.ENCODERS[-1]]
+        self.nvenc = self.encoders[0][0] == "h264_nvenc"
         out = self._run(["-list_devices", "true", "-f", "dshow", "-i", "dummy"])
         devs = []
         for line in out.splitlines():
@@ -103,6 +117,18 @@ class FFmpeg:
             if m:
                 devs.append(m.group(1))
         self.audio_devices = devs
+
+    @property
+    def encoder(self):
+        return self.encoders[0][0] if getattr(self, "encoders", None) else "mpeg4"
+
+    def drop_encoder(self):
+        """El codificador actual fallo: pasar al siguiente. False si ya no quedan."""
+        if len(getattr(self, "encoders", [])) > 1:
+            self.encoders.pop(0)
+            self.nvenc = self.encoders[0][0] == "h264_nvenc"
+            return True
+        return False
 
     def pick_audio(self, setting):
         if setting == "none" or not self.audio_devices:
@@ -116,25 +142,22 @@ class FFmpeg:
 
     def input_args(self, fps, audio):
         """Argumentos de entrada + codificacion de video (y audio si hay)."""
+        name, enc_args, pix = (self.encoders[0] if getattr(self, "encoders", None) else self.ENCODERS[-1])
         a = []
         vf = []
         if self.ddagrab:
             a += ["-f", "lavfi", "-i", f"ddagrab=output_idx=0:framerate={fps}"]
-            if not self.nvenc:
-                vf = ["hwdownload", "format=bgra", "format=yuv420p"]
+            if name != "h264_nvenc":                  # NVENC toma la imagen directo de la GPU
+                vf = ["hwdownload", "format=bgra", f"format={pix}"]
         else:
             a += ["-f", "gdigrab", "-framerate", str(fps), "-draw_mouse", "1", "-i", "desktop"]
-            vf = ["format=yuv420p"]
+            vf = ["scale=trunc(iw/2)*2:trunc(ih/2)*2", f"format={pix}"]
         if audio:
             a += ["-f", "dshow", "-i", f"audio={audio}"]
         a += ["-map", "0:v"] + (["-map", "1:a", "-c:a", "aac", "-b:a", "160k"] if audio else [])
         if vf:
             a += ["-vf", ",".join(vf)]
-        if self.nvenc:
-            a += ["-c:v", "h264_nvenc", "-preset", "p4", "-rc", "vbr", "-cq", "23", "-b:v", "0"]
-        else:
-            a += ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "24"]
-        a += ["-g", str(fps * 2)]
+        a += ["-c:v", name, *enc_args, "-g", str(fps * 2)]
         return a
 
 
@@ -182,12 +205,20 @@ class Capture:
             return ""
 
     def _fallback_gdi(self, tag):
-        """La captura rapida (ddagrab) no funciono en este PC: usar la clasica de Windows desde ahora."""
-        if self.ff.ddagrab:
-            print(f"[captura] ddagrab fallo ({tag}): {self.last_error(tag)[-300:]!r}; se usa gdigrab", flush=True)
+        """La grabacion murio al partir: segun el error, dejar la captura rapida (ddagrab)
+        o pasar al siguiente codificador. True si hay algo nuevo que probar."""
+        err = self.last_error(tag)
+        print(f"[captura] FFmpeg fallo al partir ({tag}, {self.ff.encoder}, ddagrab={self.ff.ddagrab}): {err[-300:]!r}", flush=True)
+        if self.ff.ddagrab and re.search(r"ddagrab|d3d11|duplicat|output pad", err, re.I):
             self.ff.ddagrab = False
             return True
-        return False
+        if re.search(r"encoder|nvenc|amf|qsv|_mf|mfx|cuda|cannot load|no capable devices|openencode", err, re.I) \
+                and self.ff.drop_encoder():
+            return True
+        if self.ff.ddagrab:
+            self.ff.ddagrab = False
+            return True
+        return self.ff.drop_encoder()
 
     # ---- captura de pantalla
     def screenshot(self):
@@ -246,7 +277,7 @@ class Capture:
     def _watch_record(self, proc):
         """Corta sola al llegar al limite y avisa si FFmpeg se detuvo por su cuenta."""
         while proc is self.rec_proc:
-            if proc.poll() is not None and time.time() - self.rec_start < 5 and self._fallback_gdi("grabacion"):
+            if proc.poll() is not None and time.time() - self.rec_start < 6 and self._fallback_gdi("grabacion"):
                 fps = int(self.s.get("rec_fps", 60))
                 audio = self.ff.pick_audio(self.s.get("audio_device", "auto"))
                 self.rec_args = self.ff.input_args(fps, audio) + [self.rec_file]
