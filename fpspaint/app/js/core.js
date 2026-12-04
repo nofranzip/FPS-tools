@@ -104,7 +104,7 @@ const TONES = (() => { const out = [['', 'Sin trama']]; const kinds = [['dot', '
 /* ---------- estado ---------- */
 const S = {
   tool: 'brush', prevTool: 'brush',
-  cfg: { brush: { id: 'pluma', sizes: {}, op: 1 }, eraser: { id: 'rotulador', sizes: {}, op: 1 }, smudge: { size: 40, op: .6 }, blur: { size: 50, op: .6 }, shape: { size: 6, op: 1 }, select: { size: 1, op: 1 }, fill: { size: 1, op: 1 } },
+  cfg: { brush: { id: 'pluma', sizes: {}, op: 1 }, eraser: { id: 'rotulador', sizes: {}, op: 1 }, smudge: { size: 40, op: .6 }, blur: { size: 50, op: .6 }, shape: { size: 6, op: 1 }, select: { size: 1, op: 1 }, fill: { size: 1, op: 1 }, gradient: { size: 1, op: 1 }, lassofill: { size: 1, op: 1 } },
   color: [24, 26, 32], hsv: [228, .25, .12], prevColor: [24, 26, 32], recent: store.get('recent', []),
   stab: store.get('stab2', 1), rotGesture: store.get('rotGesture', true), quality: store.get('quality', 1), lpPick: store.get('lpPick2', 'off'), quick: store.get('quickView', ['grid', 'flip']), soften: store.get('soften', 0), taper: store.get('taper', { on: false, start: .4, end: .4 }),
   shape: 'line', shapeFill: false, fillTol: 32, fillAll: true, fillGrow: 1,
@@ -124,7 +124,7 @@ function createDoc(o) {
   doc.frames.push({ layers: [newLayer('Capa 1')], active: 0 });
   return doc;
 }
-function layerProps(l) { return { folder: l.folder || null, name: l.name, visible: l.visible, opacity: l.opacity, blend: l.blend, alphaLock: l.alphaLock, clip: l.clip, locked: l.locked, tone: l.tone, frames: l.frames ? JSON.parse(JSON.stringify(l.frames)) : null }; }
+function layerProps(l) { return { folder: l.folder || null, name: l.name, visible: l.visible, opacity: l.opacity, blend: l.blend, alphaLock: l.alphaLock, clip: l.clip, locked: l.locked, tone: l.tone, frames: l.frames ? JSON.parse(JSON.stringify(l.frames)) : null, fig3d: l.fig3d ? JSON.parse(JSON.stringify(l.fig3d)) : null }; }
 
 /* ---------- deshacer ---------- */
 function capStruct() { return { folders: JSON.stringify(doc.folders || {}), frames: doc.frames.map(f => ({ layers: f.layers.slice(), props: f.layers.map(layerProps), active: f.active, hold: f.hold || 1 })), frame: doc.frame, bg: doc.bg }; }
@@ -446,10 +446,33 @@ function dabRaw(ctx, x, y, r, a, b, col, ang = 0) {
     if (b.dither) { for (let i = 0; i < s; i++) for (let j = 0; j < s; j++) if (((x0 + i) + (y0 + j)) % 2 === 0) ctx.fillRect(x0 + i, y0 + j, 1, 1); } else ctx.fillRect(x0, y0, s, s); return;
   }
   if (b.particles) { ctx.fillStyle = col; ctx.globalAlpha = a; const n = Math.max(4, r * .7 | 0); for (let i = 0; i < n; i++) { const t = Math.random() * 6.283, rr = r * Math.sqrt(Math.random()), z = Math.random() * 1.6 + .6; ctx.fillRect(x + Math.cos(t) * rr, y + Math.sin(t) * rr, z, z); } return; }
-  const st = getStamp(col, b, b.grain ? (Math.random() * 3 | 0) : 0); ctx.globalAlpha = a;
+  const sc = ctx.getTransform ? Math.hypot(ctx.getTransform().a, ctx.getTransform().b) : 1;
+  if ((b.hard ?? 1) >= .6 && !b.tip && !b.grain && !b.shape && !b.star && !b.flat && !b.custom && r * sc < 60) { const ds = roundDab(col, b.hard ?? 1, r * sc); if (ds) { ctx.globalAlpha = a; ctx.drawImage(ds, x - ds._r / sc, y - ds._r / sc, ds.width / sc, ds.height / sc); return; } }
+  const st = stampLv(getStamp(col, b, b.grain ? (Math.random() * 3 | 0) : 0), (b.hard ?? 1) >= .6 && !b.tip && !b.grain, r * 2 * (ctx.getTransform ? Math.hypot(ctx.getTransform().a, ctx.getTransform().b) : 1)); ctx.globalAlpha = a;
   const rmode = b.rot || (b.rotRand || b.star ? 'random' : null) || (b.shape ? 'random' : null);
   if (b.flat || rmode) { ctx.save(); ctx.translate(x, y); ctx.rotate(rmode === 'random' || rmode === 'follow' ? ang : rmode === 'fixed' ? (b.angle || 0) * Math.PI / 180 : (b.angle || 0) * Math.PI / 180); if (b.flat) ctx.scale(1, b.flat); ctx.drawImage(st, -r, -r, r * 2, r * 2); ctx.restore(); }
   else ctx.drawImage(st, x - r, y - r, r * 2, r * 2);
+}
+// mip-maps de la punta: reducir 128→14 px de golpe pierde el antialiasing (bordes en escalera al hacer zoom)
+const mipCache = new WeakMap();
+// punta redonda dura generada al tamaño real del trazo, con un borde antialias de ~1.5 px (no se ve serrucho al hacer zoom)
+const rdCache = new Map();
+function roundDab(col, hard, rpx) {
+  const rq = Math.round(rpx * 4) / 4, key = col + '|' + hard + '|' + rq; let c = rdCache.get(key); if (c !== undefined) return c;
+  const pad = 2, R = rq + pad, n = Math.ceil(R * 2); c = mkCanvas(n, n); const x = c.getContext('2d'), cx = n / 2;
+  const fe = Math.min(rq, .9), inner = Math.max(0, Math.min(rq * hard, rq - fe)), outer = rq + .55, g = x.createRadialGradient(cx, cx, inner, cx, cx, outer);
+  x.fillStyle = col; const rgb = x.fillStyle; if (!rgb.startsWith('#')) { rdCache.set(key, null); return null; }
+  for (let k = 0; k <= 8; k++) { const t = k / 8, al = 1 - Math.pow(t, hard >= .95 ? 1.6 : 1); g.addColorStop(t, hexA(rgb, al * (1 - (1 - al) * .25))); }
+  x.fillStyle = g; x.beginPath(); x.arc(cx, cx, outer + .01, 0, 7); x.fill(); c._r = cx;
+  if (rdCache.size > 600) rdCache.clear(); rdCache.set(key, c); return c;
+}
+function hexA(h, a) { const n = parseInt(h.slice(1, 7), 16); return `rgba(${n >> 16},${n >> 8 & 255},${n & 255},${Math.max(0, Math.min(1, a)).toFixed(3)})`; }
+function stampLv(st, hard, px) {
+  if (px >= st.width * .6) return st;
+  let m = mipCache.get(st); if (!m) { m = []; mipCache.set(st, m); let cur = st; while (cur.width > 6) { const w = Math.max(4, cur.width >> 1), h = Math.max(4, cur.height >> 1), c = mkCanvas(w, h), x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(cur, 0, 0, w, h); m.push(c); cur = c; }
+    // los dabs se superponen muchas veces: aclaramos el borde para que al acumularse quede un antialias suave y no un serrucho
+    if (hard) for (const c of m) { const x = c.getContext('2d'), id = x.getImageData(0, 0, c.width, c.height), d = id.data; for (let i = 3; i < d.length; i += 4) { const a = d[i] / 255; if (a > 0 && a < 1) d[i] = 255 * (1 - Math.pow(1 - a, 1 / 3)); } x.putImageData(id, 0, 0); } }
+  let best = st; for (const c of m) { if (c.width >= px * 1.1) best = c; else break; } return best;
 }
 function brushFor(tool) { const c = S.cfg[tool]; if (tool === 'brush' || tool === 'eraser') return BR[c.id] || BRUSHES[0]; if (tool === 'shape') return { id: 'shape', hard: 1 }; return { id: tool, hard: .3 }; }
 function toolSize(tool = S.tool) { const c = S.cfg[tool]; if (!c) return 10; if (tool === 'brush' || tool === 'eraser') { const b = BR[c.id]; return c.sizes[c.id] ?? b.size; } return c.size; }

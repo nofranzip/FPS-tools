@@ -66,10 +66,10 @@ const CLASSIC = {
       ['Vista', [['Ajustar a pantalla', '0', () => fitView()], ['Acercar', '+', () => zoomAt(1.25, V.w / 2, V.h / 2)], ['Alejar', '−', () => zoomAt(.8, V.w / 2, V.h / 2)], '-',
         ['Cuadrícula', 'Q', () => UI.toggleQV('grid'), () => QV.grid.get()], ['Rejilla de píxeles', 'W', () => UI.toggleQV('pix'), () => QV.pix.get(), () => doc.pixel], ['Espejo', 'F', () => UI.toggleQV('flip'), () => V.flip], ['Ventana de referencia', 'N', () => UI.toggleQV('ref'), () => REF.on], '-',
         ['Rotar 15° a la izquierda', '', () => rotateView(V.r - Math.PI / 12)], ['Rotar 15° a la derecha', '', () => rotateView(V.r + Math.PI / 12)], ['Enderezar', '', () => rotateView(0)], '-', ['Más opciones de vista…', '', () => UI.openViewOpts()]]],
-      ['Imagen', [['Filtros…', '', () => FX.open()], ['Quitar fondo…', '', () => BGX.enter()], '-', ['Marcos de manga…', 'K', () => UI.openFrameMenu()], ['Globos de texto…', '', () => UI.openBalloons()], '-', ['Convertir en animación', '', () => structOp(() => { doc.anim = true; UI.renderTimeline(); fitView(); }), null, () => !doc.anim]]],
-      ['Capa', [['Nueva capa', 'Ctrl+Mayús+N', L('add')], ['Nueva carpeta', '', L('folder')], ['Duplicar capa', '', L('dup')], ['Combinar hacia abajo', '', L('merge')], '-', ['Subir capa', '', L('up')], ['Bajar capa', '', L('down')], '-', ['Voltear horizontal', '', () => UI.flipLayer(true)], ['Voltear vertical', '', () => UI.flipLayer(false)], ['Limpiar capa', '', L('clear')], ['Eliminar capa', '', L('del')], '-', ['Más opciones de capa…', '', () => UI.layerMenu()]]],
+      ['Imagen', [['Materiales…', '', () => UI.openMaterials()], ['Sombreado automático…', '', () => UI.openAutoShade()], ['Figura 3D…', '', () => FIG.open()], '-', ['Filtros…', '', () => FX.open()], ['Quitar fondo…', '', () => BGX.enter()], '-', ['Marcos de manga…', 'K', () => UI.openFrameMenu()], ['Globos de texto…', '', () => UI.openBalloons()], '-', ['Convertir en animación', '', () => structOp(() => { doc.anim = true; UI.renderTimeline(); fitView(); }), null, () => !doc.anim]]],
+      ['Capa', [['Nueva capa', 'Ctrl+Mayús+N', L('add')], ['Nueva carpeta', '', L('folder')], ['Nueva figura 3D…', '', () => FIG.open()], ['Editar figura 3D…', '', () => FIG.open(AL()), null, () => !!AL().fig3d], ['Duplicar capa', '', L('dup')], ['Combinar hacia abajo', '', L('merge')], '-', ['Subir capa', '', L('up')], ['Bajar capa', '', L('down')], '-', ['Voltear horizontal', '', () => UI.flipLayer(true)], ['Voltear vertical', '', () => UI.flipLayer(false)], ['Limpiar capa', '', L('clear')], ['Eliminar capa', '', L('del')], '-', ['Más opciones de capa…', '', () => UI.layerMenu()]]],
       ['Seleccionar', [['Todo', 'Ctrl+A', () => SEL.all()], ['Deseleccionar', 'Ctrl+D', () => SEL.none()], ['Invertir', '', () => SEL.invert()], '-', ['Opciones de selección…', 'M', () => UI.openSelect()]]],
-      ['Herramientas', TOOLS.map(t => [t[1], t[3], () => t[0] === 'frame' ? UI.openFrameMenu() : UI.setTool(t[0]), () => S.tool === t[0]]).concat(['-', ['Estabilizador y trazo…', '', () => UI.openStab()], ['Regla y simetría…', '', () => UI.openRuler()], ['Asistente IA…', '', () => UI.openAI()]])],
+      ['Herramientas', () => TOOLS.map(t => [t[1], t[3], () => t[0] === 'frame' ? UI.openFrameMenu() : UI.setTool(t[0]), () => S.tool === t[0]]).concat(['-', ['Estabilizador y trazo…', '', () => UI.openStab()], ['Regla y simetría…', '', () => UI.openRuler()], ['Asistente IA…', '', () => UI.openAI()]])],
       ['Ajustes', [['Configurar el modo artista antiguo…', '', () => this.settings()], ['Atajos de teclado', '', () => UI.shortcuts()], '-', ['Volver a la interfaz moderna', '', () => this.set(false)]]],
     ];
   },
@@ -99,7 +99,7 @@ const CLASSIC = {
     this.renderTools();
   },
   openMenu(i, btn) {
-    this.closeMenu(); const items = this.MENUS()[i][1], d = el('<div class="kdrop"></div>');
+    this.closeMenu(); let items = this.MENUS()[i][1]; if (typeof items === 'function') items = items(); const d = el('<div class="kdrop"></div>');
     for (const it of items) {
       if (it === '-') { d.appendChild(el('<i class="kd-sep"></i>')); continue; }
       const [t, key, fn, chk, show] = it; if (show && !show()) continue;

@@ -44,13 +44,13 @@ const UI = {
     if (!s) { s = el(`<div class="sheet ${opts.dock ? 'dockb' : ''}" id="sh-${id}"><div class="grab"></div><div class="sh-head"><h3></h3><span class="extra"></span><button class="ib x">${ic(opts.okIcon || 'close')}</button></div><div class="sh-body"></div></div>`); $('#sheets').appendChild(s); s.querySelector('.x').onclick = () => opts.onOk ? opts.onOk() : this.closeSheet(id); }
     s.style.zIndex = 50 + this.sheetStack.length * 2; s.querySelector('h3').textContent = title; const body = s.querySelector('.sh-body'); body.innerHTML = ''; build(body, s);
     this.sheetStack = this.sheetStack.filter(x => x.id !== id); this.sheetStack.push({ id, opts });
-    const sc = $('#scrim'); sc.classList.toggle('clear', !!opts.dock); sc.style.zIndex = 49 + (this.sheetStack.length - 1) * 2; sc.classList.add('show');
+    const sc = $('#scrim'); sc.classList.toggle('clear', !!opts.dock); sc.classList.toggle('pass', !!opts.passthrough); sc.style.zIndex = 49 + (this.sheetStack.length - 1) * 2; sc.classList.add('show');
     requestAnimationFrame(() => { if (this.sheetStack.some(x => x.id === id)) s.classList.add('open'); }); return s;
   },
   closeSheet(id) {
     const top = id ? this.sheetStack.find(x => x.id === id) : this.sheetStack[this.sheetStack.length - 1]; if (!top) return;
     const s = $('#sh-' + top.id); s && s.classList.remove('open'); this.sheetStack = this.sheetStack.filter(x => x !== top);
-    const sc = $('#scrim'); if (!this.sheetStack.length) sc.classList.remove('show'); else { sc.style.zIndex = 49 + (this.sheetStack.length - 1) * 2; sc.classList.toggle('clear', !!this.sheetStack[this.sheetStack.length - 1].opts.dock); }
+    const sc = $('#scrim'); if (!this.sheetStack.length) sc.classList.remove('show'); else { sc.style.zIndex = 49 + (this.sheetStack.length - 1) * 2; sc.classList.toggle('clear', !!this.sheetStack[this.sheetStack.length - 1].opts.dock); sc.classList.toggle('pass', !!this.sheetStack[this.sheetStack.length - 1].opts.passthrough); }
     top.opts.onClose && top.opts.onClose();
   },
   closeAll() { while (this.sheetStack.length) this.closeSheet(); this.closePanel(); },
@@ -212,6 +212,7 @@ const UI = {
     for (const [id, name, icn, key] of TOOLS) { const b = el(`<button class="ib" data-tool="${id}" title="${name} (${key})">${ic(icn)}</button>`); b.onclick = () => id === 'frame' ? this.openFrameMenu() : this.setTool(id); rail.appendChild(b); }
     rail.appendChild(el('<div class="sep"></div>'));
     const rf = el(`<button class="ib" title="Filtros">${ic('fx')}</button>`); rf.onclick = () => FX.open(); rail.appendChild(rf);
+    const rm = el(`<button class="ib" title="Materiales">${ic('material')}</button>`); rm.onclick = () => this.openMaterials(); rail.appendChild(rm);
     const rb = el(`<button class="ib" title="Quitar fondo">${ic('bgx')}</button>`); rb.onclick = () => BGX.enter(); rail.appendChild(rb);
     const rbal = el(`<button class="ib" title="Globos de texto">${ic('bubble')}</button>`); rbal.onclick = () => this.openBalloons(); rail.appendChild(rbal);
     const ra = el(`<button class="ib" title="Asistente IA">${ic('ai')}</button>`); ra.onclick = () => this.openAI(); rail.appendChild(ra);
@@ -538,6 +539,7 @@ const UI = {
       const box = el('<div class="box" style="padding:4px"></div>');
       const add = (icn, t, fn, sub) => { const r = el(`<div class="list-row">${ic(icn)}<div class="grow">${t}${sub ? `<div class="sub">${sub}</div>` : ''}</div></div>`); r.onclick = async () => { this.closeSheet('lmenu'); await fn(); }; box.appendChild(r); };
       add('pencil', 'Renombrar capa', async () => { const n = await this.prompt('Nombre de la capa', l.name); if (n) structOp(() => { l.name = n; }); });
+      if (l.fig3d) add('figure', 'Editar figura 3D', () => FIG.open(l), 'Cambia la pose, la cámara o el cuerpo');
       add('copy', 'Clonar capa', () => this.layerAct('dup'));
       add('folder', 'Añadir carpeta', () => this.layerAct('folder'), 'Mete esta capa en una carpeta nueva');
       add('folder', 'Mover a carpeta…', () => this.moveToFolder(), l.folder && doc.folders[l.folder] ? 'Ahora en “' + doc.folders[l.folder].name + '”' : 'Ahora sin carpeta');
@@ -703,7 +705,7 @@ const UI = {
       const add = (icn, t, fn, sub) => { const r = el(`<div class="list-row">${ic(icn)}<div class="grow">${t}${sub ? `<div class="sub">${sub}</div>` : ''}</div></div>`); r.onclick = async () => { this.closeSheet('menu'); await fn(); }; box.appendChild(r); };
       add('save', 'Guardar', () => saveDoc()); add('share', 'Exportar…', () => this.openExport(), 'PNG, JPEG, PSD con capas, GIF, video, time-lapse');
       add('image', 'Importar imagen como capa', () => this.importLayer()); add('fx', 'Filtros', () => FX.open()); add('bgx', 'Quitar fondo', () => BGX.enter());
-      add('frame', 'Marcos de manga', () => this.openFrameMenu()); add('bubble', 'Globos de texto', () => this.openBalloons()); add('ai', 'Asistente IA', () => this.openAI(), 'Tu IA favorita te ayuda con tu dibujo');
+      add('material', 'Materiales', () => this.openMaterials(), 'Fondos, texturas, tramas, manga, degradados y 3D'); add('figure', 'Figura 3D para posar', () => FIG.open(), 'Maniquí con huesos, manos, poses y cámara'); add('shade', 'Sombreado automático', () => this.openAutoShade(), 'Detecta las formas y les pone sombra y brillo'); add('frame', 'Marcos de manga', () => this.openFrameMenu()); add('bubble', 'Globos de texto', () => this.openBalloons()); add('ai', 'Asistente IA', () => this.openAI(), 'Tu IA favorita te ayuda con tu dibujo');
       if (!doc.anim) add('film', 'Convertir en animación', () => structOp(() => { doc.anim = true; this.renderTimeline(); fitView(); }));
       add('fit', 'Ajustar a pantalla', () => fitView()); add('pencil', 'Cambiar nombre', async () => { const n = await this.prompt('Nombre', doc.name); if (n) { doc.name = n; S.dirty = true; $('#docTitle').textContent = n + ' · ' + doc.w + '×' + doc.h; } });
       add('keyboard', 'Atajos de teclado', () => this.shortcuts()); add('grid', 'Volver a la galería', () => this.exitEditor());
