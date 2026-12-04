@@ -1,0 +1,60 @@
+<p align="center"><img src="assets/logo.svg" width="128" alt="FPSmouse"></p>
+
+# FPSmouse
+
+Programa de configuración de mouse para Windows, de la familia **FPS tools**. Junta en un solo lugar el panel del mouse (DPI, botones, polling rate), los ajustes de Windows y el apartado **CHEATS**: herramientas de clic, macros, automatización, mira en pantalla, contador de clics y un Aim Lab 3D. **Funciona sin internet.**
+
+![Mi mouse con cualquier mouse](docs/cualquier-mouse.png)
+
+| CHEATS | Entrenamiento |
+|---|---|
+| ![CHEATS](docs/cheats.png) | ![Entrenamiento](docs/entrenamiento.png) |
+
+| Ajustes (colores) | Windows |
+|---|---|
+| ![Ajustes](docs/ajustes.png) | ![Windows](docs/windows.png) |
+
+## Qué hace
+
+El programa tiene cinco apartados, cada uno con su botón arriba:
+
+| Apartado | |
+|---|---|
+| **Mi mouse** | **Con cualquier mouse, aunque no tenga marca ni drivers:** DPI virtual por niveles (con botón lateral para cambiarlos), reasignar botones laterales y rueda (teclas, volumen, copiar/pegar, cambiar DPI…), arreglar el doble clic fantasma y medidor de polling rate. **Con mouse de marca gamer** además detecta tu mouse (y lo recuerda). DPI por niveles con botones rápidos, polling rate, sensibilidad de clic (debounce), altura de levantado, botones e iluminación. Los cambios se guardan en el mouse con un botón. Sin internet. |
+| **CHEATS** | **Clics**: Auto Clicker y Rapid Fire. **Puntería**: mira en pantalla (9 tipos y estilos rápidos) y sensibilidad por perfil con botón sniper. **Macros** con grabación, y **Automatización** (secuencias de clics y atajos). |
+| **Entrenamiento** | Aim Lab 3D con la sensibilidad y FOV de tu juego, Aim Trainer, Aim Tracking, Test de CPS con gráfico AVG/RT, práctica de jitter/butterfly/drag y contador de clics (hoy, sesión, total). |
+| **Windows** | Velocidad del puntero, aceleración, doble clic, rueda y botón principal. |
+| **Ajustes** | Color de toda la interfaz (9 colores o personalizado), fondo (Oscuro, Negro OLED, Grafito), animaciones, modo compacto, iniciar con Windows y bandeja. |
+
+**Perfiles por juego** ya creados: Uso general, Gaming, FPS, Minecraft, Fortnite, Valorant, CS2, Call of Duty, Apex Legends, Roblox y Personalizado, más los que crees. Cada uno guarda toda su configuración de CHEATS.
+
+**Seguridad**: avisa de conflictos de atajos y botones, detecta si tu mouse no tiene un botón, tecla de pánico (Ctrl+Alt+X) y los clics izquierdo/derecho nunca se bloquean.
+
+> Muchos juegos y servidores online prohíben auto clickers y macros. Úsalos solo donde esté permitido.
+
+## Instalar
+
+Descarga **`FPSmouse-Setup-1.2.0.exe`** desde [Releases](../../releases) e instálalo, o usa **`FPSmouse-Portable-1.2.0.exe`** sin instalar. Para que las herramientas funcionen en juegos que se ejecutan como administrador, abre FPSmouse como administrador (hay un botón en CHEATS).
+
+## Compilar
+
+Requiere Node.js 20+.
+
+```bash
+cd fpsmouse
+npm install
+OPENMOUSE_DIR=../openmouse npm run core   # solo si cambias los drivers (mouse-core.js ya viene compilado)
+npm start        # probar
+npm run dist     # dist/win-unpacked y FPSmouse-Portable.exe
+makensis installer/fpsmouse.nsi   # FPSmouse-Setup.exe
+```
+
+## Cómo está hecho
+
+- **Electron** con interfaz propia. Los drivers HID de cada marca vienen de OpenMouse, compilados sin su interfaz en `mouse/mouse-core.js` (sin analíticas ni internet).
+- **Motor de entrada** (`engine/`): C# compilado al vuelo por PowerShell. Usa `SendInput` para clics y teclas, y hooks `WH_MOUSE_LL` / `WH_KEYBOARD_LL` para los botones laterales, la grabación y el contador de clics.
+- **Aim Lab** con Three.js (`cheats/vendor`, MIT), empaquetado con esbuild.
+
+## Licencia
+
+AGPL-3.0, igual que [OpenMouse](https://github.com/OpenMouse-Project/openmouse), de donde vienen los drivers de los mouse.

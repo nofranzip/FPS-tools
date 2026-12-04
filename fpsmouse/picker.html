@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Elegir dispositivo</title>
+<style>
+  *{box-sizing:border-box;margin:0}
+  body{font-family:"Segoe UI",system-ui,sans-serif;background:#161616;color:#eee;padding:20px;display:flex;flex-direction:column;height:100vh}
+  h1{font-size:16px;font-weight:600;margin-bottom:4px}
+  p{font-size:12px;color:#999;margin-bottom:14px}
+  ul{list-style:none;padding:0;flex:1;overflow:auto;border:1px solid #2a2a2a;border-radius:8px}
+  li{padding:12px 14px;border-bottom:1px solid #222;cursor:pointer;display:flex;justify-content:space-between;align-items:center;font-size:14px}
+  li:last-child{border-bottom:none}
+  li:hover{background:#1f1f1f}
+  li.sel{background:rgba(255,138,42,.12);outline:1px solid #ff8a2a}
+  small{color:#777;font-family:Consolas,monospace;font-size:11px}
+  .row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+  button{font:inherit;font-size:13px;padding:8px 16px;border-radius:6px;border:1px solid #333;background:#222;color:#eee;cursor:pointer}
+  button.primary{background:#ff8a2a;color:#1a0c02;border-color:#ff8a2a}
+  button:disabled{opacity:.4;cursor:default}
+</style></head>
+<body>
+  <h1>Conectar un dispositivo</h1>
+  <p>OpenMouse quiere acceder a tu mouse o teclado.</p>
+  <ul id="list"></ul>
+  <div class="row">
+    <button onclick="window.hid.pick(null)">Cancelar</button>
+    <button class="primary" id="ok" disabled>Conectar</button>
+  </div>
+<script>
+  const devices = JSON.parse(new URLSearchParams(location.search).get('d') || '[]');
+  const list = document.getElementById('list');
+  const ok = document.getElementById('ok');
+  let chosen = null;
+  devices.forEach((d) => {
+    const li = document.createElement('li');
+    li.innerHTML = '<span></span><small></small>';
+    li.firstChild.textContent = d.name;
+    li.lastChild.textContent = d.vid + ':' + d.pid;
+    li.onclick = () => {
+      document.querySelectorAll('li').forEach((x) => x.classList.remove('sel'));
+      li.classList.add('sel'); chosen = d.id; ok.disabled = false;
+    };
+    li.ondblclick = () => window.hid.pick(d.id);
+    list.appendChild(li);
+  });
+  ok.onclick = () => window.hid.pick(chosen);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.hid.pick(null); });
+</script>
+</body></html>

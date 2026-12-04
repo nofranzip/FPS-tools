@@ -1,0 +1,80 @@
+{
+  "name": "fpsmouse",
+  "productName": "FPSmouse",
+  "version": "1.2.0",
+  "description": "FPSmouse: configuración de mouse y CHEATS (familia FPS tools)",
+  "author": "Nova_323",
+  "homepage": "https://github.com/nofranzip/FPS-tools",
+  "main": "main.js",
+  "license": "AGPL-3.0-or-later",
+  "scripts": {
+    "start": "electron .",
+    "bundle": "esbuild cheats/aimlab.js --bundle --format=iife --minify --target=chrome120 --outfile=cheats/aimlab.bundle.js",
+    "dist": "npm run bundle && electron-builder --win dir portable --x64",
+    "core": "node mouse/build.mjs"
+  },
+  "build": {
+    "appId": "com.nova323.fpsmouse",
+    "productName": "FPSmouse",
+    "copyright": "FPS tools · Nova_323 · basado en OpenMouse (AGPL-3.0)",
+    "files": [
+      "main.js",
+      "winmouse.js",
+      "engine.js",
+      "cheats-main.js",
+      "*-preload.js",
+      "picker.html",
+      "crosshair.html",
+      "crosshair.js",
+      "crosshair-overlay.js",
+      "cheats/**",
+      "!cheats/aimlab.js",
+      "!cheats/vendor/three.module.min.js",
+      "mouse/mouse-core.js",
+      "mouse/mouse-ui.js",
+      "mouse/views.js",
+      "mouse/views.css",
+      "engine/**",
+      "icon.png",
+      "icon.ico",
+      "LICENSE"
+    ],
+    "asarUnpack": [
+      "engine/**"
+    ],
+    "win": {
+      "icon": "icon.ico",
+      "signAndEditExecutable": false,
+      "target": [
+        "dir",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "FPSmouse",
+      "installerIcon": "icon.ico",
+      "uninstallerIcon": "icon.ico",
+      "installerLanguages": [
+        "es_ES"
+      ],
+      "language": "3082",
+      "artifactName": "FPSmouse-Setup-${version}.exe",
+      "license": "LICENSE"
+    },
+    "portable": {
+      "artifactName": "FPSmouse-Portable-${version}.exe"
+    },
+    "afterPack": "build/after-pack.cjs"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8",
+    "esbuild": "^0.24.2",
+    "resedit": "^2.0.3"
+  }
+}
