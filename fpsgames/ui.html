@@ -427,7 +427,7 @@ textarea{width:100%;height:96px;margin-top:10px;background:#0f1012;border:1px so
   <div id="capStatus"></div>
   <div id="optCap"></div>
   <div class="field"><b>Largo de los clips</b><span>Cuánto guarda hacia atrás al apretar el botón de clip.</span>
-    <select data-set="clip_seconds"><option value="15">15 segundos</option><option value="30">30 segundos</option><option value="60">1 minuto</option><option value="120">2 minutos</option><option value="300">5 minutos</option><option value="600">10 minutos</option></select></div>
+    <select data-set="clip_seconds"><option value="15">15 segundos</option><option value="30">30 segundos</option><option value="60">1 minuto</option><option value="120">2 minutos</option><option value="300">5 minutos</option><option value="600">10 minutos</option><option value="900">15 minutos</option><option value="1800">30 minutos</option><option value="3600">1 hora</option><option value="-1">Todo desde que abriste el juego</option></select></div>
   <div class="field"><b>Límite de cada grabación</b><span>Para que no se te llene el disco si se te olvida detenerla.</span>
     <select data-set="rec_max_min"><option value="0">Sin límite</option><option value="5">5 minutos</option><option value="10">10 minutos</option><option value="30">30 minutos</option><option value="60">1 hora</option><option value="120">2 horas</option><option value="240">4 horas</option></select></div>
   <div class="field"><b>Cuadros por segundo del video</b><span>60 se ve más fluido; 30 ocupa menos.</span>
@@ -485,7 +485,7 @@ textarea{width:100%;height:96px;margin-top:10px;background:#0f1012;border:1px so
   <button class="rclip" id="rClip"></button>
   <div class="rnote"><i id="rClipDot"></i><span id="rClipNote"></span></div>
   <div class="rgrid">
-    <label>Largo de los clips<select data-set="clip_seconds"><option value="15">15 segundos</option><option value="30">30 segundos</option><option value="60">1 minuto</option><option value="120">2 minutos</option><option value="300">5 minutos</option><option value="600">10 minutos</option></select></label>
+    <label style="grid-column:1/-1">Largo de los clips<select data-set="clip_seconds"><option value="15">15 segundos</option><option value="30">30 segundos</option><option value="60">1 minuto</option><option value="120">2 minutos</option><option value="300">5 minutos</option><option value="600">10 minutos</option><option value="900">15 minutos</option><option value="1800">30 minutos</option><option value="3600">1 hora</option><option value="-1">Todo desde que abriste el juego</option></select></label>
     <label>Límite de cada grabación<select data-set="rec_max_min"><option value="0">Sin límite</option><option value="5">5 minutos</option><option value="10">10 minutos</option><option value="30">30 minutos</option><option value="60">1 hora</option><option value="120">2 horas</option><option value="240">4 horas</option></select></label>
     <label>Fluidez<select data-set="rec_fps"><option value="30">30 FPS</option><option value="60">60 FPS</option></select></label>
     <label>Aviso en el juego<select data-set="rec_indicator"><option value="true">Mostrar "REC"</option><option value="false">No mostrar</option></select></label>
@@ -742,7 +742,7 @@ $('#folders').onchange=()=>setS({game_folders:$('#folders').value.split('\n').ma
 /* grabación: panel y barra */
 let recState={rec:null,buffer:false,rec_audio:false,disk_gb:null};
 function fmt(sec){const h=Math.floor(sec/3600),m=Math.floor(sec/60)%60,s=sec%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0');}
-function clipLabel(s){return s>=60?`${s/60} min`:`${s} s`;}
+function clipLabel(s){return s<=0?'todo desde que abriste el juego':s>=3600?`${s/3600} h`:s>=60?`${s/60} min`:`${s} s`;}
 function renderRec(){
   const r=recState, on=r.rec!=null;
   $('#recBar').classList.toggle('on',on);
@@ -753,9 +753,13 @@ function renderRec(){
   $('#rBig').className='rbig'+(on?' stop':'');
   $('#rBig').innerHTML=on?'<svg width="18" height="18" viewBox="0 0 24 24" fill="#111"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>Detener y guardar'
                          :'<svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="12" r="7"/></svg>Empezar a grabar';
-  $('#rClip').textContent=`Guardar clip de los últimos ${clipLabel(r.clip_seconds||settings.clip_seconds||30)}`;
+  const cs=r.clip_seconds??settings.clip_seconds??30;
+  $('#rClip').textContent=cs<=0?'Guardar clip de todo desde que abriste el juego':`Guardar clip de los últimos ${clipLabel(cs)}`;
   $('#rClipDot').className=r.buffer?'ok':'';
-  $('#rClipNote').textContent=r.buffer?'Clips activos: se está guardando lo último que pasa en el juego.':
+  const big=cs<=0||cs>=900;
+  $('#rClipNote').textContent=r.buffer?('Clips activos: se está guardando lo último que pasa en el juego.'+
+      (r.buffer_gb!=null?` Ocupa ${r.buffer_gb} GB por ahora.`:'')+(big?' Se libera al cerrar el juego.':'')):
+    big?'Clips largos: ocupan unos 8–10 GB por hora de juego mientras juegas; se borra solo al cerrar el juego.':
     (settings.clips?'Los clips se activan solos cuando abres un juego desde FPSgames.':'Los clips están apagados (actívalos en Ajustes).');
   $('#rDisk').textContent=r.disk_gb!=null?`${r.disk_gb} GB libres en el disco`:'Atajo: Ctrl+Shift+R';
   $('#clipBtn').classList.toggle('buf',!!r.buffer);

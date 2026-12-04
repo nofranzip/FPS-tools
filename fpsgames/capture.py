@@ -325,6 +325,13 @@ class Capture:
             self.notify(f"{reason}Grabación guardada ({mins}:{secs:02d})")
         _beep()
 
+    def buffer_gb(self):
+        """Espacio que ocupan ahora los clips en segundo plano."""
+        try:
+            return round(sum(os.path.getsize(f) for f in glob.glob(os.path.join(self.buf_dir, "buf_*.ts"))) / 1e9, 1)
+        except OSError:
+            return 0
+
     def disk_free_gb(self):
         try:
             return round(shutil.disk_usage(out_dir("rec")).free / 1e9, 1)
@@ -343,13 +350,15 @@ class Capture:
         os.makedirs(self.buf_dir, exist_ok=True)
         fps = int(self.s.get("rec_fps", 60))
         seg = 5
-        wrap = math.ceil(int(self.s.get("clip_seconds", 30)) / seg) + 3
+        secs = int(self.s.get("clip_seconds", 30))
+        # clip_seconds <= 0: guardar todo desde que se abrio el juego (sin reciclar pedazos)
+        wrap = ["-segment_wrap", str(math.ceil(secs / seg) + 3)] if secs > 0 else []
         audio = self.ff.pick_audio(self.s.get("audio_device", "auto"))
         args = self.ff.input_args(fps, audio) + [
             "-force_key_frames", f"expr:gte(t,n_forced*{seg})",
-            "-f", "segment", "-segment_time", str(seg), "-segment_wrap", str(wrap),
+            "-f", "segment", "-segment_time", str(seg), *wrap,
             "-segment_format", "mpegts", "-reset_timestamps", "1",
-            os.path.join(self.buf_dir, "buf_%03d.ts")]
+            os.path.join(self.buf_dir, "buf_%06d.ts")]
         self.buf_proc = self._spawn(args, "clips")
         threading.Thread(target=self._watch_buffer, args=(self.buf_proc, game_name), daemon=True).start()
 
@@ -365,6 +374,8 @@ class Capture:
     def stop_buffer(self):
         p, self.buf_proc = self.buf_proc, None
         _quit(p)
+        if p:                                  # liberar el espacio que ocupaban los clips en segundo plano
+            shutil.rmtree(self.buf_dir, ignore_errors=True)
         self.game_name = None if not self.recording() else self.game_name
 
     def save_clip(self):
@@ -373,8 +384,9 @@ class Capture:
             return False
         segs = sorted(glob.glob(os.path.join(self.buf_dir, "buf_*.ts")), key=os.path.getmtime)
         segs = segs[:-1]                     # el ultimo todavia se esta escribiendo
-        need = math.ceil(int(self.s.get("clip_seconds", 30)) / 5)
-        segs = segs[-need:]
+        secs = int(self.s.get("clip_seconds", 30))
+        if secs > 0:
+            segs = segs[-math.ceil(secs / 5):]
         if not segs:
             self.notify("Espera unos segundos y vuelve a intentar.")
             return False
@@ -387,7 +399,9 @@ class Capture:
                         "-i", lst, "-c", "copy", "-movflags", "+faststart", out],
                        creationflags=NO_WINDOW, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         ok = os.path.isfile(out)
-        self.notify(f"Clip guardado (últimos {len(segs) * 5} s)" if ok else "No se pudo guardar el clip")
+        dur = len(segs) * 5
+        txt = f"{dur // 60} min {dur % 60:02d} s" if dur >= 60 else f"{dur} s"
+        self.notify(f"Clip guardado (últimos {txt})" if ok else "No se pudo guardar el clip")
         _beep()
         return ok
 

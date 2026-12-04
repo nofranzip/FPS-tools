@@ -44,3 +44,18 @@ print("archivos:", [(os.path.basename(f), os.path.getsize(f)) for f in files])
 if not any(f.endswith(".mp4") and os.path.getsize(f) > 10000 for f in files):
     sys.exit("FALLO: no quedó el video")
 print("GRABACION OK")
+
+# ---- clips: "todo desde que abriste el juego"
+Cfg.data["settings"]["clip_seconds"] = -1
+msgs.clear()
+cap.start_buffer("Prueba")
+time.sleep(17)
+print("clips activos:", cap.buffering(), "| ocupan:", cap.buffer_gb(), "GB")
+cap.save_clip()
+time.sleep(3)
+cap.stop_buffer()
+clips = glob.glob(os.path.join(os.environ["FPSGAMES_OUT"], "Clips", "*.mp4"))
+print("avisos clips:", msgs, "| archivos:", [(os.path.basename(f), os.path.getsize(f)) for f in clips])
+if not clips or os.path.isdir(cap.buf_dir):
+    sys.exit("FALLO: clip sin limite")
+print("CLIPS OK")

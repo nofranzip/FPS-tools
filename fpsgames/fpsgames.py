@@ -45,7 +45,7 @@ if IS_WIN:
     import winreg
 
 APP_NAME = "FPSgames"
-VERSION = "1.4.0"
+VERSION = "1.4.1"
 BASE_DIR = getattr(sys, "_MEIPASS", None) or os.path.dirname(os.path.abspath(__file__))
 if IS_WIN:
     DATA_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "FPSgames")
@@ -906,6 +906,7 @@ class App:
                 "rec": self.cap.rec_seconds(), "rec_audio": self.cap.rec_audio,
                 "clip_seconds": self.settings.get("clip_seconds", 30), "rec_max_min": self.settings.get("rec_max_min", 0),
                 "disk_gb": self.cap.disk_free_gb() if self.cap.recording() else None,
+                "buffer_gb": self.cap.buffer_gb() if self.cap.buffering() else None,
                 "buffer": self.cap.buffering(), "perf": self.ov.show_perf,
                 "music": self.settings.get("music_mode"), "stream": self.settings.get("stream_mode"),
                 "now": {"title": np.get("title"), "artist": np.get("artist"), "playing": np.get("playing"),
