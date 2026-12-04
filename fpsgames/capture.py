@@ -163,10 +163,31 @@ class Capture:
             return False
         return True
 
-    def _spawn(self, args):
-        return subprocess.Popen([self.ff.path, "-hide_banner", "-loglevel", "error", "-y", *args],
-                                stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                creationflags=NO_WINDOW)
+    def _spawn(self, args, tag="grabacion"):
+        """Lanza FFmpeg dejando sus errores en un registro (para saber que paso si falla)."""
+        log_dir = os.path.join(out_root(), ".registros")
+        os.makedirs(log_dir, exist_ok=True)
+        log = open(os.path.join(log_dir, f"ffmpeg-{tag}.log"), "w", encoding="utf-8", errors="ignore")
+        p = subprocess.Popen([self.ff.path, "-hide_banner", "-loglevel", "error", "-y", *args],
+                             stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=log,
+                             creationflags=NO_WINDOW)
+        p._log_path = log.name
+        return p
+
+    def last_error(self, tag="grabacion"):
+        try:
+            with open(os.path.join(out_root(), ".registros", f"ffmpeg-{tag}.log"), encoding="utf-8", errors="ignore") as f:
+                return f.read()[-600:].strip()
+        except OSError:
+            return ""
+
+    def _fallback_gdi(self, tag):
+        """La captura rapida (ddagrab) no funciono en este PC: usar la clasica de Windows desde ahora."""
+        if self.ff.ddagrab:
+            print(f"[captura] ddagrab fallo ({tag}): {self.last_error(tag)[-300:]!r}; se usa gdigrab", flush=True)
+            self.ff.ddagrab = False
+            return True
+        return False
 
     # ---- captura de pantalla
     def screenshot(self):
@@ -213,7 +234,8 @@ class Capture:
             name = f"{safe_name(self.game_name)}_{stamp()}"
             # se graba en MKV (si algo se corta, el video igual sirve) y al terminar se pasa a MP4
             self.rec_file = os.path.join(out_dir("rec"), name + ".mkv")
-            self.rec_proc = self._spawn(self.ff.input_args(fps, audio) + [self.rec_file])
+            self.rec_args = self.ff.input_args(fps, audio) + [self.rec_file]
+            self.rec_proc = self._spawn(self.rec_args)
             self.rec_start = time.time()
             self.rec_audio = bool(audio)
             threading.Thread(target=self._watch_record, args=(self.rec_proc,), daemon=True).start()
@@ -224,6 +246,13 @@ class Capture:
     def _watch_record(self, proc):
         """Corta sola al llegar al limite y avisa si FFmpeg se detuvo por su cuenta."""
         while proc is self.rec_proc:
+            if proc.poll() is not None and time.time() - self.rec_start < 5 and self._fallback_gdi("grabacion"):
+                fps = int(self.s.get("rec_fps", 60))
+                audio = self.ff.pick_audio(self.s.get("audio_device", "auto"))
+                self.rec_args = self.ff.input_args(fps, audio) + [self.rec_file]
+                proc = self.rec_proc = self._spawn(self.rec_args)
+                self.rec_start = time.time()
+                continue
             if proc.poll() is not None:
                 self.rec_proc = None
                 self._finish(self.rec_file, time.time() - self.rec_start, cut=True)
@@ -290,7 +319,17 @@ class Capture:
             "-f", "segment", "-segment_time", str(seg), "-segment_wrap", str(wrap),
             "-segment_format", "mpegts", "-reset_timestamps", "1",
             os.path.join(self.buf_dir, "buf_%03d.ts")]
-        self.buf_proc = self._spawn(args)
+        self.buf_proc = self._spawn(args, "clips")
+        threading.Thread(target=self._watch_buffer, args=(self.buf_proc, game_name), daemon=True).start()
+
+    def _watch_buffer(self, proc, game_name):
+        time.sleep(5)
+        if proc is self.buf_proc and proc.poll() is not None:
+            self.buf_proc = None
+            if self._fallback_gdi("clips"):
+                self.start_buffer(game_name)
+            else:
+                self.notify("Los clips no pudieron arrancar (revisa Ajustes › Capturas)")
 
     def stop_buffer(self):
         p, self.buf_proc = self.buf_proc, None

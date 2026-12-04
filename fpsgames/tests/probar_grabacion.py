@@ -31,6 +31,7 @@ for _ in range(30):
     time.sleep(1)
 files = glob.glob(os.path.join(os.environ["FPSGAMES_OUT"], "Grabaciones", "*"))
 print("avisos:", msgs)
+print("ddagrab despues:", cap.ff.ddagrab, "| error ffmpeg:", cap.last_error()[-400:])
 print("archivos:", [(os.path.basename(f), os.path.getsize(f)) for f in files])
 if not any(f.endswith(".mp4") and os.path.getsize(f) > 10000 for f in files):
     sys.exit("FALLO: no quedó el video")
