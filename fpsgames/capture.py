@@ -503,12 +503,21 @@ class FpsMeter:
             return
         self.downloading = True
         try:
-            req = urllib.request.Request(self.RELEASES, headers={"User-Agent": "FPSgames"})
-            rel = json.load(urllib.request.urlopen(req, timeout=20))
-            asset = next(a for a in rel["assets"] if re.fullmatch(r"PresentMon-[\d.]+-x64\.exe", a["name"]))
+            url = None
+            try:
+                req = urllib.request.Request(self.RELEASES, headers={"User-Agent": "FPSgames"})
+                rel = json.load(urllib.request.urlopen(req, timeout=20))
+                url = next(a["browser_download_url"] for a in rel["assets"]
+                           if re.fullmatch(r"PresentMon-[\d.]+-x64\.exe", a["name"]))
+            except Exception:
+                # respaldo sin la API de GitHub: la pagina "latest" redirige a la ultima etiqueta
+                req = urllib.request.Request("https://github.com/GameTechDev/PresentMon/releases/latest",
+                                             headers={"User-Agent": "FPSgames"})
+                tag = urllib.request.urlopen(req, timeout=20).geturl().rstrip("/").split("/")[-1]
+                url = f"https://github.com/GameTechDev/PresentMon/releases/download/{tag}/PresentMon-{tag.lstrip('v')}-x64.exe"
             os.makedirs(self.tools_dir, exist_ok=True)
             tmp = self.exe + ".part"
-            urllib.request.urlretrieve(asset["browser_download_url"], tmp)
+            urllib.request.urlretrieve(url, tmp)
             os.replace(tmp, self.exe)
             self.notify("Contador de FPS listo")
         except Exception:

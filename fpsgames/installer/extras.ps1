@@ -68,12 +68,23 @@ if ($Only -in "all", "presentmon") {
     if (Test-Path $pm) { Log "PresentMon ya estaba" }
     else {
       Log "Descargando PresentMon..."
-      $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/GameTechDev/PresentMon/releases/latest" -Headers $UA
-      $asset = $rel.assets | Where-Object { $_.name -match '^PresentMon-[\d.]+-x64\.exe$' } | Select-Object -First 1
-      if (-not $asset) { throw "no encontre el exe de PresentMon en la ultima version" }
       New-Item -ItemType Directory -Force -Path (Split-Path $pm) | Out-Null
-      Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $pm -UseBasicParsing -Headers $UA
-      Log "PresentMon $($rel.tag_name) instalado"
+      $url = $null; $tag = $null
+      try {
+        $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/GameTechDev/PresentMon/releases/latest" -Headers $UA
+        $asset = $rel.assets | Where-Object { $_.name -match '^PresentMon-[\d.]+-x64\.exe$' } | Select-Object -First 1
+        if ($asset) { $url = $asset.browser_download_url; $tag = $rel.tag_name }
+      } catch { Log "La API de GitHub no respondio ($_); se usa la pagina de la ultima version" }
+      if (-not $url) {
+        # respaldo sin API: la pagina "latest" redirige a la etiqueta de la ultima version (v2.3.0 -> PresentMon-2.3.0-x64.exe)
+        $r = Invoke-WebRequest -Uri "https://github.com/GameTechDev/PresentMon/releases/latest" -UseBasicParsing -Headers $UA
+        $final = if ($r.BaseResponse.ResponseUri) { $r.BaseResponse.ResponseUri.AbsoluteUri } else { $r.BaseResponse.RequestMessage.RequestUri.AbsoluteUri }
+        $tag = ($final -split "/")[-1]
+        $ver = $tag.TrimStart("v")
+        $url = "https://github.com/GameTechDev/PresentMon/releases/download/$tag/PresentMon-$ver-x64.exe"
+      }
+      Invoke-WebRequest -Uri $url -OutFile $pm -UseBasicParsing -Headers $UA
+      Log "PresentMon $tag instalado"
     }
   } catch { Log "No se pudo descargar PresentMon: $_  (FPSgames lo intenta de nuevo al abrir un juego)" }
 }
