@@ -76,7 +76,7 @@ def steam_images(appid):
 
 
 def steam_details(appid):
-    d = _get(f"https://store.steampowered.com/api/appdetails?appids={appid}&filters=basic&l=spanish", as_json=True)
+    d = _get(f"https://store.steampowered.com/api/appdetails?appids={appid}&filters=basic,genres&l=english", as_json=True)
     try:
         info = d[str(appid)]
         if info.get("success"):
@@ -84,6 +84,19 @@ def steam_details(appid):
     except (TypeError, KeyError):
         pass
     return None
+
+
+SOFTWARE_GENRES = {"animation & modeling", "design & illustration", "utilities", "video production",
+                   "audio production", "photo editing", "software training", "web publishing", "education",
+                   "accounting", "game development", "movie", "documentary"}
+
+
+def is_software(det):
+    """Steam a veces marca programas (Krita, OBS, Wallpaper Engine) como 'game': se mira el genero."""
+    if det.get("type") in ("application", "tool", "video", "music", "advertising", "series", "episode"):
+        return True
+    genres = {g.get("description", "").lower() for g in det.get("genres", [])}
+    return bool(genres) and genres <= SOFTWARE_GENRES
 
 
 def steam_search(name):
@@ -239,8 +252,7 @@ class Covers:
             if g.get("source") == "steam":
                 det = steam_details(appid)
                 if det:
-                    t = det.get("type")
-                    st["type"] = "app" if t in ("application", "tool", "video", "music", "advertising") else "game"
+                    st["type"] = "app" if is_software(det) else "game"
                     if not cover and not has_local and det.get("header_image"):
                         b = _get(det["header_image"])
                         cover = b if _is_image(b) else None

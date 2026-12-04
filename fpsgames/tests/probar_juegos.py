@@ -29,7 +29,11 @@ print("Fortnite (Wikipedia):", bool(w))
 if not w:
     fails.append("Fortnite")
 d = covers.steam_details(280680)                          # Krita: es un programa
-print("Krita en Steam es:", d and d.get("type"))
+print("Krita en Steam:", d and d.get("type"), [g["description"] for g in (d or {}).get("genres", [])], "-> programa:", d and covers.is_software(d))
+d2 = covers.steam_details(230410)
+print("Warframe es programa:", d2 and covers.is_software(d2))
+if d2 and covers.is_software(d2):
+    fails.append("Warframe marcado como programa")
 
 cv = covers.Covers(tempfile.mkdtemp())
 cv.request([{"id": "steam:230410", "name": "Warframe", "source": "steam"},
