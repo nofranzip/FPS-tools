@@ -95,7 +95,7 @@ def is_software(det):
     """Steam a veces marca programas (Krita, OBS, Wallpaper Engine) como 'game': se mira el genero."""
     if det.get("type") in ("application", "tool", "video", "music", "advertising", "series", "episode"):
         return True
-    genres = {g.get("description", "").lower() for g in det.get("genres", [])}
+    genres = {g.get("description", "").lower() for g in det.get("genres", [])} - {"indie", "free to play", "early access"}
     return bool(genres) and genres <= SOFTWARE_GENRES
 
 
