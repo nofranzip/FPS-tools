@@ -157,7 +157,7 @@ class FFmpeg:
             a += ["-f", "gdigrab", "-framerate", str(fps), "-draw_mouse", "1", "-i", "desktop"]
             vf = ["scale=trunc(iw/2)*2:trunc(ih/2)*2", f"format={pix}"]
         if audio and audio[0] == "pipe":
-            a += ["-f", "s16le", "-ar", "48000", "-ac", "2", "-thread_queue_size", "4096", "-i", "pipe:0"]
+            a += ["-f", "s16le", "-ar", "48000", "-ac", "2", "-i", "pipe:0"]
         elif audio:
             a += ["-f", "dshow", "-i", f"audio={audio[1]}"]
         a += ["-map", "0:v"] + (["-map", "1:a", "-c:a", "aac", "-b:a", "160k"] if audio else [])
