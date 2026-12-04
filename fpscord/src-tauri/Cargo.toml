@@ -1,6 +1,6 @@
 [package]
 name = "FPSCord"
-version = "0.1.0"
+version = "0.1.1"
 description = "FPSCord: cliente de Discord liviano de FPS tools, basado en Dorion"
 authors = ["nofranzip", "SpikeHD (Dorion)"]
 license = "GPL-3.0"

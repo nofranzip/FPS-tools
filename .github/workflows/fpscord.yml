@@ -100,6 +100,14 @@ jobs:
             fpscord/dist/captura.png
             fpscord/dist/ram.txt
 
+      - name: Subir captura (pre-release aparte, el actualizador la ignora)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp dist/captura.png "dist/captura-${{ steps.v.outputs.version }}.png"
+          gh release view fpscord-capturas >/dev/null 2>&1 || gh release create fpscord-capturas --prerelease --title "FPSCord capturas (CI)" --notes "Capturas que saca el CI al abrir FPSCord."
+          gh release upload fpscord-capturas "dist/captura-${{ steps.v.outputs.version }}.png" dist/ram.txt --clobber
+
       - name: Publicar release
         env:
           GH_TOKEN: ${{ github.token }}

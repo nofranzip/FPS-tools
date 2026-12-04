@@ -35,3 +35,141 @@ body,
   height: 100vh !important;
   overscroll-behavior: none !important;
 }
+
+/* =========================================================
+ * Tema FPS (FPSCord). Sigue siendo Discord, con los colores
+ * de FPS tools: grafito oscuro + azul FPSCord, esquinas
+ * más redondas y detalles azules.
+ * ========================================================= */
+:root,
+html.theme-dark,
+html .theme-dark,
+html.theme-darker,
+html .theme-darker,
+html.theme-midnight,
+html .theme-midnight {
+  --fps-azul: #3fa9f5;
+  --fps-azul-claro: #6cc0ff;
+  --fps-azul-oscuro: #2a86cc;
+  --fps-azul-suave: rgba(63, 169, 245, 0.14);
+}
+
+html.theme-dark,
+html .theme-dark,
+html.theme-darker,
+html .theme-darker,
+html.theme-midnight,
+html .theme-midnight {
+  /* fondos (nuevo Discord) */
+  --background-base-lowest: #121317 !important;
+  --background-base-lower: #17181d !important;
+  --background-base-low: #1c1d22 !important;
+  --background-surface-high: #22242a !important;
+  --background-surface-higher: #282a31 !important;
+  --background-surface-highest: #2e3038 !important;
+  --chat-background-default: #1c1d22 !important;
+  --bg-base-primary: #1c1d22 !important;
+  --bg-base-secondary: #17181d !important;
+  --bg-base-tertiary: #121317 !important;
+  --bg-surface-raised: #22242a !important;
+  --bg-surface-overlay: #22242a !important;
+  /* fondos (Discord anterior) */
+  --background-primary: #1c1d22 !important;
+  --background-secondary: #17181d !important;
+  --background-secondary-alt: #15161a !important;
+  --background-tertiary: #121317 !important;
+  --background-floating: #22242a !important;
+  --background-nested-floating: #22242a !important;
+  --channeltextarea-background: #23252b !important;
+  --modal-background: #1c1d22 !important;
+  --modal-footer-background: #17181d !important;
+  --background-modifier-hover: rgba(236, 238, 241, 0.05) !important;
+  --background-modifier-selected: var(--fps-azul-suave) !important;
+  --background-modifier-active: rgba(63, 169, 245, 0.2) !important;
+  --border-subtle: rgba(236, 238, 241, 0.06) !important;
+  --border-faint: rgba(236, 238, 241, 0.04) !important;
+  /* texto */
+  --text-normal: #e6e8ec !important;
+  --text-default: #e6e8ec !important;
+  --header-primary: #f4f5f7 !important;
+  --text-muted: #8f96a3 !important;
+  --channels-default: #9aa1ad !important;
+  --interactive-normal: #b4bac4 !important;
+  --interactive-hover: #eceef1 !important;
+  --interactive-active: #ffffff !important;
+}
+
+/* azul en botones, enlaces, menciones y selección (cualquier tema) */
+html,
+html .theme-dark,
+html .theme-light,
+html .theme-darker,
+html .theme-midnight {
+  --brand-500: #3fa9f5 !important;
+  --brand-560: #2f95e0 !important;
+  --brand-600: #2a86cc !important;
+  --brand-experiment: #3fa9f5 !important;
+  --brand-experiment-560: #2f95e0 !important;
+  --brand-experiment-600: #2a86cc !important;
+  --button-filled-brand-background: #3fa9f5 !important;
+  --button-filled-brand-background-hover: #2f95e0 !important;
+  --button-filled-brand-background-active: #2a86cc !important;
+  --control-brand-foreground: #3fa9f5 !important;
+  --control-brand-foreground-new: #3fa9f5 !important;
+  --text-link: #5cb8ff !important;
+  --mention-foreground: #8fd0ff !important;
+  --mention-background: rgba(63, 169, 245, 0.22) !important;
+  --info-help-foreground: #6cc0ff !important;
+}
+
+/* menciones a ti: barra azul en vez de amarilla */
+div[class*="mentioned_"] {
+  background-color: rgba(63, 169, 245, 0.08) !important;
+}
+div[class*="mentioned_"]::before {
+  background-color: var(--fps-azul) !important;
+}
+
+/* canal seleccionado: fondo azul suave y barrita azul a la izquierda */
+li[class*="containerDefault_"] div[class*="modeSelected_"],
+div[class*="modeSelected_"] {
+  background-color: var(--fps-azul-suave) !important;
+  border-radius: 8px !important;
+  box-shadow: inset 3px 0 0 var(--fps-azul);
+}
+
+/* caja para escribir: más redonda y con borde azul al escribir */
+div[class*="channelTextArea_"] > div[class*="scrollableContainer_"],
+form div[class*="channelTextArea_"] {
+  border-radius: 14px !important;
+}
+form div[class*="channelTextArea_"]:focus-within {
+  box-shadow: 0 0 0 1px rgba(63, 169, 245, 0.45);
+}
+
+/* ventanas y menús con esquinas más redondas */
+div[class*="menu_"],
+div[class*="root_"][role="dialog"],
+div[class*="userPopoutOuter_"] {
+  border-radius: 12px !important;
+}
+
+/* botones azules un poco más redondos */
+button[class*="colorBrand_"],
+button[class*="lookFilled_"][class*="colorBrand_"] {
+  border-radius: 8px !important;
+}
+
+/* barras de desplazamiento finas */
+::-webkit-scrollbar-thumb {
+  background-color: rgba(143, 150, 163, 0.35) !important;
+  border-radius: 8px !important;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--fps-azul) !important;
+}
+
+/* texto seleccionado */
+::selection {
+  background: rgba(63, 169, 245, 0.35);
+}

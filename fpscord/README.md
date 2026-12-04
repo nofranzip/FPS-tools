@@ -15,6 +15,7 @@ En [Releases](../../../releases), busca la última `fpscord-v…`:
 
 ## Qué trae (versión 0.1)
 
+- **Tema FPS**: el mismo Discord, pero con fondos grafito, azul FPSCord en botones, enlaces y menciones, canal seleccionado con barrita azul, caja de texto y menús más redondos y scroll fino.
 - Discord completo: chat, llamadas, video y compartir pantalla.
 - Push-to-talk y atajos globales, "Jugando a…" (Rich Presence) y modo stream, heredados de Dorion.
 - Bandeja del sistema, inicio con Windows y temas.
@@ -25,7 +26,6 @@ En [Releases](../../../releases), busca la última `fpscord-v…`:
 
 - Modo juego: baja el consumo cuando detecta un juego abierto.
 - Conexión con FPSgames.
-- Tema FPS para la interfaz de Discord.
 
 ## Armarlo uno mismo
 
