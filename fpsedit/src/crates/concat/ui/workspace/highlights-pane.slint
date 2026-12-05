@@ -29,6 +29,8 @@ export global FpsHighlights {
     in-out property <[HighlightRow]> results;
     /// Asked for from the launch screen: the workspace opens on this panel.
     in-out property <bool> open-pending;
+    /// Up as its own window over the launch screen, with no project yet.
+    in-out property <bool> start-dialog;
     in-out property <int> open-token;
     callback start();
     callback import-one(index: int);
@@ -236,7 +238,13 @@ export component HighlightsPane inherits Rectangle {
                             }
                             add := TouchArea {
                                 mouse-cursor: pointer;
-                                clicked => { FpsHighlights.import-one(index); }
+                                clicked => {
+                                    if (FpsHighlights.start-dialog) {
+                                        FpsHighlights.open-pending = true;
+                                        FpsHighlights.start-dialog = false;
+                                    }
+                                    FpsHighlights.import-one(index);
+                                }
                             }
                         }
                     }
@@ -248,9 +256,15 @@ export component HighlightsPane inherits Rectangle {
             spacing: 8px;
             Button {
                 horizontal-stretch: 1;
-                label: "Agregar todos";
+                label: FpsHighlights.start-dialog ? "Crear proyecto con los clips" : "Agregar todos";
                 primary: true;
-                clicked => { FpsHighlights.import-all(); }
+                clicked => {
+                    if (FpsHighlights.start-dialog) {
+                        FpsHighlights.open-pending = true;
+                        FpsHighlights.start-dialog = false;
+                    }
+                    FpsHighlights.import-all();
+                }
             }
             Button {
                 horizontal-stretch: 1;

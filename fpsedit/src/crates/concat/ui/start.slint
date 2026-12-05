@@ -1757,11 +1757,7 @@ component WideHome inherits Rectangle {
                         title: "Clips de directo";
                         note: "Twitch o YouTube, en clips";
                         enabled: !root.busy;
-                        clicked => {
-                            FpsHighlights.open-pending = true;
-                            FpsHighlights.open-token += 1;
-                            root.compose();
-                        }
+                        clicked => { FpsHighlights.start-dialog = true; }
                     }
 
                     if root.capcut: CreateTile {

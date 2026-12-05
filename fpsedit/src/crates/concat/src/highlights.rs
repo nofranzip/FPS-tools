@@ -35,6 +35,9 @@ fn import(paths: Vec<PathBuf>) {
     crate::host::on_ui(move |studio, _, _| {
         if studio.session.is_some() {
             studio.handle(Msg::Media(MediaMsg::Import(paths)));
+        } else {
+            // From the launch screen: a project made of them.
+            studio.handle(Msg::Start(crate::panes::start::StartMsg::QuickCreate(paths)));
         }
     });
 }

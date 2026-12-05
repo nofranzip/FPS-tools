@@ -62,6 +62,9 @@ pub enum StartMsg {
     /// Files or folders dropped on the launch screen: a project folder
     /// opens, and anything else starts a new project to go into.
     Dropped(Vec<PathBuf>),
+    /// FPSedit: a project made at once, with no sheet, of the clips
+    /// "Clips de directo" cut: 1080p, 30 fps, beside the others.
+    QuickCreate(Vec<PathBuf>),
 }
 
 /// The projects in the order they were last opened, newest first.
@@ -384,6 +387,30 @@ impl StartPane {
                 }
             }
             StartMsg::Dropped(paths) => self.dropped_on(paths, studio),
+            StartMsg::QuickCreate(paths) => {
+                let base = "Clips de directo";
+                let folder = std::path::Path::new(&self.location);
+                let mut name = base.to_owned();
+                let mut n = 2;
+                while folder.join(&name).exists() {
+                    name = format!("{base} {n}");
+                    n += 1;
+                }
+                self.name = name;
+                let defaults = StartPane::default();
+                self.aspect = defaults.aspect;
+                self.size = defaults.size;
+                // 30 fps, what a stream is.
+                self.rate = 6;
+                self.custom_size = defaults.custom_size;
+                self.custom_rate = defaults.custom_rate;
+                self.dropped = paths;
+                self.create(studio);
+                if !self.error.is_empty() {
+                    // The sheet shows what went wrong, as it would have.
+                    self.composing = true;
+                }
+            }
         }
     }
 

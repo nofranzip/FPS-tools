@@ -9,6 +9,8 @@
 // it. The files live with the title painter (concat-text/fonts), which
 // embeds the same five so a title is set in the face the interface is.
 // Licensed under the SIL Open Font License; see LICENSE-HankenGrotesk.txt.
+import { Modal } from "primitives/modal.slint";
+import { Glyph } from "icons.slint";
 import { I18n } from "i18n.slint";
 import "../../concat-text/fonts/HankenGrotesk-Regular.ttf";
 import "../../concat-text/fonts/HankenGrotesk-Medium.ttf";
@@ -86,7 +88,7 @@ import { MotionPose, MotionTile, MotionTiles } from "inspector/motion-picker.sli
 import { Workspace } from "workspace/workspace.slint";
 import { FpsWorkspace } from "workspace/fps-layout.slint";
 import { FpsAssistant, ChatTurnData } from "workspace/assistant-pane.slint";
-import { FpsHighlights, HighlightRow } from "workspace/highlights-pane.slint";
+import { FpsHighlights, HighlightRow, HighlightsPane } from "workspace/highlights-pane.slint";
 import {
     Backdrop,
     BackdropData,
@@ -963,6 +965,25 @@ export component App inherits Window {
     // sheet the launch screen can put up, and never at the same time — the
     // scrim keeps the rail from being pressed — so the order between the two
     // decides nothing and this one reads first because it comes first.
+    // FPSedit: "Clips de directo" from the launch screen, before any
+    // project: the link in, the clips found, then a project made of them.
+    Modal {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        open: FpsHighlights.start-dialog;
+        title: "Clips de directo";
+        glyph: Glyph.film;
+        dismissable: !FpsHighlights.busy;
+        surface-width: 600px;
+        surface-height: Math.min(680px, root.height - 80px);
+        closed => { FpsHighlights.start-dialog = false; }
+        HighlightsPane {
+            vertical-stretch: 1;
+        }
+    }
+
     NewProjectDialog {
         fill: root.sheets-fill;
         inset-top: root.safe-area-insets.top;
