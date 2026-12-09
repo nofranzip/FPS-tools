@@ -107,5 +107,11 @@ jobs:
               gh release create "$TAG" $FILES --target "$GITHUB_SHA" --title "FPSgames $V" --notes "$NOTES"
             fi
           done
+          # captura del primer arranque en el runner, para la vista previa (aparte, no en la release del instalador)
+          if [ -f dist/captura.png ]; then
+            gh release view fpsgames-capturas >/dev/null 2>&1 || gh release create fpsgames-capturas --prerelease --title "FPSgames: capturas de CI" --notes "Capturas automaticas, no es una version."
+            cp dist/captura.png "dist/captura-$V.png"
+            gh release upload fpsgames-capturas "dist/captura-$V.png" --clobber
+          fi
           # fpsgames-latest sigue al commit nuevo
           git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$GITHUB_SHA:refs/tags/fpsgames-latest" || true
