@@ -1,0 +1,20 @@
+{
+  "An update is ready: restart to install it": "Обновление готово: перезапустите приложение для установки",
+  "Download new versions in the background. They are checked against FPSgames's signing key and install when you quit FPSgames.": "Загружать новые версии в фоне (проверяются цифровой подписью и устанавливаются при закрытии FPSgames).",
+  "FPSgames {version} is ready to install": "FPSgames {version} готов к установке",
+  "It installs when you quit FPSgames.": "Установится при выходе из FPSgames.",
+  "Only a copy installed with FPSgames's setup or unpacked from its portable zip updates itself.": "Автообновление доступно только для версий, установленных через установщик или распакованных из портативного архива.",
+  "Restart to install it now, or it installs when you quit FPSgames.": "Перезапустите сейчас для установки или дождитесь закрытия FPSgames.",
+  "Restart to install it now, or it installs when you quit.": "Перезапустите сейчас для установки или дождитесь выхода из приложения.",
+  "The update could not be unpacked: {error}": "Не удалось распаковать обновление: {error}",
+  "The update has a file outside its folder: {name}": "В обновлении обнаружен файл за пределами каталога: {name}",
+  "The update has a link or an encrypted file: {name}": "В обновлении обнаружена ссылка или зашифрованный файл: {name}",
+  "The update has no {program}": "В обновлении отсутствует {program}",
+  "The update installs as FPSgames restarts": "Обновление установится при перезапуске FPSgames",
+  "They install when you quit FPSgames": "Устанавливаются при закрытии FPSgames",
+  "This copy's folder ({dir}) is not writable: download new versions by hand.": "Папка программы ({dir}) недоступна для записи — загружайте обновления вручную.",
+  "This release has no Windows setup": "В этом выпуске отсутствует установщик для Windows",
+  "This release has no portable zip": "В этом выпуске отсутствует портативный ZIP-архив",
+  "{why}: restart later, or it installs when you quit FPSgames.": "{why}: перезапустите позже или закройте FPSgames для установки.",
+  "{why}: restart later, or it installs when you quit.": "{why}: перезапустите позже или закройте приложение для установки."
+}

@@ -1,0 +1,89 @@
+# Third-party notices
+
+Heronite is licensed under the [GNU General Public License v3.0](LICENSE). It includes or is derived from the third-party work listed below. The full license texts are in [`licenses/`](licenses/).
+
+## Heroic Games Launcher
+
+- **Project:** [Heroic Games Launcher](https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher)
+- **Copyright:** the Heroic Games Launcher contributors
+- **License:** GPL-3.0 ([`LICENSE`](LICENSE))
+- **Used in Heronite:** parts of the code are ported from Heroic. This includes the Epic Games integration through legendary, the Wine Manager, game settings, Steam shortcuts, and the data formats Heronite reads and writes.
+
+## BatteryHub
+
+- **Project:** [BatteryHub](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor) (formerly Wireless Battery)
+- **Copyright:** the BatteryHub contributors
+- **License:** GPL-3.0 ([`LICENSE`](LICENSE))
+- **Used in Heronite:** the controller battery drivers in `crates/platform/src/pad_battery/` are ported from its `src/drivers/`. Each driver names the protocol references it was ported with.
+
+## Fonts
+
+| Font | Files | Copyright | License |
+|---|---|---|---|
+| [Cabin](https://github.com/impallari/Cabin) | `app/assets/fonts/Cabin-400.ttf`, `Cabin-600.ttf` | Copyright 2018 The Cabin Project Authors | SIL Open Font License 1.1 ([`licenses/OFL-1.1.txt`](licenses/OFL-1.1.txt)) |
+| [Rubik](https://github.com/googlefonts/rubik) | `app/assets/fonts/Rubik-400.ttf`, `Rubik-600.ttf` | Copyright 2015 The Rubik Project Authors | SIL Open Font License 1.1 ([`licenses/OFL-1.1.txt`](licenses/OFL-1.1.txt)) |
+| [Noto Sans Mono](https://github.com/notofonts/latin-greek-cyrillic) | `app/assets/fonts/NotoSansMono-400.ttf`, `NotoSansMono-600.ttf` (subset to Latin, Greek, Cyrillic and common symbols) | Copyright 2022 The Noto Project Authors | SIL Open Font License 1.1 ([`licenses/OFL-1.1.txt`](licenses/OFL-1.1.txt)) |
+
+## Icons
+
+| Icons | Files | Copyright | License |
+|---|---|---|---|
+| [Material Icons](https://github.com/google/material-design-icons), through [`@mui/icons-material`](https://github.com/mui/material-ui/tree/master/packages/mui-icons-material) | every `app/assets/icons/*.svg` with a `0 0 24 24` view box, except `brand-*`, and `moon`, `sun`, `sunrise`, `sunset`, and `emu-*` (the emulators' icons), which were drawn for Heronite (as were `play-circle`, `install-circle`, and `stop-circle`) | Google LLC (icons); Copyright (c) 2014 Call-Em-All (package) | Apache License 2.0 ([`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt)); MIT ([`licenses/MIT-mui-icons-material.txt`](licenses/MIT-mui-icons-material.txt)) |
+| [Font Awesome Free](https://fontawesome.com) 6 | `app/assets/icons/fa-*.svg` | Copyright (c) 2024 Fonticons, Inc. | CC BY 4.0 ([`licenses/FontAwesome-Free.txt`](licenses/FontAwesome-Free.txt)) |
+| [Simple Icons](https://simpleicons.org) 16.36.0 | `app/assets/icons/brand-*.svg` (the logos of the stores, of the sites the Links section opens, Dolphin and RetroArch, path data unchanged) | the Simple Icons contributors; the logos are trademarks of their owners | CC0 1.0 ([`licenses/CC0-1.0-simple-icons.txt`](licenses/CC0-1.0-simple-icons.txt)) |
+
+## Illustrations
+
+| Illustration | Files | Copyright | License |
+|---|---|---|---|
+| [Xbox Series](https://zacksly.itch.io/xbox-series-button-icons-and-controls), [PS5](https://zacksly.itch.io/ps5-button-icons-and-controls) and [Switch](https://zacksly.itch.io/switch-button-icons-and-controls) Button Icons and Controls | the controllers drawn in Settings → Controller (`app/src/pages/settings/controls/pad/model.rs`: Xbox Series, DualSense, Switch Pro Controller): the outlines of their bodies, shoulder buttons, d-pads, sticks and buttons, without the makers' logos, with triggers added and recoloured | Zacksly | CC BY 3.0 ([`licenses/CC-BY-3.0-Zacksly.txt`](licenses/CC-BY-3.0-Zacksly.txt)) |
+
+## Sounds
+
+| Sounds | Files | Copyright | License |
+|---|---|---|---|
+| [UI Utility Pack Vol 1](https://opengameart.org/content/jc-sounds-ui-utility-pack-vol-1) | console mode's navigation sounds (`app/assets/sounds/console/*.wav`, made by `scripts/console-sounds.py`): sets 1 and 11 of the pack, mixed to mono, resampled, cut, faded, low-passed and levelled | JC Sounds | CC BY 4.0 ([`licenses/CC-BY-4.0-JC-Sounds.txt`](licenses/CC-BY-4.0-JC-Sounds.txt)) |
+
+## Libraries in the AppImage
+
+The AppImage carries these libraries in `usr/lib` because not every system has them (`scripts/appimage.sh`). libxkbcommon is built unchanged from its release source (`scripts/xkbcommon.sh`); the others are taken unchanged from Ubuntu 22.04. The .deb, .rpm and Arch packages use the system's copies instead. Each one is a separate shared library: replace it in an extracted AppImage to use another build.
+
+| Library | Files | Copyright | License |
+|---|---|---|---|
+| [libxkbcommon](https://xkbcommon.org) 1.13.2 | `libxkbcommon.so.0`, `libxkbcommon-x11.so.0` | The Open Group, Dan Nicholson, Silicon Graphics, Digital Equipment Corporation, Intel Corporation, Ran Benita, and the other xkbcommon authors | MIT and similar permissive licenses ([`licenses/MIT-xkbcommon.txt`](licenses/MIT-xkbcommon.txt)) |
+| [libxcb](https://xcb.freedesktop.org) | `libxcb-xkb.so.1` | Copyright (C) 2001-2006 Bart Massey, Jamey Sharp, and Josh Triplett | MIT ([`licenses/MIT-libxcb.txt`](licenses/MIT-libxcb.txt)) |
+| libudev, from [systemd](https://github.com/systemd/systemd) | `libudev.so.1` | the systemd contributors | LGPL-2.1-or-later ([`licenses/LGPL-2.1.txt`](licenses/LGPL-2.1.txt)); source: the [`systemd` package of Ubuntu 22.04](https://launchpad.net/ubuntu/jammy/+source/systemd) |
+
+## Libraries in the Windows build
+
+The Windows build links this library statically into `heronite.exe`; it reads game controllers in console mode (`crates/platform/src/controllers.rs`). It is built unchanged from the source in the [`sdl3-src`](https://crates.io/crates/sdl3-src) crate, with only the joystick and HIDAPI parts enabled.
+
+| Library | Copyright | License |
+|---|---|---|
+| [SDL](https://libsdl.org) 3.4.18 | Copyright (C) 1997-2026 Sam Lantinga | zlib ([`licenses/Zlib-SDL.txt`](licenses/Zlib-SDL.txt)) |
+| [HIDAPI](https://github.com/libusb/hidapi), as included in SDL (`src/hidapi`) | Copyright (c) 2010, Alan Ott, Signal 11 Software | used under the GPL-3.0 ([`LICENSE`](LICENSE)), one of its three licenses |
+
+## Vendored C code
+
+| Project | Files | Copyright | License |
+|---|---|---|---|
+| [rcheevos](https://github.com/RetroAchievements/rcheevos) v12.5.0 (only the ROM hashing, `rc_hash`) | `crates/achievements/vendor/rcheevos/` | Copyright (c) 2018 RetroAchievements.org | MIT ([`licenses/MIT-rcheevos.txt`](licenses/MIT-rcheevos.txt)) |
+
+## Rust crates
+
+The Rust crates Heronite depends on are listed in [`Cargo.lock`](Cargo.lock). Each one is distributed under its own license, mostly MIT and/or Apache-2.0. To list them all with their license texts, run [`cargo about`](https://github.com/EmbarkStudios/cargo-about) or [`cargo license`](https://github.com/onur/cargo-license).
+
+`vendor/gpui-pre-linux/` is a copy of the [`gpui-pre-linux`](https://crates.io/crates/gpui-pre-linux) 0.3.8 crate (GPUI's Linux platform from [Zed](https://github.com/zed-industries/zed), Copyright Zed Industries, Inc.), under the Apache License 2.0 ([`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt), also in the folder). It is modified: `vendor/gpui-pre-linux/PATCHES.md` lists the changes.
+
+`vendor/gpui-pre-windows/` is a copy of the [`gpui-pre-windows`](https://crates.io/crates/gpui-pre-windows) 0.3.8 crate (GPUI's Windows platform from [Zed](https://github.com/zed-industries/zed), Copyright Zed Industries, Inc.), under the Apache License 2.0 ([`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt), also in the folder). It is modified: `vendor/gpui-pre-windows/PATCHES.md` lists the changes.
+
+## External tools
+
+Heronite runs these programs if they are installed. It does not include them:
+
+- [legendary](https://github.com/derrod/legendary) (GPL-3.0) for Epic Games
+- [heroic-epic-integration](https://github.com/BananaWorks07/heroic-epic-integration) (MIT) for the dummy `EpicGamesLauncher.exe` wrapper used by Epic games with `USE_FAKE_EPIC_EXE`, downloaded from its GitHub releases when a game needs it
+- [Comet](https://github.com/imLinguin/comet) (GPL-3.0) for the achievements of GOG games, with its dummy `GalaxyCommunication` service, downloaded from its GitHub releases when a GOG game first needs it
+- [Ludusavi](https://github.com/mtkennerly/ludusavi) (MIT) for save backups
+- [rclone](https://github.com/rclone/rclone) (MIT) for the cloud accounts of Settings → Cloud, downloaded from rclone's site when it is not installed
+- Wine/Proton builds downloaded by the Wine Manager ([GE-Proton](https://github.com/GloriousEggroll/proton-ge-custom), [Proton-CachyOS](https://github.com/CachyOS/proton-cachyos)), under their own licenses

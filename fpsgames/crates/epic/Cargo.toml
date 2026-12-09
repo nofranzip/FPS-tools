@@ -1,0 +1,35 @@
+[package]
+name = "heronite-epic"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Epic Games Store through legendary (login, library, install, update, cloud saves) compatible with Heronite's data files"
+
+[dependencies]
+heronite-data = { path = "../data" }
+heronite-platform = { path = "../platform" }
+heronite-i18n = { path = "../i18n" }
+heronite-launch = { path = "../launch" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+anyhow = "1"
+log = "0.4"
+regex = "1"
+ureq = "3"
+parking_lot = "0.12"
+chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
+
+[dev-dependencies]
+heronite-data = { path = "../data", features = ["testing"] }
+tempfile = "3"
+
+[features]
+# Opt-in tests that need the network or a real account; not built in CI.
+manual-tests = []
+
+[[test]]
+name = "real_legendary"
+required-features = ["manual-tests"]
+
+[lints]
+workspace = true

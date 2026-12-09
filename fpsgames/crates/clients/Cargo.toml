@@ -1,0 +1,27 @@
+[package]
+name = "heronite-clients"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Store clients (Battle.net, EA app, Ubisoft Connect, Rockstar Games Launcher), under Wine on Linux and as they are on Windows: setup, their games, sign-in"
+
+[dependencies]
+heronite-data = { path = "../data" }
+heronite-platform = { path = "../platform" }
+heronite-i18n = { path = "../i18n" }
+heronite-launch = { path = "../launch" }
+heronite-epic = { path = "../epic" }
+serde_json.workspace = true
+anyhow = "1"
+log = "0.4"
+chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
+# The EA account (`ea_account`): its session and EA's services.
+serde = { version = "1", features = ["derive"] }
+ureq = "3"
+url = "2"
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

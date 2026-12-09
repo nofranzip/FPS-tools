@@ -1,0 +1,113 @@
+[workspace]
+resolver = "2"
+members = ["app", "crates/*", "vendor/gpui-zoom"]
+
+[workspace.package]
+edition = "2021"
+version = "2.0.0"
+license = "GPL-3.0-only"
+
+[workspace.dependencies]
+gpui-kit = { version = "=0.7.1" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+anyhow = "1"
+log = "0.4"
+
+# Fast to build, fast to run: for trying the app (`cargo run --profile quick -p heronite`).
+# Same optimisation level as release, without the whole-program LTO and with
+# parallel, incremental codegen, so a change rebuilds in tens of seconds.
+[profile.quick]
+inherits = "release"
+lto = false
+codegen-units = 256
+incremental = true
+strip = false
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true
+panic = "abort"
+
+# Code that is cold for a launcher (D-Bus, codecs we never decode, TLS,
+# SVG icons rasterised once, markdown) is optimised for size. Rendering,
+# images, JSON and regex stay at -O3. With fat LTO the binary went from 50 to
+# 44 MB with the same startup time (release builds take ~9 min instead of ~3).
+[profile.release.package.zbus]
+opt-level = "s"
+[profile.release.package.zvariant]
+opt-level = "s"
+[profile.release.package.zbus_names]
+opt-level = "s"
+[profile.release.package.oo7]
+opt-level = "s"
+[profile.release.package.ashpd]
+opt-level = "s"
+[profile.release.package.accesskit]
+opt-level = "s"
+[profile.release.package.accesskit_unix]
+opt-level = "s"
+[profile.release.package.accesskit_atspi_common]
+opt-level = "s"
+[profile.release.package.accesskit_consumer]
+opt-level = "s"
+[profile.release.package.ksni]
+opt-level = "s"
+[profile.release.package.notify-rust]
+opt-level = "s"
+[profile.release.package.exr]
+opt-level = "s"
+[profile.release.package.tiff]
+opt-level = "s"
+[profile.release.package.image-webp]
+opt-level = "s"
+[profile.release.package.gif]
+opt-level = "s"
+[profile.release.package.qoi]
+opt-level = "s"
+[profile.release.package.rustls]
+opt-level = "s"
+[profile.release.package.ring]
+opt-level = "s"
+[profile.release.package.webpki-roots]
+opt-level = "s"
+[profile.release.package.usvg]
+opt-level = "s"
+[profile.release.package.resvg]
+opt-level = "s"
+[profile.release.package.tiny-skia]
+opt-level = "s"
+[profile.release.package.markdown]
+opt-level = "s"
+
+[profile.dev.package."*"]
+opt-level = 2
+# Pixel loops (resize, swizzle): unoptimised, a screenshot preview takes ~0.7 s
+# instead of ~80 ms and opening one in the viewer ~1.2 s.
+[profile.dev.package.heronite-images]
+opt-level = 2
+[profile.dev.package.heronite-media]
+opt-level = 2
+[profile.dev.package.heronite-themes]
+opt-level = 2
+# A truncated AVIF trips a `debug_assert` in its parser (release returns an
+# error): a broken download must not panic a loader thread in a dev build.
+[profile.dev.package.avif-parse]
+debug-assertions = false
+
+# GPUI callbacks (`Rc<dyn Fn(.., &mut Window, &mut App)>`) and builder-style
+# render helpers trip these on nearly every view.
+[workspace.lints.clippy]
+type_complexity = "allow"
+too_many_arguments = "allow"
+
+# GPUI's Linux platform with one change: the GPU device is released when the
+# last window closes (see vendor/gpui-pre-linux/PATCHES.md). The Windows one
+# tears a window closed by the user down without leaking it (see
+# vendor/gpui-pre-windows/PATCHES.md). Both open their windows through
+# vendor/gpui-zoom, the interface scale (Settings → Appearance → Zoom).
+[patch.crates-io]
+gpui-pre-linux = { path = "vendor/gpui-pre-linux" }
+gpui-pre-windows = { path = "vendor/gpui-pre-windows" }

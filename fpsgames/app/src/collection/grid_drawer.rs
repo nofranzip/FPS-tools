@@ -1,0 +1,382 @@
+//! The grid view's body and its drawer: the selected game in a glass sheet on
+//! the right, with the art on top, the cover next to the title, the controls
+//! of the focus panel's left column, the play numbers and the details in one
+//! scrolling column. "Open game page" goes back to the Focus view.
+
+use std::rc::Rc;
+
+use gpui_kit::prelude::*;
+use gpui_kit::*;
+use heronite_images::Variant;
+use heronite_themes::layout::{LayoutTarget, LayoutTree};
+
+use super::grid::DRAWER_INSET;
+use super::render_focus::{stepped, GameWidgets, HERO_H};
+use super::resize::Panel;
+use super::theme_layout::{collect_with, measure_with, Drawn, Renderer};
+use super::vm::FocusVm;
+use super::{focus, whole_cover, CollectionView};
+use crate::theme;
+use crate::ui::controls::{button, close_button, ButtonKind};
+use heronite_i18n::tr;
+
+const PAD: f32 = 22.;
+const COVER_W: f32 = 112.;
+/// How far the cover reaches up into the art.
+const COVER_OVERLAP: f32 = 96.;
+
+impl CollectionView {
+    /// The grid across the body, with the drawer over its right side.
+    pub(super) fn render_grid_body(&mut self, grid_w: f32, vw: f32, vh: f32, scale: f32, cx: &mut Context<Self>) -> AnyElement {
+        let list = self.render_list_column(grid_w, super::list_view::ListSurface::Default, cx);
+        let (drawer, edge) = if self.drawer_open() {
+            let drawer = self.render_grid_drawer(self.panel_width(Panel::Drawer, vw), vw, vh, scale, cx);
+            (drawer, Some(self.resize_handle(Panel::Drawer, vw, cx)))
+        } else {
+            (None, None)
+        };
+        div().relative().size_full().flex().child(list).children(drawer).children(edge).into_any_element()
+    }
+
+    /// `vw`: the window's width (the layout's `window.width`).
+    fn render_grid_drawer(&mut self, width: f32, vw: f32, vh: f32, scale: f32, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let vm = self.with_folder_rows(self.focus.clone()?);
+        // Shorter art on short windows, so the controls stay in sight.
+        let hero_h = (vh * 0.22).clamp(150., 220.);
+        let content = match super::theme_layout::layout_of(LayoutTarget::Drawer) {
+            Some((drawn, tree)) => vec![self.render_theme_drawer(&drawn, &tree, &vm, (width, vw), vh, hero_h, scale, cx)],
+            None => self.drawer_content(vm, width, vh, hero_h, scale, cx),
+        };
+        // Floating over the cards (`DrawerMode::Overlay`), a shadow sets it apart from them.
+        let overlay = self.drawer_overlays();
+        let panel = crate::ui::glass::glass_panel(theme::R_DRAWER)
+            .id("grid-drawer")
+            .occlude()
+            .when(overlay, |d| d.shadow_lg())
+            .absolute()
+            .top_0()
+            .right(px(DRAWER_INSET))
+            .bottom(px(DRAWER_INSET))
+            .w(px(width))
+            .flex()
+            .flex_col()
+            .text_color(theme::text_primary())
+            .children(content);
+        Some(if theme::animations() {
+            panel
+                .with_animation(
+                    "grid-drawer-in",
+                    Animation::new(std::time::Duration::from_millis(220)).with_easing(ease_in_out),
+                    |el, t| el.opacity(t).right(px(DRAWER_INSET - 28. * (1. - t))),
+                )
+                .into_any_element()
+        } else {
+            panel.into_any_element()
+        })
+    }
+
+    /// The drawer for the active theme's `layouts/drawer.xml`, `width` wide
+    /// in a window `vw` wide.
+    #[allow(clippy::too_many_arguments, reason = "the drawer's sizes, as `render_grid_drawer` has them")]
+    fn render_theme_drawer(
+        &mut self,
+        drawn: &Drawn,
+        tree: &LayoutTree,
+        vm: &FocusVm,
+        (width, vw): (f32, f32),
+        vh: f32,
+        hero_h: f32,
+        scale: f32,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let drawn = &drawn.clone().for_game(&vm.key);
+        let mut ctx = drawn.eval_ctx();
+        ctx.window_width = vw;
+        ctx.is_grid = true;
+        ctx.game_selected = true;
+        ctx.game_installed = vm.installed;
+        ctx.game_playing = vm.playing;
+        ctx.game_favourite = vm.favourite;
+        ctx.game_has_hero = self.theme_has_hero(&vm.key, stepped(width), HERO_H, scale);
+        let mut root = tree.evaluate(&ctx);
+        let prefs = crate::ui::hui::slots::prefs();
+        let injected = super::theme_layout::inject_ext_widgets_for(&mut root, LayoutTarget::Drawer, &drawn.theme, Some(&prefs));
+        let mut avail = self.available_game_widgets(vm, cx);
+        avail.extend(injected);
+        let ext_widgets = self.build_ext_widgets(heronite_ext::manifest::WidgetTarget::Drawer, &vm.key, cx);
+        avail.extend(ext_widgets.keys().cloned());
+        let contents = collect_with(&root, LayoutTarget::Drawer, &self.theme_tabs, Some(&avail));
+        let slots = measure_with(&root, width, LayoutTarget::Drawer, &self.theme_tabs, Some(&avail));
+        let images = self.theme_game_images(drawn, vm, &contents, width, vh, scale);
+        let widgets =
+            self.theme_game_widgets(GameWidgets { vm, contents: &contents, slots: &slots, width, vw, vh, scale, hero_h, logo: None }, cx);
+        let on_tab = self.theme_tab_picker(cx);
+        let on_scroll = self.notify_fn(cx);
+        let scroll = self.focus_scroll.clone();
+        let mut r = Renderer::new(drawn, LayoutTarget::Drawer, &self.theme_tabs);
+        r.on_tab = Some(on_tab);
+        r.scroll = Some((scroll.clone(), on_scroll.clone()));
+        r.widgets = widgets;
+        r.ext_widgets = ext_widgets;
+        r.images = images;
+        r.cover_aspect = self.cover_aspect;
+        r.id_prefix = "drawer".into();
+        r.available_widgets = Some(avail);
+        let el = r.render(&root);
+        div().relative().flex().flex_col().flex_1().min_h_0().child(el).into_any_element()
+    }
+
+    /// The app's own drawer: the art and the title, then everything in one
+    /// scrolling column.
+    fn drawer_content(&mut self, vm: FocusVm, width: f32, vh: f32, hero_h: f32, scale: f32, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        // The extensions' drawer widgets, interactive, after the details; by
+        // id, as Settings lists those never placed.
+        let mut ext_panels: Vec<_> =
+            self.build_ext_widgets(heronite_ext::manifest::WidgetTarget::Drawer, &vm.key, cx).into_iter().collect();
+        ext_panels.sort_by(|a, b| a.0.cmp(&b.0));
+        let inner_w = width - 2. * PAD;
+        let head = self.drawer_head(&vm, width, hero_h, scale, cx);
+
+        // The store's progress and Update of the copy Play acts on (`vm.installed` is its).
+        let epic = self.epic_focus(&self.acting_key(&vm.key), vm.installed, cx);
+        let play = self.play_area(&vm, epic, cx);
+        let health = self.install_health_card(&vm.key, cx);
+        let status = self.focus_status_row(&vm, vh, cx);
+        let left_off = self.left_off_card(&vm.key, cx);
+        let numbers = self.drawer_numbers(&vm);
+        let rating = self.rating_row(&vm.key, cx);
+        let facts = self.facts_card(&vm, cx);
+        let copies = self.copies_card(&vm.key, cx);
+
+        let covers = self.focus_covers(&vm, scale);
+        let html_images = self.focus_html_images(&vm, inner_w, scale);
+        let screenshots = self.screenshots_section(cx);
+        let timeline = self.timeline_section(&vm.key, inner_w, scale, cx);
+        let mut extras = self.focus_extras(&vm.key, scale, cx);
+        extras.media = self.store_media_section(inner_w, scale, cx);
+        extras.links = self.links_section(&vm.key, cx);
+        // The extensions' sections, among the details' as Settings orders them.
+        extras.ext_sections = ext_panels.into_iter().map(|(id, part)| (id, super::focus::ext_section(part))).collect();
+        let details = focus::stacked_details(
+            focus::StackedProps {
+                vm,
+                cover_for: Rc::new(move |k| covers.get(k).cloned()),
+                html_images: Rc::new(move |u| html_images.get(u).cloned()),
+                width: inner_w,
+                active_facets: self.active_facets(),
+                screenshots,
+                timeline,
+                extras,
+                related_ui: self.facts.related.clone(),
+                details_ui: self.details_ui(cx),
+            },
+            self.focus_actions(cx),
+        );
+        let open_page = button("grid-open-page", ButtonKind::Glass, tr!("Open game page"))
+            .on_click(cx.listener(|this, _, _, cx| this.set_grid_view(false, cx)));
+
+        let scroll = self.focus_scroll.clone();
+        let scrollbar = crate::ui::scrollbar_draggable(
+            "grid-drawer-scrollbar",
+            scroll.offset().y,
+            scroll.max_offset().y,
+            scroll.bounds().size.height,
+            {
+                let (scroll, weak) = (scroll.clone(), cx.entity().downgrade());
+                move |distance, _, cx| {
+                    scroll.set_offset(point(px(0.), px(-distance)));
+                    weak.update(cx, |_, cx| cx.notify()).ok();
+                }
+            },
+            None,
+        );
+        let body = div()
+            .relative()
+            .flex_1()
+            .min_h_0()
+            .child(
+                div()
+                    .id("grid-drawer-scroll")
+                    .size_full()
+                    .overflow_y_scroll()
+                    .track_scroll(&scroll)
+                    .on_scroll_wheel(cx.listener(|_, _, _, cx| cx.notify()))
+                    .px(px(PAD))
+                    .pt(px(18.))
+                    .pb(px(24.))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(12.))
+                            .child(play)
+                            .children(health)
+                            .child(status)
+                            .children(left_off)
+                            .child(numbers)
+                            .child(rating)
+                            .child(facts)
+                            .children(copies)
+                            .child(div().mt(px(14.)).child(details))
+                            .child(div().mt(px(10.)).flex().justify_center().child(open_page)),
+                    ),
+            )
+            .children(scrollbar);
+        vec![head.into_any_element(), body.into_any_element()]
+    }
+
+    /// The game's art with a close button, then the cover reaching into it
+    /// next to the title and the meta line.
+    pub(super) fn drawer_head(&mut self, vm: &FocusVm, width: f32, hero_h: f32, scale: f32, cx: &mut Context<Self>) -> Div {
+        let r = px(theme::r_drawer());
+        let hero = self.drawer_art(&vm.key, width, hero_h, scale);
+        let cover_h = COVER_W * self.cover_aspect;
+        let whole = whole_cover::on();
+        let cover = self.tall_cover(&vm.cover_key, COVER_W, cover_h, scale, 200, whole);
+        // A whole cover sits on the bottom of its place, by the title.
+        let (box_w, box_h) = if whole { whole_cover::whole_box(cover.as_ref(), COVER_W, cover_h) } else { (COVER_W, cover_h) };
+        let fade = theme::drawer_fade(0.96);
+        div()
+            .relative()
+            .flex_none()
+            .w_full()
+            .h(px(hero_h + cover_h - COVER_OVERLAP))
+            .child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .right_0()
+                    .h(px(hero_h))
+                    .rounded_t(r)
+                    .bg(theme::ink_a(0.04))
+                    .children(hero.map(|src| img(src).size_full().rounded_t(r).object_fit(ObjectFit::Cover)))
+                    .child(div().absolute().inset_0().rounded_t(r).bg(linear_gradient(
+                        180.,
+                        linear_color_stop(theme::drawer_fade(0.), 0.35),
+                        linear_color_stop(fade, 1.),
+                    ))),
+            )
+            .child(
+                close_button("grid-drawer-close")
+                    .absolute()
+                    .top(px(12.))
+                    .right(px(12.))
+                    .bg(theme::art_button_fill())
+                    .tooltip(crate::ui::tooltip(tr!("Close")))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.grid.drawer_closed = true;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .top(px(hero_h - COVER_OVERLAP))
+                    .left(px(PAD))
+                    .right(px(PAD))
+                    .flex()
+                    .items_end()
+                    .gap(px(16.))
+                    .child(
+                        div().flex_none().flex().items_end().justify_center().w(px(COVER_W)).h(px(cover_h)).child(
+                            div()
+                                .flex_none()
+                                .w(px(box_w))
+                                .h(px(box_h))
+                                .rounded(px(10.))
+                                .bg(theme::ink_a(0.06))
+                                .shadow(vec![BoxShadow {
+                                    color: theme::shadow_a(0.55),
+                                    offset: point(px(0.), px(14.)),
+                                    blur_radius: px(30.),
+                                    spread_radius: px(0.),
+                                    inset: false,
+                                }])
+                                .children(cover.map(|src| img(src).size_full().rounded(px(10.)).object_fit(ObjectFit::Cover))),
+                        ),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .flex_1()
+                            .min_w_0()
+                            .pb(px(2.))
+                            .gap(px(6.))
+                            .child(
+                                div()
+                                    .font_family(theme::font_heading())
+                                    .font_weight(theme::W_BOLD)
+                                    .text_size(px(22.))
+                                    .line_height(px(26.))
+                                    .line_clamp(3)
+                                    .text_color(theme::text_bright())
+                                    .child(vm.title.clone()),
+                            )
+                            .when(!vm.meta_line.is_empty(), |d| {
+                                d.child(
+                                    div()
+                                        .text_size(px(12.5))
+                                        .line_height(px(17.))
+                                        .line_clamp(2)
+                                        .text_color(theme::ink_a(0.7))
+                                        .child(vm.meta_line.clone()),
+                                )
+                            }),
+                    ),
+            )
+    }
+
+    /// The selected game's hero art, sharp, cut to the drawer's top.
+    pub(super) fn drawer_art(&mut self, key: &SharedString, w: f32, h: f32, scale: f32) -> Option<ImageSource> {
+        let (pw, ph) = ((w * scale).round() as u32, (h * scale).round() as u32);
+        let id = drawer_art_id(key, pw, ph);
+        let chains = &self.stage_chains;
+        self.images
+            .get_or_request(&id, || chains.get(key).cloned().unwrap_or_default(), pw, ph, Variant::Cover, 300)
+            .map(ImageSource::Render)
+    }
+
+    /// Played, last played and sessions, as three tiles.
+    fn drawer_numbers(&mut self, vm: &FocusVm) -> Div {
+        let sessions = self.timeline_days(&vm.key).map(|days| days.iter().map(|d| d.sessions).sum::<usize>().to_string());
+        let last = vm.last_played.clone().unwrap_or_else(|| tr!("Never").into());
+        div()
+            .flex()
+            .gap(px(8.))
+            .child(number_tile(tr!("Played"), vm.playtime.clone()))
+            .child(number_tile(tr!("Last played"), last))
+            .child(number_tile(tr!("Sessions"), sessions.unwrap_or_else(|| "—".into()).into()))
+    }
+}
+
+/// The texture id of a game's hero art at a physical size.
+pub(super) fn drawer_art_id(key: &SharedString, pw: u32, ph: u32) -> SharedString {
+    format!("d:{key}:{pw}x{ph}").into()
+}
+
+fn number_tile(label: &'static str, value: SharedString) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .flex_1()
+        .min_w_0()
+        .gap(px(3.))
+        .px(px(12.))
+        .py(px(9.))
+        .rounded(px(12.))
+        .bg(theme::ink_a(0.05))
+        .border_1()
+        .border_color(theme::ink_a(0.08))
+        .child(div().truncate().text_size(px(11.5)).text_color(theme::ink_a(0.66)).child(label))
+        .child(
+            div()
+                .truncate()
+                .font_family(theme::font_heading())
+                .font_weight(theme::W_BOLD)
+                .text_size(px(15.))
+                .text_color(theme::text_bright())
+                .child(value),
+        )
+}

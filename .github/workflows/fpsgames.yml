@@ -1,11 +1,11 @@
 name: FPSgames (instalador de Windows)
 
+# FPSgames 2: launcher en Rust hecho sobre Heronite (GPL-3.0).
 # Cada vez que cambia fpsgames/:
-#  1. arma la app con PyInstaller (carpeta para el instalador + un exe portable),
-#  2. prueba el script del instalador (descarga FFmpeg y PresentMon de verdad y
-#     revisa que FFmpeg traiga ddagrab y NVENC),
-#  3. compila FPSgames-Setup.exe con Inno Setup,
-#  4. publica los dos en la release fpsgames-v<VERSION>.
+#  1. compila fpsgames.exe y sus ayudantes (cargo, perfil release),
+#  2. arma FPSgames-Setup-x86_64.exe (Inno Setup) y FPSgames-Portable-x86_64.zip,
+#  3. los prueba en el runner (instalar, actualizar encima, desinstalar),
+#  4. los publica en fpsgames-v<VERSION> y en fpsgames-latest (la que mira el actualizador).
 on:
   push:
     branches: [main]
@@ -17,118 +17,95 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: fpsgames-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
 jobs:
   windows:
     runs-on: windows-latest
+    timeout-minutes: 120
     defaults:
       run:
+        shell: pwsh
         working-directory: fpsgames
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Sacar las carpetas de compilacion del antivirus (mas rapido)
+        working-directory: .
+        run: |
+          try {
+            Add-MpPreference -ExclusionPath $env:GITHUB_WORKSPACE, "$env:USERPROFILE\.cargo", $env:RUNNER_TEMP
+          } catch { Write-Warning "sin exclusion: $_" }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
         with:
-          python-version: '3.12'
-      - name: Dependencias
-        run: python -m pip install -r requirements.txt pyinstaller
-      - name: Revisar que el codigo carga
-        run: python -c "import fpsgames, capture, media, overlay, ovstyles, twitch, discord_link; print('ok', fpsgames.VERSION)"
-      - name: Probar que la interfaz carga (codigo, ventana propia y navegador)
-        shell: pwsh
+          workspaces: fpsgames
+      - name: Inno Setup
         run: |
-          foreach ($modo in @(@("--smoke"), @("--smoke","--navegador"))) {
-            Remove-Item out.txt, err.txt -ErrorAction SilentlyContinue
-            $p = Start-Process python -ArgumentList (@("fpsgames.py") + $modo) -PassThru -NoNewWindow -RedirectStandardOutput out.txt -RedirectStandardError err.txt
-            if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Host "No se cerro a tiempo" }
-            Write-Host "=== $modo ==="; Get-Content out.txt, err.txt -ErrorAction SilentlyContinue
-            if (-not (Select-String -Path out.txt -Pattern "SMOKE OK" -Quiet)) { throw "la interfaz no cargo ($modo)" }
-            $cfg = Join-Path $env:APPDATA "FPSgames\config.json"
-            if (Test-Path $cfg) { (Get-Content $cfg -Raw) -replace '"ui_mode": "navegador"', '"ui_mode": "auto"' | Set-Content $cfg }
+          $known = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe")
+          if ((Get-Command ISCC.exe -ErrorAction SilentlyContinue) -or ($known | Where-Object { Test-Path $_ })) {
+            Write-Host 'Inno Setup ya esta'
+            exit 0
           }
-      - name: Medir consumo (CPU y RAM)
-        continue-on-error: true
-        run: |
-          python tests/medir_cpu.py
-          python tests/medir_cpu.py --navegador
-          python tests/medir_cpu.py --sin-ventana
-      - name: Probar que se abre una sola copia
-        run: python tests/probar_unica.py
-      - name: Probar cierre de emergencia
-        run: python tests/probar_cierre.py
-      - name: Probar deteccion de juegos y portadas
-        run: python tests/probar_juegos.py
-      - name: Probar estilos de chat y musica (y moverlos)
-        run: python tests/probar_overlays.py
+          choco install innosetup -y --no-progress
       - name: Version
         id: v
-        shell: bash
-        run: echo "version=$(python -c 'import fpsgames; print(fpsgames.VERSION)')" >> "$GITHUB_OUTPUT"
-
-      - name: Armar la app (carpeta, para el instalador)
-        run: >
-          python -m PyInstaller --noconfirm --onedir --windowed --name FPSgames
-          --icon assets/icon.ico --add-data "ui.html;." --add-data "assets;assets"
-          --collect-submodules winrt --collect-submodules webview --collect-submodules pystray --collect-all soundcard fpsgames.py
-      - name: Armar la app (exe portable)
-        run: >
-          python -m PyInstaller --noconfirm --onefile --windowed --name FPSgames-portable
-          --icon assets/icon.ico --add-data "ui.html;." --add-data "assets;assets"
-          --collect-submodules winrt --collect-submodules webview --collect-submodules pystray --collect-all soundcard fpsgames.py
-
-      - name: Probar que el exe carga la interfaz
-        shell: pwsh
         run: |
-          $data = Join-Path $env:APPDATA "FPSgames"
-          Remove-Item "$data\error.log","$data\salida.log" -ErrorAction SilentlyContinue
-          $p = Start-Process "dist\FPSgames\FPSgames.exe" -ArgumentList "--smoke" -PassThru
-          if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Host "No se cerro a tiempo" }
-          Get-Content "$data\salida.log","$data\salida-ventana.log","$data\error.log" -ErrorAction SilentlyContinue
-          if (Test-Path "$data\error.log") { throw "el exe fallo al abrir" }
-          if (-not (Select-String -Path "$data\salida.log" -Pattern "SMOKE OK" -Quiet)) { throw "el exe no cargo la interfaz" }
-      - name: Probar el script de descargas del instalador
-        shell: pwsh
+          $v = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          "version=$v" >> $env:GITHUB_OUTPUT
+          Write-Host "FPSgames $v"
+      - name: Compilar y armar el instalador
+        run: ./scripts/windows/package.ps1 -Version ${{ steps.v.outputs.version }}
+      - name: Probar los paquetes (instalar, actualizar, desinstalar)
         run: |
-          $d = Join-Path $env:RUNNER_TEMP "fpsgames-prueba"
-          New-Item -ItemType Directory -Force -Path $d | Out-Null
-          powershell -NoProfile -ExecutionPolicy Bypass -File installer/extras.ps1 -AppDir $d -SkipPermission -SkipWebView
-          Get-Content (Join-Path $d "instalacion.log")
-          $ff = Join-Path $d "ffmpeg\bin\ffmpeg.exe"
-          if (-not (Test-Path $ff)) { throw "FFmpeg no se instalo" }
-          if (-not (Test-Path (Join-Path $d "tools\PresentMon.exe"))) { throw "PresentMon no se descargo" }
-          $filters = & $ff -hide_banner -filters 2>&1 | Out-String
-          $enc = & $ff -hide_banner -encoders 2>&1 | Out-String
-          if ($filters -notmatch "ddagrab") { throw "FFmpeg sin ddagrab" }
-          if ($enc -notmatch "h264_nvenc") { throw "FFmpeg sin NVENC" }
-          "FFmpeg con ddagrab y NVENC: ok"
-
-      - name: Probar grabacion real
-        shell: pwsh
-        run: python tests/probar_grabacion.py (Join-Path $env:RUNNER_TEMP "fpsgames-prueba\ffmpeg\bin")
-      - name: Inno Setup
-        shell: pwsh
+          ./scripts/windows/smoke.ps1 -Language spanish
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Medir arranque y consumo
         run: |
-          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
-      - name: Compilar el instalador
-        shell: pwsh
-        run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DMyVersion=${{ steps.v.outputs.version }}" installer\fpsgames.iss'
-
+          $exe = Resolve-Path target\release\fpsgames.exe
+          $p = Start-Process $exe -PassThru
+          Start-Sleep 20
+          $p.Refresh()
+          if ($p.HasExited) { Write-Host "se cerro con codigo $($p.ExitCode)"; exit 1 }
+          $cpu1 = $p.TotalProcessorTime.TotalMilliseconds; Start-Sleep 10; $p.Refresh()
+          $cpu = ($p.TotalProcessorTime.TotalMilliseconds - $cpu1) / 10000 / [Environment]::ProcessorCount * 100
+          Write-Host ("RAM {0:N0} MB, CPU en reposo {1:N2} %" -f ($p.WorkingSet64 / 1MB), $cpu)
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("$PWD\dist\captura.png")
+          Stop-Process -Id $p.Id -Force
       - uses: actions/upload-artifact@v4
         with:
-          name: FPSgames-${{ steps.v.outputs.version }}
+          name: FPSgames-windows
           path: |
-            fpsgames/dist/FPSgames-Setup.exe
-            fpsgames/dist/FPSgames-portable.exe
+            fpsgames/dist/FPSgames-Setup-x86_64.exe
+            fpsgames/dist/FPSgames-Portable-x86_64.zip
+            fpsgames/dist/captura.png
+          if-no-files-found: error
+          retention-days: 14
       - name: Publicar release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="fpsgames-v${{ steps.v.outputs.version }}"
-          NOTES="**FPSgames-Setup.exe**: instalador. Descarga e instala FFmpeg, PresentMon y WebView2, activa el contador de FPS y crea los accesos directos.
-          **FPSgames-portable.exe**: sin instalar (FFmpeg se instala desde Ajustes).
-          Instrucciones en fpsgames/README.md."
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/FPSgames-Setup.exe dist/FPSgames-portable.exe --clobber
-          else
-            gh release create "$TAG" dist/FPSgames-Setup.exe dist/FPSgames-portable.exe --target "$GITHUB_SHA" \
-              --title "FPSgames ${{ steps.v.outputs.version }}" --notes "$NOTES"
-          fi
+          V="${{ steps.v.outputs.version }}"
+          FILES="dist/FPSgames-Setup-x86_64.exe dist/FPSgames-Portable-x86_64.zip"
+          NOTES="**FPSgames-Setup-x86_64.exe**: instalador (para tu usuario, sin administrador). Si tienes FPSgames 1, te ofrece desinstalarlo.
+          **FPSgames-Portable-x86_64.zip**: sin instalar, se descomprime y se abre fpsgames.exe.
+          Hecho sobre Heronite (GPL-3.0). Windows puede avisar porque no está firmado: Más información → Ejecutar de todas formas."
+          for TAG in "fpsgames-v$V" fpsgames-latest; do
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              gh release edit "$TAG" --title "FPSgames $V" --notes "$NOTES"
+              gh release upload "$TAG" $FILES --clobber
+            else
+              gh release create "$TAG" $FILES --target "$GITHUB_SHA" --title "FPSgames $V" --notes "$NOTES"
+            fi
+          done
+          # fpsgames-latest sigue al commit nuevo
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$GITHUB_SHA:refs/tags/fpsgames-latest" || true

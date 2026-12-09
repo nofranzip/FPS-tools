@@ -1,0 +1,141 @@
+//! The installed extensions: `<data>/extensions/metadata/<id>/` holds the
+//! package's files as they were and `install.json`, what the host records
+//! (when, from where, the package's SHA-256, whether it was stopped after
+//! failing). A folder is replaced whole: the new one is written beside it
+//! and swapped in by renames, so a crash leaves the old or the new one.
+
+use std::path::{Path, PathBuf};
+
+use heronite_data::paths::DataPaths;
+use heronite_data::temps::write_atomic;
+use heronite_package::store as folders_store;
+use serde::{Deserialize, Serialize};
+
+use crate::manifest::valid_id;
+use crate::package::{Package, RECORD};
+use crate::ExtensionError;
+
+/// `install.json`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct InstallRecord {
+    /// ISO 8601, UTC.
+    pub installed_at: String,
+    /// The file or folder it was installed from, as given.
+    pub from: String,
+    /// [`Package::sha256`].
+    pub sha256: String,
+    pub version: String,
+    /// The last error, while it is stopped after failing too often.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failing: Option<String>,
+    /// The address of the list it was installed from (`index.rs`); none
+    /// for a file or a folder.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub list: Option<String>,
+    #[serde(flatten)]
+    pub extra: serde_json::Map<String, serde_json::Value>,
+}
+
+/// Who made an extension removed with its settings kept, and where it
+/// connected: `<root>/.kept/<id>.json`. A later install of that id from
+/// someone else, or to other hosts, is shown as such before those settings
+/// reach it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Kept {
+    pub author: String,
+    /// `[network] hosts` and `images`, as the manifest wrote them.
+    pub hosts: Vec<String>,
+    #[serde(flatten)]
+    pub extra: serde_json::Map<String, serde_json::Value>,
+}
+
+pub fn root(paths: &DataPaths) -> PathBuf {
+    paths.metadata_extensions_dir()
+}
+
+fn kept_file(paths: &DataPaths, id: &str) -> Option<PathBuf> {
+    valid_id(id).then(|| root(paths).join(".kept").join(format!("{id}.json")))
+}
+
+pub fn read_kept(paths: &DataPaths, id: &str) -> Option<Kept> {
+    serde_json::from_str(&std::fs::read_to_string(kept_file(paths, id)?).ok()?).ok()
+}
+
+pub fn write_kept(paths: &DataPaths, id: &str, kept: &Kept) -> Result<(), ExtensionError> {
+    let Some(file) = kept_file(paths, id) else { return Ok(()) };
+    std::fs::create_dir_all(file.parent().unwrap_or(&root(paths))).map_err(io)?;
+    let text = serde_json::to_string_pretty(kept).map_err(|e| ExtensionError::Io(e.to_string()))?;
+    write_atomic(&file, text.as_bytes(), None).map_err(io)
+}
+
+pub fn delete_kept(paths: &DataPaths, id: &str) {
+    if let Some(file) = kept_file(paths, id) {
+        let _ = std::fs::remove_file(file);
+    }
+}
+
+fn io(e: std::io::Error) -> ExtensionError {
+    ExtensionError::Io(e.to_string())
+}
+
+/// Folders of installed extensions (named by a valid id), by name. Only
+/// reads: what an interrupted install left is put back by [`recover`].
+pub fn folders(paths: &DataPaths) -> Vec<(String, PathBuf)> {
+    folders_store::folders(&root(paths))
+}
+
+pub fn read_record(dir: &Path) -> Option<InstallRecord> {
+    let text = std::fs::read_to_string(dir.join(RECORD)).ok()?;
+    serde_json::from_str(&text).ok()
+}
+
+pub fn write_record(dir: &Path, record: &InstallRecord) -> Result<(), ExtensionError> {
+    let text = serde_json::to_string_pretty(record).map_err(|e| ExtensionError::Io(e.to_string()))?;
+    write_atomic(&dir.join(RECORD), text.as_bytes(), None).map_err(io)
+}
+
+/// Sets or clears the failure an installed extension was stopped with,
+/// when the package installed there is still `sha256`: a lookup of a
+/// version removed or replaced meanwhile leaves the new one's record alone.
+pub fn set_failing(dir: &Path, sha256: &str, failing: Option<&str>) {
+    let Some(mut record) = read_record(dir) else { return };
+    if record.sha256 != sha256 || record.failing.as_deref() == failing {
+        return;
+    }
+    record.failing = failing.map(str::to_owned);
+    if let Err(e) = write_record(dir, &record) {
+        log::warn!("Could not record the state of the extension in {}: {e}", dir.display());
+    }
+}
+
+/// Puts back what an interrupted install left: a replaced folder whose new
+/// one never arrived, and half-written folders. Called when the installed
+/// extensions are loaded at startup, not on every read.
+pub fn recover(paths: &DataPaths) {
+    folders_store::recover(&root(paths));
+}
+
+/// Writes `package` as the installed extension of its id, replacing the
+/// one installed. `list`: the list it comes from. Returns its folder.
+pub fn write(paths: &DataPaths, package: &Package, from: &str, list: Option<&str>) -> Result<PathBuf, ExtensionError> {
+    let record = InstallRecord {
+        installed_at: heronite_metadata::util::now_iso(),
+        from: from.to_owned(),
+        sha256: package.sha256.clone(),
+        version: package.manifest.version.to_string(),
+        failing: None,
+        list: list.map(str::to_owned),
+        extra: Default::default(),
+    };
+    let text = serde_json::to_string_pretty(&record).map_err(|e| ExtensionError::Io(e.to_string()))?;
+    let mut files = package.files();
+    files.push((RECORD.to_owned(), text.into_bytes()));
+    folders_store::atomic_install(&root(paths), &package.manifest.id, &files).map_err(io)
+}
+
+/// Deletes the installed extension `id`; `false` when there was none.
+pub fn delete(paths: &DataPaths, id: &str) -> Result<bool, ExtensionError> {
+    folders_store::delete(&root(paths), id).map_err(io)
+}
