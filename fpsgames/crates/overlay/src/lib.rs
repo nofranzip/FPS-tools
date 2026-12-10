@@ -15,3 +15,5 @@ pub mod mangohud;
 pub mod media;
 mod procs;
 pub mod replay;
+// FPSgames: music and chat boxes over the game.
+pub mod stream;

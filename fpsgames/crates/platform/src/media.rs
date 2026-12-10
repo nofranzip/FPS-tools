@@ -45,6 +45,10 @@ pub struct MediaSession {
     pub current: bool,
     /// The thumbnail's bytes (PNG, JPEG...), when the caller asked for them.
     pub thumbnail: Option<Vec<u8>>,
+    /// FPSgames (lyrics in step): where the track is now and how long it
+    /// is, in milliseconds; 0 when the app does not say.
+    pub position_ms: u64,
+    pub duration_ms: u64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -105,7 +109,10 @@ fn read(session: &Session) -> windows::core::Result<(MediaSession, Properties)> 
     let controls = info.Controls()?;
     let on = |c: windows::core::Result<bool>| c.unwrap_or(false);
     let can_play_pause = on(controls.IsPlayPauseToggleEnabled()) || on(controls.IsPlayEnabled()) || on(controls.IsPauseEnabled());
+    let (position_ms, duration_ms) = timeline(session, playback == Playback::Playing);
     let s = MediaSession {
+        position_ms,
+        duration_ms,
         app_name: app_name(&app_id),
         title: text(props.Title()),
         artist: text(props.Artist()),
@@ -119,6 +126,33 @@ fn read(session: &Session) -> windows::core::Result<(MediaSession, Properties)> 
         app_id,
     };
     Ok((s, props))
+}
+
+/// Where the track is (as of now: the app says where it was when it last
+/// told, and the time since is added while it plays) and its length.
+fn timeline(session: &Session, playing: bool) -> (u64, u64) {
+    let Ok(t) = session.GetTimelineProperties() else { return (0, 0) };
+    let ms = |ticks: i64| (ticks.max(0) / 10_000) as u64;
+    let start = t.StartTime().map(|d| d.Duration).unwrap_or(0);
+    let mut pos = t.Position().map(|d| d.Duration).unwrap_or(0) - start;
+    let end = t.EndTime().map(|d| d.Duration).unwrap_or(0) - start;
+    if playing {
+        if let Ok(updated) = t.LastUpdatedTime() {
+            // FILETIME: 100 ns since 1601.
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos() as i64 / 100 + 116_444_736_000_000_000)
+                .unwrap_or(0);
+            let since = now - updated.UniversalTime;
+            if since > 0 && since < 10 * 60 * 10_000_000 {
+                pos += since;
+            }
+        }
+    }
+    if end > 0 {
+        pos = pos.min(end);
+    }
+    (ms(pos), ms(end))
 }
 
 /// A packaged app's name (Windows 10 2004 and later); desktop programs'

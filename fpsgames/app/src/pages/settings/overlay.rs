@@ -31,6 +31,14 @@ pub struct State {
     hotkey_refused: Option<String>,
     /// The menu of the screenshot button is open.
     button_open: bool,
+    /// FPSgames: the Twitch channel field (made on first draw) and the open
+    /// style menus of the music and chat boxes.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    stream_channel: Option<Entity<gpui_kit::component::input::InputState>>,
+    #[cfg_attr(not(windows), allow(dead_code))]
+    music_style_open: bool,
+    #[cfg_attr(not(windows), allow(dead_code))]
+    chat_style_open: bool,
 }
 
 impl State {
@@ -40,7 +48,12 @@ impl State {
             cx.observe(&service, |_, _, cx| cx.notify()).detach();
         }
         // A tiny file in the app's config folder.
-        Self { prefs: OverlayPrefs::load(&ctx.app), controllers: None, hotkey: cx.focus_handle(), hotkey_refused: None, button_open: false }
+        Self { prefs: OverlayPrefs::load(&ctx.app), controllers: None, hotkey: cx.focus_handle(), hotkey_refused: None,
+            button_open: false,
+            stream_channel: None,
+            music_style_open: false,
+            chat_style_open: false,
+        }
     }
 }
 
@@ -456,6 +469,7 @@ pub fn render(d: &mut SettingsPage, window: &mut Window, cx: &mut Context<Settin
         .flex()
         .flex_col()
         .when(cfg!(windows), |col| col.child(caption(tr!("FPS counter"))).child(fps))
+        .children(stream_cards(d, window, cx))
         .child(caption(tr!("Overlay")))
         .child(main)
         .child(caption(tr!("Keyboard")))
@@ -643,4 +657,187 @@ mod tests {
             assert_eq!(screenshot_button(&p), button);
         }
     }
+}
+
+
+// ---------------------------------------------------------------------------
+// FPSgames: music mode and stream mode (Windows). The texts are Spanish only.
+
+#[cfg(not(windows))]
+fn stream_cards(_d: &mut SettingsPage, _window: &mut Window, _cx: &mut Context<SettingsPage>) -> Vec<AnyElement> {
+    Vec::new()
+}
+
+#[cfg(windows)]
+fn stream_cards(d: &mut SettingsPage, window: &mut Window, cx: &mut Context<SettingsPage>) -> Vec<AnyElement> {
+    use gpui_kit::component::input::{InputEvent, InputState};
+    use heronite_overlay::stream::render::{CHAT_STYLES, MUSIC_STYLES};
+    use heronite_overlay::stream::service::Which;
+
+    use crate::ui::controls::{button_sm, ButtonKind};
+    use crate::ui::fields::input_box;
+
+    let Some(service) = crate::services::session::stream_of(cx) else { return Vec::new() };
+    let p = service.prefs();
+    let moving = service.moving();
+
+    if d.overlay.stream_channel.is_none() {
+        let channel = p.twitch_channel.clone();
+        let input = cx.new(|cx| {
+            let mut s = InputState::new(window, cx);
+            s.set_placeholder("nombre del canal (ej. nova_323)", window, cx);
+            s.set_value(channel, window, cx);
+            s
+        });
+        cx.subscribe_in(&input, window, |d: &mut SettingsPage, input, ev: &InputEvent, _, cx| {
+            if matches!(ev, InputEvent::Change | InputEvent::Blur | InputEvent::PressEnter { .. }) {
+                let value = input.read(cx).value().trim().trim_start_matches('#').to_string();
+                if let Some(service) = crate::services::session::stream_of(cx) {
+                    if service.prefs().twitch_channel != value {
+                        service.change(|p| p.twitch_channel = value);
+                    }
+                }
+                let _ = d;
+                cx.notify();
+            }
+        })
+        .detach();
+        d.overlay.stream_channel = Some(input);
+    }
+
+    fn change(cx: &mut Context<SettingsPage>, f: impl FnOnce(&mut heronite_data::stream_prefs::StreamPrefs)) {
+        if let Some(service) = crate::services::session::stream_of(cx) {
+            service.change(f);
+        }
+        cx.notify();
+    }
+
+    let corners = |which: Which, current: &str| {
+        let items: Vec<(&'static str, &'static str)> = vec![
+            ("top-left", "Arriba izq."),
+            ("top-right", "Arriba der."),
+            ("bottom-left", "Abajo izq."),
+            ("bottom-right", "Abajo der."),
+            ("free", "Donde lo dejé"),
+        ];
+        let active = items.iter().find(|(id, _)| *id == current).map(|(id, _)| *id).unwrap_or("top-right");
+        tabs(&format!("stream-corner-{which:?}"), &items, active, move |v: &'static str, _, cx| {
+            if let Some(service) = crate::services::session::stream_of(cx) {
+                service.change(|p| {
+                    let b = if which == Which::Music { &mut p.music } else { &mut p.chat };
+                    b.corner = v.to_string();
+                });
+            }
+        })
+    };
+    let sizes = |which: Which, current: u32| {
+        let items: Vec<(u32, &'static str)> = vec![(70, "70 %"), (85, "85 %"), (100, "100 %"), (125, "125 %"), (150, "150 %"), (200, "200 %")];
+        let active = items.iter().min_by_key(|(v, _)| (*v as i32 - current as i32).abs()).map(|(v, _)| *v).unwrap_or(100);
+        tabs(&format!("stream-size-{which:?}"), &items, active, move |v: u32, _, cx| {
+            if let Some(service) = crate::services::session::stream_of(cx) {
+                service.change(|p| {
+                    let b = if which == Which::Music { &mut p.music } else { &mut p.chat };
+                    b.scale = v;
+                });
+            }
+        })
+    };
+    let move_button = |which: Which, label: &'static str, cx: &mut Context<SettingsPage>| {
+        let on = moving == Some(which);
+        button_sm(format!("stream-move-{which:?}"), if on { ButtonKind::Primary } else { ButtonKind::Glass }, if on { "Listo, guardar" } else { label })
+            .on_click(cx.listener(move |_, _, _, cx| {
+                if let Some(service) = crate::services::session::stream_of(cx) {
+                    service.set_moving(if service.moving() == Some(which) { None } else { Some(which) });
+                }
+                cx.notify();
+            }))
+    };
+
+    let music_name = MUSIC_STYLES.iter().find(|(id, _)| *id == p.music.style).map(|(_, n)| *n).unwrap_or("Con portada");
+    let music_select = select_field(
+        "stream-music-style",
+        None,
+        music_name,
+        false,
+        d.overlay.music_style_open,
+        MUSIC_STYLES.iter().map(|(id, n)| (SharedString::from(*n), *id == p.music.style)).collect(),
+        cx,
+        |d: &mut SettingsPage, _, cx| {
+            d.overlay.music_style_open = !d.overlay.music_style_open;
+            cx.notify();
+        },
+        |d: &mut SettingsPage, i, _, cx| {
+            d.overlay.music_style_open = false;
+            change(cx, |p| p.music.style = MUSIC_STYLES[i].0.to_string());
+        },
+    );
+    let chat_name = CHAT_STYLES.iter().find(|(id, _)| *id == p.chat.style).map(|(_, n)| *n).unwrap_or("Clásico");
+    let chat_select = select_field(
+        "stream-chat-style",
+        None,
+        chat_name,
+        false,
+        d.overlay.chat_style_open,
+        CHAT_STYLES.iter().map(|(id, n)| (SharedString::from(*n), *id == p.chat.style)).collect(),
+        cx,
+        |d: &mut SettingsPage, _, cx| {
+            d.overlay.chat_style_open = !d.overlay.chat_style_open;
+            cx.notify();
+        },
+        |d: &mut SettingsPage, i, _, cx| {
+            d.overlay.chat_style_open = false;
+            change(cx, |p| p.chat.style = CHAT_STYLES[i].0.to_string());
+        },
+    );
+
+    let music = card([
+        toggle_row(
+            "stream-music",
+            "Modo música",
+            Some("La canción que suena (Spotify, YouTube o cualquier reproductor) con su portada y la letra al ritmo de la música. La portada la da Windows; la letra se busca una vez por canción en LRCLIB y queda guardada."),
+            p.music.on,
+        )
+        .on_click(cx.listener(|_, _, _, cx| change(cx, |p| p.music.on = !p.music.on)))
+        .into_any_element(),
+        row("Estilo", None, music_select).into_any_element(),
+        row("Tamaño", Some("También con la rueda del mouse mientras la mueves."), sizes(Which::Music, p.music.scale)).into_any_element(),
+        row("Posición", None, corners(Which::Music, &p.music.corner)).into_any_element(),
+        row("Moverla en la pantalla", Some("Arrástrala donde quieras; doble clic o «Listo» para guardar."), move_button(Which::Music, "Mover la música", cx))
+            .into_any_element(),
+    ]);
+
+    let channel = d.overlay.stream_channel.clone().expect("made above");
+    let chat = card([
+        toggle_row(
+            "stream-chat",
+            "Modo stream (chat de Twitch)",
+            Some("El chat de tu canal encima del juego. Solo el nombre del canal: no hace falta iniciar sesión."),
+            p.chat.on,
+        )
+        .on_click(cx.listener(|_, _, _, cx| change(cx, |p| p.chat.on = !p.chat.on)))
+        .into_any_element(),
+        row("Canal de Twitch", None, div().w(px(260.)).child(input_box(&channel, false))).into_any_element(),
+        row("Estilo", None, chat_select).into_any_element(),
+        row("Tamaño", Some("También con la rueda del mouse mientras lo mueves."), sizes(Which::Chat, p.chat.scale)).into_any_element(),
+        row("Posición", None, corners(Which::Chat, &p.chat.corner)).into_any_element(),
+        row("Moverlo en la pantalla", Some("Arrástralo donde quieras; doble clic o «Listo» para guardar."), move_button(Which::Chat, "Mover el chat", cx))
+            .into_any_element(),
+    ]);
+
+    let both = card([toggle_row(
+        "stream-without-game",
+        "Mostrarlos también sin un juego abierto",
+        Some("Si está apagado, la música y el chat solo salen mientras juegas algo abierto desde FPSgames."),
+        p.without_game,
+    )
+    .on_click(cx.listener(|_, _, _, cx| change(cx, |p| p.without_game = !p.without_game)))
+    .into_any_element()]);
+
+    vec![
+        caption("Modo música").into_any_element(),
+        music.into_any_element(),
+        caption("Modo stream").into_any_element(),
+        chat.into_any_element(),
+        both.into_any_element(),
+    ]
 }

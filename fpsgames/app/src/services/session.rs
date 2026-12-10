@@ -65,6 +65,9 @@ pub struct Session {
     /// FPSgames: the FPS counter of each running game (Windows).
     #[cfg(windows)]
     fps: HashMap<String, heronite_overlay::fps::FpsCounter>,
+    /// FPSgames: the music and chat boxes (Windows).
+    #[cfg(windows)]
+    stream: heronite_overlay::stream::service::StreamOverlays,
 }
 
 impl EventEmitter<SessionEvent> for Session {}
@@ -77,7 +80,14 @@ pub fn init(cx: &mut App, data_paths: DataPaths, runtime: Arc<GameRuntime>) -> E
     if let Some(g) = cx.try_global::<SessionGlobal>() {
         return g.0.clone();
     }
+    #[cfg(windows)]
+    let stream = heronite_overlay::stream::service::StreamOverlays::start(
+        heronite_data::paths::AppPaths::for_data(&data_paths),
+        data_paths.root.join("lyrics"),
+    );
     let entity = cx.new(|_| Session {
+        #[cfg(windows)]
+        stream,
         data_paths,
         runtime,
         capture: None,
@@ -108,6 +118,12 @@ pub fn any_running(cx: &App) -> bool {
     get(cx).is_some_and(|s| !s.read(cx).running.is_empty())
 }
 
+/// FPSgames: the music and chat boxes (Settings → Overlay changes them).
+#[cfg(windows)]
+pub fn stream_of(cx: &App) -> Option<heronite_overlay::stream::service::StreamOverlays> {
+    Some(get(cx)?.read(cx).stream.clone())
+}
+
 /// The capture service, once a game was launched (the settings dialog shows
 /// its status).
 pub fn capture_of(cx: &App) -> Option<CaptureService> {
@@ -122,6 +138,8 @@ impl Session {
                 self.running.insert(app_name.clone());
                 self.begin_capture(app_name, cx);
                 self.begin_fps(app_name, cx);
+                #[cfg(windows)]
+                self.stream.game(true, self.runtime.pid_of(app_name));
                 self.begin_periodic(app_name, cx);
                 self.tell_client(app_name, true, cx);
                 crate::services::sync::game_started(cx);
@@ -130,6 +148,8 @@ impl Session {
                 self.running.remove(app_name);
                 self.end_capture(app_name);
                 self.end_fps(app_name, cx);
+                #[cfg(windows)]
+                self.stream.game(false, None);
                 // Before the session is taken out.
                 self.tell_client(app_name, false, cx);
                 self.tell_extensions(app_name, Some((*elapsed, record.is_some())), cx);
@@ -140,6 +160,8 @@ impl Session {
                 self.running.remove(app_name);
                 self.end_capture(app_name);
                 self.end_fps(app_name, cx);
+                #[cfg(windows)]
+                self.stream.game(false, None);
                 // Dropping cancels them; one still copying ends on its own.
                 self.periodic.remove(app_name);
             }
@@ -148,6 +170,8 @@ impl Session {
                 self.running.insert(app_name.clone());
                 self.begin_capture(app_name, cx);
                 self.begin_fps(app_name, cx);
+                #[cfg(windows)]
+                self.stream.game(true, self.runtime.pid_of(app_name));
                 self.begin_periodic(app_name, cx);
                 self.tell_client(app_name, true, cx);
                 crate::services::sync::game_started(cx);
