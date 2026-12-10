@@ -232,7 +232,8 @@ impl ReplayPrefs {
             .unwrap_or(if cfg!(windows) { "Ctrl+Shift+C" } else { "" })
             .to_string();
         Self {
-            enabled: value.get("enabled").and_then(Value::as_bool).unwrap_or(false),
+            // FPSgames on Windows: on until turned off, like NVIDIA's instant replay.
+            enabled: value.get("enabled").and_then(Value::as_bool).unwrap_or(cfg!(windows)),
             options: Options::from_value(&value),
             games,
             keyboard_accelerator,
