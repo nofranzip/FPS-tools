@@ -121,6 +121,28 @@ foreach ($f in @($Exe, $LoginExe, $ExtHostExe)) {
     if (-not (Test-Path -LiteralPath $f)) { Fail "$f not found (build it, or drop -NoBuild)" }
 }
 
+# FPSgames: FFmpeg for the replay (clips), next to the helpers. A GPL build
+# (FPSgames is GPL-3.0 too) from BtbN's daily builds, kept between runs.
+$FfmpegExe = Join-Path $BinDir 'ffmpeg.exe'
+if (-not (Test-Path -LiteralPath $FfmpegExe)) {
+    $ffZip = Join-Path $env:TEMP 'fpsgames-ffmpeg.zip'
+    $ffDir = Join-Path $env:TEMP 'fpsgames-ffmpeg'
+    Invoke-WebRequest -Uri 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip' -OutFile $ffZip
+    if (Test-Path -LiteralPath $ffDir) { Remove-Item -LiteralPath $ffDir -Recurse -Force }
+    Expand-Archive -LiteralPath $ffZip -DestinationPath $ffDir
+    $found = Get-ChildItem -Path $ffDir -Recurse -Filter 'ffmpeg.exe' | Select-Object -First 1
+    if (-not $found) { Fail 'ffmpeg.exe not found in the FFmpeg download' }
+    Copy-Item -LiteralPath $found.FullName -Destination $FfmpegExe
+}
+$ffCheck = & $FfmpegExe -hide_banner -filters 2>&1 | Out-String
+if ($ffCheck -notmatch 'ddagrab') { Fail 'this FFmpeg has no ddagrab' }
+
+# PresentMon (Intel, MIT) for the FPS counter.
+$PresentMonExe = Join-Path $BinDir 'PresentMon.exe'
+if (-not (Test-Path -LiteralPath $PresentMonExe)) {
+    Invoke-WebRequest -Uri 'https://github.com/GameTechDev/PresentMon/releases/download/v2.6.0/PresentMon-2.6.0-x64.exe' -OutFile $PresentMonExe
+}
+
 $Signing = Test-Signing
 $SignScript = Join-Path $PSScriptRoot 'sign.ps1'
 if ($Signing) {
@@ -150,6 +172,8 @@ $entries = [ordered]@{
     'FPSgames/fpsgames.exe'                    = $Exe
     'FPSgames/helpers/heronite-epic-login.exe' = $LoginExe
     'FPSgames/helpers/heronite-ext-host.exe'   = $ExtHostExe
+    'FPSgames/helpers/ffmpeg.exe'              = $FfmpegExe
+    'FPSgames/helpers/PresentMon.exe'          = $PresentMonExe
     'FPSgames/portable.txt'                    = (Join-Path $Packaging 'portable.txt')
     'FPSgames/LICENSE'                         = (Join-Path $Root 'LICENSE')
 }

@@ -88,10 +88,19 @@ pub struct Detected {
     pub info: Result<Info, String>,
 }
 
+/// Why there is nothing to record with.
+fn not_installed() -> String {
+    if cfg!(windows) {
+        tr!("FFmpeg was not found: reinstall FPSgames").to_string()
+    } else {
+        tr!("gpu-screen-recorder is not installed").to_string()
+    }
+}
+
 /// Blocking: whether gpu-screen-recorder is installed and what it can do.
 pub fn detect() -> Detected {
     match Program::find() {
-        None => Detected { program: None, info: Err(tr!("gpu-screen-recorder is not installed").into()) },
+        None => Detected { program: None, info: Err(not_installed()) },
         Some(p) => {
             let info = p.info();
             Detected { program: Some(p), info }
@@ -771,7 +780,7 @@ fn launch(
     let (program, info) = match cached {
         Some(found) => found,
         None => {
-            let program = Program::find().ok_or_else(|| tr!("gpu-screen-recorder is not installed").to_string())?;
+            let program = Program::find().ok_or_else(not_installed)?;
             let info = program.info()?;
             (program, info)
         }
@@ -795,7 +804,13 @@ fn launch(
     let monitor = screen.name.clone();
     let staging = root.join(STAGING);
     clean_staging(&staging);
-    let plan = Plan::new(opts, screen, encoding, game_audio, staging, program.socket_path());
+    #[allow(unused_mut)]
+    let mut plan = Plan::new(opts, screen, encoding, game_audio, staging, program.socket_path());
+    // FPSgames on Windows: FFmpeg with the card's own encoder.
+    #[cfg(windows)]
+    {
+        plan.ffmpeg_encoder = info.ffmpeg_encoder(codec);
+    }
     let recorder = Recorder::start(program.clone(), plan, on_state).map_err(|e| e.to_string())?;
     Ok(Launched { recorder, root, monitor, codec, detected: (program, info), waits_for_game_audio })
 }

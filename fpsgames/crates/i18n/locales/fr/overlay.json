@@ -138,5 +138,11 @@
   "media|Previous": "Précédent",
   "Media player": "Lecteur multimédia",
   "Other player": "Autre lecteur",
-  "Could not control the player: {err}": "Impossible de contrôler le lecteur : {err}"
+  "Could not control the player: {err}": "Impossible de contrôler le lecteur : {err}",
+  "Top left": "En haut à gauche",
+  "Top right": "En haut à droite",
+  "Bottom left": "En bas à gauche",
+  "Bottom right": "En bas à droite",
+  "Corner": "Coin",
+  "Frames per second and 1% low over the game. PresentMon reads Windows' graphics events, never the game. It needs the permission the installer asks for once (sign out and in again after installing).": "Images par seconde et 1 % low par-dessus le jeu. PresentMon lit les événements graphiques de Windows, jamais le jeu. Il faut l’autorisation que l’installateur demande une fois (déconnectez-vous puis reconnectez-vous après l’installation)."
 }

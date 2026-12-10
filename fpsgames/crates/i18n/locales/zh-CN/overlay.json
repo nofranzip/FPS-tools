@@ -138,5 +138,11 @@
   "media|Previous": "上一个",
   "Media player": "媒体播放器",
   "Other player": "其他播放器",
-  "Could not control the player: {err}": "无法控制播放器：{err}"
+  "Could not control the player: {err}": "无法控制播放器：{err}",
+  "Top left": "左上",
+  "Top right": "右上",
+  "Bottom left": "左下",
+  "Bottom right": "右下",
+  "Corner": "角落",
+  "Frames per second and 1% low over the game. PresentMon reads Windows' graphics events, never the game. It needs the permission the installer asks for once (sign out and in again after installing).": "在游戏上方显示每秒帧数和 1% 低帧。PresentMon 读取 Windows 的图形事件，从不读取游戏。需要安装程序请求一次的权限（安装后注销并重新登录）。"
 }

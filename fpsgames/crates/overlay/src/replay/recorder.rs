@@ -47,14 +47,20 @@ pub enum Program {
 impl Program {
     /// The installed one: the system's first, else the Flatpak. Blocking.
     pub fn find() -> Option<Program> {
+        #[cfg(windows)]
+        return super::ffmpeg::find().map(Program::Native);
+        #[cfg(not(windows))]
         if let Some(path) = in_path(BINARY) {
             return Some(Program::Native(path));
         }
-        in_path("flatpak")?;
-        let mut cmd = Command::new("flatpak");
-        cmd.args(["info", FLATPAK_ID]);
-        let found = Run::new().timeout(Duration::from_secs(5)).run(&mut cmd).is_ok_and(|o| o.success());
-        found.then_some(Program::Flatpak)
+        #[cfg(not(windows))]
+        {
+            in_path("flatpak")?;
+            let mut cmd = Command::new("flatpak");
+            cmd.args(["info", FLATPAK_ID]);
+            let found = Run::new().timeout(Duration::from_secs(5)).run(&mut cmd).is_ok_and(|o| o.success());
+            found.then_some(Program::Flatpak)
+        }
     }
 
     fn command(&self) -> Command {
@@ -70,6 +76,10 @@ impl Program {
 
     /// What it can do here (`--info`). Blocking.
     pub fn info(&self) -> Result<Info, String> {
+        #[cfg(windows)]
+        if let Program::Native(path) = self {
+            return super::ffmpeg::info(path);
+        }
         let mut cmd = self.command();
         cmd.arg("--info");
         clean_env(&mut cmd);
@@ -126,6 +136,11 @@ pub enum State {
 
 struct Shared {
     socket: PathBuf,
+    /// Windows: the staging folder the pieces go to, and FFmpeg.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    out_dir: PathBuf,
+    #[cfg_attr(not(windows), allow(dead_code))]
+    program: Program,
     cancel: Arc<Cancel>,
     state: Mutex<State>,
     on_state: Box<dyn Fn(&State) + Send + Sync>,
@@ -167,6 +182,8 @@ impl Recorder {
     pub fn start(program: Program, plan: Plan, on_state: impl Fn(&State) + Send + Sync + 'static) -> std::io::Result<Self> {
         let shared = Arc::new(Shared {
             socket: plan.socket.clone(),
+            out_dir: plan.out_dir.clone(),
+            program: program.clone(),
             cancel: Cancel::new(),
             state: Mutex::new(State::Starting),
             on_state: Box::new(on_state),
@@ -185,6 +202,10 @@ impl Recorder {
     pub fn save(&self, seconds: u32) -> Result<PathBuf, String> {
         if let State::Failed(why) = self.state() {
             return Err(why);
+        }
+        #[cfg(windows)]
+        if let Program::Native(ffmpeg) = &self.shared.program {
+            return super::ffmpeg::save(ffmpeg, &self.shared.out_dir, seconds);
         }
         save_replay(&self.shared.socket, seconds)
     }
@@ -227,6 +248,21 @@ fn supervise(shared: &Shared, program: &Program, mut plan: Plan) {
         let mut last_error: Option<String> = None;
         let mut on_line = |line: &str| log_line(line, &mut last_error);
         let mut cmd = program.command();
+        #[cfg(windows)]
+        let loopback = {
+            // What the PC plays, through a pipe FFmpeg reads.
+            let mut loopback = None;
+            if !plan.audio.is_empty() {
+                let name = format!("fpsgames-replay-{}-{}", std::process::id(), NEXT_SOCKET.fetch_add(1, Ordering::Relaxed));
+                match heronite_platform::recording::Loopback::start(&name) {
+                    Ok((l, format)) => loopback = Some((l, name, format)),
+                    Err(e) => log::warn!("replay: recording without sound: {e}"),
+                }
+            }
+            cmd.args(super::ffmpeg::args(&plan, loopback.as_ref().map(|(_, n, f)| (n.as_str(), *f))));
+            loopback
+        };
+        #[cfg(not(windows))]
         cmd.args(plan.args());
         clean_env(&mut cmd);
         log::info!(
@@ -240,18 +276,34 @@ fn supervise(shared: &Shared, program: &Program, mut plan: Plan) {
         );
         let out =
             Run::new().cancel(&shared.cancel).poll(&poll).on_line(&mut on_line).grace(Duration::from_secs(5)).no_capture().run(&mut cmd);
+        #[cfg(windows)]
+        if let Some((l, _, _)) = loopback {
+            l.stop();
+        }
         if shared.cancel.is_requested() {
             break;
         }
         let why = match out {
             Ok(o) => describe(o.code, last_error),
             Err(e) => {
+                #[cfg(windows)]
+                shared.set(State::Failed(format!("FFmpeg: {e}")));
+                #[cfg(not(windows))]
                 shared.set(State::Failed(tr!("gpu-screen-recorder could not start: {err}", err = e.to_string())));
                 return;
             }
         };
         log::warn!("replay: the recorder ended: {why}");
         let ran = started.elapsed();
+        #[cfg(windows)]
+        if ran < MIN_RUN && plan.ffmpeg_encoder != "h264_mf" {
+            // The card's encoder could not start (an old driver, a card it
+            // does not know): Media Foundation's H.264 instead.
+            log::warn!("replay: {} could not record: h264_mf now", plan.ffmpeg_encoder);
+            plan.ffmpeg_encoder = "h264_mf".into();
+            plan.encoding.codec = heronite_data::replay_prefs::Codec::H264;
+            continue;
+        }
         if ran < MIN_RUN && plan.encoding.vulkan {
             // Vulkan video is experimental in gpu-screen-recorder.
             log::warn!("replay: Vulkan video could not record: the card's usual encoder now");
@@ -291,7 +343,10 @@ fn log_line(line: &str, last_error: &mut Option<String>) {
     if line.is_empty() {
         return;
     }
-    if let Some(e) = line.strip_prefix("gsr error:") {
+    if cfg!(windows) && (line.contains("Error") || line.contains("error") || line.contains("Failed") || line.contains("failed")) {
+        log::warn!("replay: {line}");
+        *last_error = Some(line.to_string());
+    } else if let Some(e) = line.strip_prefix("gsr error:") {
         log::warn!("replay: {line}");
         *last_error = Some(e.trim().to_string());
     } else if line.starts_with("gsr warning:") {

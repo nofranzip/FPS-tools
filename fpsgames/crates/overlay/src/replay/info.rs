@@ -44,6 +44,8 @@ pub struct Info {
     /// ones through Vulkan video.
     pub codecs: Vec<String>,
     pub screens: Vec<Screen>,
+    /// Windows (FFmpeg): the encoder of each codec (`h264` → `h264_nvenc`).
+    pub ffmpeg_encoders: Vec<(String, String)>,
 }
 
 impl Info {
@@ -111,6 +113,11 @@ impl Info {
             Encoder::Native => false,
         };
         wanted && self.encodes_vulkan(codec)
+    }
+
+    /// Windows (FFmpeg): the encoder that records `codec` here.
+    pub fn ffmpeg_encoder(&self, codec: Codec) -> String {
+        self.ffmpeg_encoders.iter().find(|(c, _)| c == codec.as_str()).map(|(_, e)| e.clone()).unwrap_or_default()
     }
 
     pub fn version_text(&self) -> String {

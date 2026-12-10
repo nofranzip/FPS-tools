@@ -7,18 +7,28 @@ use std::time::Duration;
 use heronite_data::proc::Run;
 use serde_json::Value;
 
+#[cfg_attr(windows, allow(unused_imports))]
 use crate::procs::belongs_to;
 
 /// The monitor (connector name) the game whose process (group leader) is
 /// `game_pid` shows on, else the focused one. `None` outside Hyprland.
 /// Blocking.
 pub fn game_monitor(game_pid: Option<u32>) -> Option<String> {
+    #[cfg(windows)]
+    return super::ffmpeg::game_monitor(game_pid);
+    #[cfg(not(windows))]
+    hyprland_monitor(game_pid)
+}
+
+#[cfg(not(windows))]
+fn hyprland_monitor(game_pid: Option<u32>) -> Option<String> {
     std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE")?;
     let monitors = hyprctl("monitors")?;
     let clients = game_pid.and_then(|_| hyprctl("clients")).unwrap_or(Value::Null);
     pick(&monitors, &clients, |pid| game_pid.is_some_and(|g| belongs_to(pid, g)))
 }
 
+#[cfg_attr(windows, allow(dead_code))]
 fn hyprctl(what: &str) -> Option<Value> {
     let out = Run::new().timeout(Duration::from_secs(3)).run(Command::new("hyprctl").args(["-j", what])).ok()?;
     out.success().then(|| serde_json::from_str(&out.stdout_text()).ok()).flatten()
@@ -26,6 +36,7 @@ fn hyprctl(what: &str) -> Option<Value> {
 
 /// The monitor of the game's window (a fullscreen one first), else the
 /// focused monitor, else the first.
+#[cfg_attr(windows, allow(dead_code))]
 fn pick(monitors: &Value, clients: &Value, is_game: impl Fn(u32) -> bool) -> Option<String> {
     let monitors = monitors.as_array()?;
     let name_of = |id: i64| monitors.iter().find(|m| m["id"].as_i64() == Some(id)).and_then(|m| m["name"].as_str());

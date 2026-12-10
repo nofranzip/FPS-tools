@@ -100,7 +100,7 @@ try {
 } finally {
     $archive.Dispose()
 }
-$expected = @('FPSgames/fpsgames.exe', 'FPSgames/helpers/heronite-epic-login.exe', 'FPSgames/helpers/heronite-ext-host.exe', 'FPSgames/portable.txt', 'FPSgames/LICENSE' | Sort-Object)
+$expected = @('FPSgames/fpsgames.exe', 'FPSgames/helpers/heronite-epic-login.exe', 'FPSgames/helpers/heronite-ext-host.exe', 'FPSgames/helpers/ffmpeg.exe', 'FPSgames/helpers/PresentMon.exe', 'FPSgames/portable.txt', 'FPSgames/LICENSE' | Sort-Object)
 Check (($names -join '|') -eq ($expected -join '|')) "zip holds exactly $($expected -join ', ') (has: $($names -join ', '))"
 
 $work = Join-Path ([IO.Path]::GetTempPath()) ('heronite-smoke-' + [guid]::NewGuid().ToString('N').Substring(0, 8))

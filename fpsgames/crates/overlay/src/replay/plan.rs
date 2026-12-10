@@ -167,6 +167,8 @@ pub struct Plan {
     /// on disk, the buffer.
     pub out_dir: PathBuf,
     pub socket: PathBuf,
+    /// Windows: FFmpeg's encoder (`h264_nvenc`); set from the [`Info`](super::Info).
+    pub ffmpeg_encoder: String,
 }
 
 impl Plan {
@@ -194,6 +196,7 @@ impl Plan {
             out_dir,
             socket,
             screen,
+            ffmpeg_encoder: String::new(),
         }
     }
 

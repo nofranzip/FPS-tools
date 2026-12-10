@@ -224,7 +224,13 @@ impl ReplayPrefs {
             .flatten()
             .filter_map(|(key, on)| Some((key.clone(), on.as_bool()?)))
             .collect();
-        let keyboard_accelerator = value.get("keyboardShortcut").and_then(Value::as_str).map(str::trim).unwrap_or_default().to_string();
+        let keyboard_accelerator = value
+            .get("keyboardShortcut")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            // FPSgames on Windows: Ctrl+Shift+C saves a clip, as in FPSgames 1.
+            .unwrap_or(if cfg!(windows) { "Ctrl+Shift+C" } else { "" })
+            .to_string();
         Self {
             enabled: value.get("enabled").and_then(Value::as_bool).unwrap_or(false),
             options: Options::from_value(&value),

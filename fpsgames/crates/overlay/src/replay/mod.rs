@@ -20,6 +20,9 @@
 //!
 //! gpu-screen-recorder is Linux only: elsewhere [`Program::find`] finds none.
 
+// FFmpeg on Windows (FPSgames).
+#[cfg(windows)]
+pub mod ffmpeg;
 pub mod info;
 // A Unix socket.
 #[cfg(target_os = "linux")]

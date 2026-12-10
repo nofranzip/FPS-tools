@@ -196,11 +196,13 @@ const fn built_in(feature: Feature) -> bool {
         | Feature::StoreClients
         | Feature::LauncherImports
         | Feature::SteamGameSettings
-        | Feature::XboxStore => true,
+        | Feature::XboxStore
+        // FPSgames: the replay records with FFmpeg on Windows.
+        | Feature::Replay => true,
         Feature::Overlay => cfg!(windows),
         // Mods on Windows wait until mod archives open without 7-Zip or
         // bsdtar on the PATH, and the game folder is put back reliably.
-        Feature::Mods | Feature::Wine | Feature::HeroicMigration | Feature::Replay | Feature::Sandbox | Feature::Wrappers => false,
+        Feature::Mods | Feature::Wine | Feature::HeroicMigration | Feature::Sandbox | Feature::Wrappers => false,
     }
 }
 
@@ -268,7 +270,7 @@ mod tests {
     #[test]
     fn linux_has_everything_but_windows_own_store_and_the_heroic_copy() {
         assert_eq!(built_in(Feature::Overlay), cfg!(any(target_os = "linux", windows)));
-        assert_eq!(built_in(Feature::Replay), cfg!(target_os = "linux"));
+        assert!(built_in(Feature::Replay));
         // Heroic's games come in only from Settings → Other launchers.
         assert!(!built_in(Feature::HeroicMigration));
         if cfg!(target_os = "linux") {

@@ -5,6 +5,9 @@
 
 pub mod audio;
 pub mod controller;
+// FPSgames: the FPS counter (PresentMon) on Windows.
+#[cfg(windows)]
+pub mod fps;
 pub mod game_window;
 pub mod gamescope;
 pub mod input;

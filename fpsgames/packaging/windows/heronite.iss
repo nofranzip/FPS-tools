@@ -103,30 +103,36 @@ english.PortableFolder=This folder holds a portable copy of FPSgames (portable.t
 english.CloseRunning=FPSgames is running. Close it and continue uninstalling?
 english.ShortcutComment=Every game you own, in one launcher
 english.OldVersion=The previous FPSgames (version 1) is installed. Uninstall it now? FPSgames 2 replaces it; your games are not touched.
+english.FpsPermission=Allow the FPS counter (asks for administrator permission once; sign out and in again afterwards)
 brazilianportuguese.DeleteUserData=Excluir também sua biblioteca, configurações e cache do FPSgames?%n%n%1%n%2%n%nOs jogos que você instalou não ficam nessas pastas e continuarão onde estão. Escolha Não para manter tudo para uma instalação futura.
 brazilianportuguese.PortableFolder=Esta pasta contém uma cópia portátil do FPSgames (portable.txt). Escolha outra pasta ou exclua portable.txt para transformar essa cópia em uma instalação.
 brazilianportuguese.CloseRunning=O FPSgames está em execução. Deseja fechá-lo e continuar a desinstalação?
 brazilianportuguese.ShortcutComment=Todos os seus jogos em um só launcher
 brazilianportuguese.OldVersion=O FPSgames anterior (versão 1) está instalado. Desinstalá-lo agora? O FPSgames 2 o substitui; seus jogos não são afetados.
+brazilianportuguese.FpsPermission=Permitir o contador de FPS (pede permissão de administrador uma vez; saia e entre de novo depois)
 spanish.DeleteUserData=¿Quieres eliminar también tu biblioteca, configuración y caché de FPSgames?%n%n%1%n%2%n%nLos juegos que has instalado no están en estas carpetas y permanecerán donde están. Elige No para conservarlo todo para una instalación futura.
 spanish.PortableFolder=Esta carpeta contiene una copia portátil de FPSgames (portable.txt). Elige otra carpeta o elimina portable.txt para convertir esa copia en una instalación.
 spanish.CloseRunning=FPSgames se está ejecutando. ¿Quieres cerrarlo y continuar con la desinstalación?
 spanish.ShortcutComment=Todos tus juegos en un solo lanzador
 spanish.OldVersion=Tienes instalado el FPSgames anterior (versión 1). ¿Desinstalarlo ahora? FPSgames 2 lo reemplaza; tus juegos no se tocan.
+spanish.FpsPermission=Permitir el contador de FPS (pide permiso de administrador una vez; cierra sesión y vuelve a entrar después)
 german.DeleteUserData=Auch deine FPSgames-Bibliothek, Einstellungen und den Cache löschen?%n%n%1%n%2%n%nDeine installierten Spiele befinden sich nicht in diesen Ordnern und bleiben erhalten. Wähle Nein, um alles für eine spätere Installation zu behalten.
 german.PortableFolder=Dieser Ordner enthält eine portable Kopie von FPSgames (portable.txt). Wähle einen anderen Ordner oder lösche portable.txt, um diese Kopie in eine installierte Version umzuwandeln.
 german.CloseRunning=FPSgames wird ausgeführt. Möchtest du es schließen und mit der Deinstallation fortfahren?
 german.ShortcutComment=Alle deine Spiele in einem Launcher
 german.OldVersion=Das vorherige FPSgames (Version 1) ist installiert. Jetzt deinstallieren? FPSgames 2 ersetzt es; deine Spiele bleiben unberührt.
+german.FpsPermission=FPS-Zähler erlauben (fragt einmal nach Administratorrechten; danach ab- und wieder anmelden)
 
 french.DeleteUserData=Supprimer aussi votre bibliothèque, vos paramètres et le cache de FPSgames ?%n%n%1%n%2%n%nVos jeux installés ne sont pas dans ces dossiers et resteront à leur emplacement actuel. Choisissez Non pour tout conserver en vue d’une installation ultérieure.
 french.PortableFolder=Ce dossier contient une copie portable de FPSgames (portable.txt). Choisissez un autre dossier ou supprimez portable.txt pour convertir cette copie en version installée.
 french.CloseRunning=FPSgames est en cours d’exécution. Le fermer et poursuivre la désinstallation ?
 french.ShortcutComment=Tous vos jeux dans un seul launcher
 french.OldVersion=L’ancien FPSgames (version 1) est installé. Le désinstaller maintenant ? FPSgames 2 le remplace ; vos jeux ne sont pas touchés.
+french.FpsPermission=Autoriser le compteur de FPS (demande une fois les droits d’administrateur ; déconnectez-vous puis reconnectez-vous ensuite)
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+Name: "fpspermission"; Description: "{cm:FpsPermission}"
 
 [Files]
 Source: "{#BinDir}\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
@@ -135,6 +141,10 @@ Source: "{#BinDir}\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#BinDir}\heronite-epic-login.exe"; DestDir: "{app}\helpers"; Flags: ignoreversion
 ; The extension host, which runs general extensions; also looked for there.
 Source: "{#BinDir}\heronite-ext-host.exe"; DestDir: "{app}\helpers"; Flags: ignoreversion
+; FFmpeg: the replay (clips) on Windows.
+Source: "{#BinDir}\ffmpeg.exe"; DestDir: "{app}\helpers"; Flags: ignoreversion
+; PresentMon (Intel, MIT): the FPS counter.
+Source: "{#BinDir}\PresentMon.exe"; DestDir: "{app}\helpers"; Flags: ignoreversion
 Source: "..\..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "package-format"; DestDir: "{app}"; Flags: ignoreversion
 
@@ -153,6 +163,10 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: 
 Root: HKCU; Subkey: "Software\Classes\fpsgames"; Flags: dontcreatekey uninsdeletekey
 
 [Run]
+; The FPS counter reads Windows' graphics events: the "Performance Log Users"
+; group (SID S-1-5-32-559) allows it without administrator rights. Asked once,
+; only on an interactive install.
+Filename: "powershell.exe"; Parameters: "-NoProfile -WindowStyle Hidden -Command ""Add-LocalGroupMember -SID 'S-1-5-32-559' -Member '{computername}\{username}' -ErrorAction SilentlyContinue"""; Flags: shellexec runhidden waituntilterminated; Verb: runas; Tasks: fpspermission; Check: not WizardSilent
 Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Description: "{cm:LaunchProgram,FPSgames}"; Flags: nowait postinstall; Check: ShouldLaunch
 
 [Code]

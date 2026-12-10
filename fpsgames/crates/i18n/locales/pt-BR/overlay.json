@@ -138,5 +138,11 @@
   "media|Previous": "Anterior",
   "Media player": "Player de mídia",
   "Other player": "Outro player",
-  "Could not control the player: {err}": "Não foi possível controlar o player: {err}"
+  "Could not control the player: {err}": "Não foi possível controlar o player: {err}",
+  "Top left": "Superior esquerdo",
+  "Top right": "Superior direito",
+  "Bottom left": "Inferior esquerdo",
+  "Bottom right": "Inferior direito",
+  "Corner": "Canto",
+  "Frames per second and 1% low over the game. PresentMon reads Windows' graphics events, never the game. It needs the permission the installer asks for once (sign out and in again after installing).": "Quadros por segundo e 1% low sobre o jogo. O PresentMon lê os eventos gráficos do Windows, nunca o jogo. Precisa da permissão que o instalador pede uma vez (saia e entre de novo depois de instalar)."
 }

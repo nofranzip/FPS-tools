@@ -105,6 +105,33 @@ impl ChordButton {
 }
 
 /// The keyboard shortcut that opens the overlay unless changed.
+/// FPSgames: the corner of the FPS counter.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum FpsCorner {
+    #[default]
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    BottomRight,
+}
+
+impl FpsCorner {
+    pub const ALL: [FpsCorner; 4] = [FpsCorner::TopLeft, FpsCorner::TopRight, FpsCorner::BottomLeft, FpsCorner::BottomRight];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            FpsCorner::TopLeft => "top-left",
+            FpsCorner::TopRight => "top-right",
+            FpsCorner::BottomLeft => "bottom-left",
+            FpsCorner::BottomRight => "bottom-right",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|c| c.as_str() == value)
+    }
+}
+
 pub const DEFAULT_KEYBOARD_ACCELERATOR: &str = if cfg!(windows) { "CommandOrControl+Shift+G" } else { "Super+G" };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -123,6 +150,9 @@ pub struct OverlayPrefs {
     pub keyboard_accelerator: String,
     /// It opens with no game running too.
     pub without_game: bool,
+    /// FPSgames: the FPS counter over the game (Windows), and its corner.
+    pub fps_counter: bool,
+    pub fps_corner: FpsCorner,
 }
 
 impl Default for OverlayPrefs {
@@ -139,6 +169,8 @@ impl Default for OverlayPrefs {
             keyboard_shortcut: true,
             keyboard_accelerator: DEFAULT_KEYBOARD_ACCELERATOR.into(),
             without_game: false,
+            fps_counter: true,
+            fps_corner: FpsCorner::TopLeft,
         }
     }
 }
@@ -175,6 +207,8 @@ impl OverlayPrefs {
                 .filter(|a| !a.is_empty())
                 .map_or(d.keyboard_accelerator, str::to_string),
             without_game: flag("withoutGame", d.without_game),
+            fps_counter: flag("fpsCounter", d.fps_counter),
+            fps_corner: value.get("fpsCorner").and_then(Value::as_str).and_then(FpsCorner::parse).unwrap_or(d.fps_corner),
         }
     }
 
@@ -195,6 +229,8 @@ impl OverlayPrefs {
             doc["keyboardShortcut"] = json!(self.keyboard_shortcut);
             doc["keyboardAccelerator"] = json!(self.keyboard_accelerator);
             doc["withoutGame"] = json!(self.without_game);
+            doc["fpsCounter"] = json!(self.fps_counter);
+            doc["fpsCorner"] = json!(self.fps_corner.as_str());
             Ok(())
         })
     }
@@ -233,6 +269,8 @@ mod tests {
             keyboard_shortcut: false,
             keyboard_accelerator: "Ctrl+Shift+O".into(),
             without_game: true,
+            fps_counter: false,
+            fps_corner: FpsCorner::BottomRight,
         };
         p.save(&paths).unwrap();
         assert_eq!(OverlayPrefs::load(&paths), p);

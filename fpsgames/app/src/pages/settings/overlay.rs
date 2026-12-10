@@ -8,7 +8,7 @@
 
 use gpui_kit::prelude::*;
 use gpui_kit::*;
-use heronite_data::overlay_prefs::{ChordButton, OverlayPrefs, Side, DEFAULT_KEYBOARD_ACCELERATOR, VOLUME_STEPS};
+use heronite_data::overlay_prefs::{ChordButton, FpsCorner, OverlayPrefs, Side, DEFAULT_KEYBOARD_ACCELERATOR, VOLUME_STEPS};
 use heronite_i18n::{tr, trn};
 use heronite_overlay::input::Controller;
 use heronite_platform::{supported, Feature};
@@ -420,10 +420,42 @@ pub fn render(d: &mut SettingsPage, window: &mut Window, cx: &mut Context<Settin
                 )))
         });
 
+    // FPSgames: the FPS counter, on its own (it does not need the panel).
+    let corner_tabs = {
+        let page = cx.entity().downgrade();
+        tabs(
+            "overlay-fps-corner",
+            &[
+                (FpsCorner::TopLeft, tr!("Top left")),
+                (FpsCorner::TopRight, tr!("Top right")),
+                (FpsCorner::BottomLeft, tr!("Bottom left")),
+                (FpsCorner::BottomRight, tr!("Bottom right")),
+            ],
+            p.fps_corner,
+            move |v, _, cx| {
+                page.update(cx, |d, cx| update(d, cx, |p| p.fps_corner = v)).ok();
+            },
+        )
+    };
+    let fps = card([
+        toggle_row(
+            "overlay-fps",
+            tr!("FPS counter"),
+            Some(tr!(
+                "Frames per second and 1% low over the game. PresentMon reads Windows' graphics events, never the game. It needs the permission the installer asks for once (sign out and in again after installing)."
+            )),
+            p.fps_counter,
+        )
+        .on_click(cx.listener(|d, _, _, cx| update(d, cx, |p| p.fps_counter = !p.fps_counter)))
+        .into_any_element(),
+        row(tr!("Corner"), None, corner_tabs).into_any_element(),
+    ]);
+
     let dim = |enabled: bool, el: Div| div().when(!enabled, |d| d.opacity(0.5)).child(el);
     div()
         .flex()
         .flex_col()
+        .when(cfg!(windows), |col| col.child(caption(tr!("FPS counter"))).child(fps))
         .child(caption(tr!("Overlay")))
         .child(main)
         .child(caption(tr!("Keyboard")))

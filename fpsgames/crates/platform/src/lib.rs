@@ -76,6 +76,8 @@ pub mod pad_battery;
 #[cfg(windows)]
 pub mod power;
 #[cfg(windows)]
+pub mod recording;
+#[cfg(windows)]
 pub mod registry;
 #[cfg(windows)]
 pub mod shortcut;

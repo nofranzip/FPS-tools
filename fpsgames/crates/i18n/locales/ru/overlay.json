@@ -138,5 +138,11 @@
   "media|Previous": "Предыдущий трек",
   "Media player": "Медиаплеер",
   "Other player": "Другой плеер",
-  "Could not control the player: {err}": "Не удалось управлять плеером: {err}"
+  "Could not control the player: {err}": "Не удалось управлять плеером: {err}",
+  "Top left": "Слева сверху",
+  "Top right": "Справа сверху",
+  "Bottom left": "Слева снизу",
+  "Bottom right": "Справа снизу",
+  "Corner": "Угол",
+  "Frames per second and 1% low over the game. PresentMon reads Windows' graphics events, never the game. It needs the permission the installer asks for once (sign out and in again after installing).": "Кадры в секунду и 1% low поверх игры. PresentMon читает графические события Windows, а не игру. Нужно разрешение, которое установщик запрашивает один раз (после установки выйдите из системы и войдите снова)."
 }

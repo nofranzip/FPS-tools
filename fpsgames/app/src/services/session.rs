@@ -62,6 +62,9 @@ pub struct Session {
     running: HashSet<String>,
     /// Save backups of each running game that has them (`app_name`).
     periodic: HashMap<String, PeriodicBackups>,
+    /// FPSgames: the FPS counter of each running game (Windows).
+    #[cfg(windows)]
+    fps: HashMap<String, heronite_overlay::fps::FpsCounter>,
 }
 
 impl EventEmitter<SessionEvent> for Session {}
@@ -82,6 +85,8 @@ pub fn init(cx: &mut App, data_paths: DataPaths, runtime: Arc<GameRuntime>) -> E
         capture_games: HashMap::new(),
         running: HashSet::new(),
         periodic: HashMap::new(),
+        #[cfg(windows)]
+        fps: HashMap::new(),
     });
     cx.set_global(SessionGlobal(entity.clone()));
     entity
@@ -116,6 +121,7 @@ impl Session {
             LaunchEvent::Launching { app_name } => {
                 self.running.insert(app_name.clone());
                 self.begin_capture(app_name, cx);
+                self.begin_fps(app_name, cx);
                 self.begin_periodic(app_name, cx);
                 self.tell_client(app_name, true, cx);
                 crate::services::sync::game_started(cx);
@@ -123,6 +129,7 @@ impl Session {
             LaunchEvent::Exited { app_name, elapsed, record, .. } => {
                 self.running.remove(app_name);
                 self.end_capture(app_name);
+                self.end_fps(app_name, cx);
                 // Before the session is taken out.
                 self.tell_client(app_name, false, cx);
                 self.tell_extensions(app_name, Some((*elapsed, record.is_some())), cx);
@@ -132,6 +139,7 @@ impl Session {
             LaunchEvent::Error { app_name, .. } => {
                 self.running.remove(app_name);
                 self.end_capture(app_name);
+                self.end_fps(app_name, cx);
                 // Dropping cancels them; one still copying ends on its own.
                 self.periodic.remove(app_name);
             }
@@ -139,6 +147,7 @@ impl Session {
             LaunchEvent::Running { app_name, .. } if !self.running.contains(app_name) => {
                 self.running.insert(app_name.clone());
                 self.begin_capture(app_name, cx);
+                self.begin_fps(app_name, cx);
                 self.begin_periodic(app_name, cx);
                 self.tell_client(app_name, true, cx);
                 crate::services::sync::game_started(cx);
@@ -253,6 +262,72 @@ impl Session {
         })
         .detach();
     }
+
+    /// FPSgames: the FPS counter over the game, when Settings → Overlay has
+    /// it on. The game's process shows up a moment after the launch.
+    #[cfg(windows)]
+    fn begin_fps(&mut self, app_name: &str, cx: &mut Context<Self>) {
+        let app = heronite_data::paths::AppPaths::for_data(&self.data_paths);
+        let prefs = heronite_data::overlay_prefs::OverlayPrefs::load(&app);
+        if !prefs.fps_counter || self.fps.contains_key(app_name) {
+            return;
+        }
+        use heronite_data::overlay_prefs::FpsCorner;
+        use heronite_overlay::fps::Corner;
+        let corner = match prefs.fps_corner {
+            FpsCorner::TopLeft => Corner::TopLeft,
+            FpsCorner::TopRight => Corner::TopRight,
+            FpsCorner::BottomLeft => Corner::BottomLeft,
+            FpsCorner::BottomRight => Corner::BottomRight,
+        };
+        let runtime = self.runtime.clone();
+        let name = app_name.to_string();
+        cx.spawn(async move |this, cx| {
+            for tries in 0..60 {
+                if !this.update(cx, |s, _| s.running.contains(&name)).unwrap_or(false) {
+                    return;
+                }
+                // Without a pid (a store started it) the game's processes are
+                // still told apart by the job FPSgames tracks them in.
+                let pid = runtime.pid_of(&name).filter(|p| *p > 4).or((tries >= 15).then_some(0));
+                if let Some(pid) = pid {
+                    let counter = cx.background_spawn(async move { heronite_overlay::fps::FpsCounter::start(pid, corner) }).await;
+                    let Some(counter) = counter else { return };
+                    let leftover = this
+                        .update(cx, |s, _| {
+                            if s.running.contains(&name) {
+                                s.fps.insert(name.clone(), counter);
+                                None
+                            } else {
+                                Some(counter)
+                            }
+                        })
+                        .ok()
+                        .flatten();
+                    if let Some(c) = leftover {
+                        cx.background_spawn(async move { drop(c) }).detach();
+                    }
+                    return;
+                }
+                cx.background_executor().timer(Duration::from_secs(1)).await;
+            }
+        })
+        .detach();
+    }
+
+    #[cfg(not(windows))]
+    fn begin_fps(&mut self, _app_name: &str, _cx: &mut Context<Self>) {}
+
+    #[cfg(windows)]
+    fn end_fps(&mut self, app_name: &str, cx: &mut Context<Self>) {
+        if let Some(counter) = self.fps.remove(app_name) {
+            // Stopping waits for PresentMon and the box's thread.
+            cx.background_spawn(async move { drop(counter) }).detach();
+        }
+    }
+
+    #[cfg(not(windows))]
+    fn end_fps(&mut self, _app_name: &str, _cx: &mut Context<Self>) {}
 
     fn end_capture(&mut self, app_name: &str) {
         if let (Some(svc), Some(runner)) = (self.capture.clone(), self.capture_games.remove(app_name)) {
