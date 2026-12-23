@@ -6,6 +6,7 @@ const path = require('path');
 const fs = require('fs');
 const winmouse = require('./winmouse');
 const { Cheats } = require('./cheats-main');
+const { Cursors } = require('./cursors-main');
 
 const APP_PAGE = path.join(__dirname, 'cheats', 'cheats.html');
 
@@ -85,6 +86,7 @@ function buildMenus() {
     { label: 'Mi mouse', click: () => openView('mouse') },
     { label: 'CHEATS', click: () => openView('cheats') },
     { label: 'Entrenamiento', click: () => openView('training') },
+    { label: 'Punteros', click: () => openView('cursors') },
     { type: 'separator' },
     ...(s ? [
       { label: s.runtime.auto ? 'Detener Auto Click' : 'Iniciar Auto Click' + (auto.hotkey ? ' (' + auto.hotkey + ')' : ''), enabled: auto.enabled && s.engine.state === 'ready', click: () => cheats.toggleAuto() },
@@ -257,6 +259,7 @@ app.whenReady().then(() => {
   cheats.onChange = () => { if (!cheats._trayT) cheats._trayT = setTimeout(() => { cheats._trayT = null; buildMenus(); }, 1000); };
   cheats.attach(win);
   cheats.start(win);
+  new Cursors(cheats.engine, () => settings, saveSettings);
   createTray();
 });
 

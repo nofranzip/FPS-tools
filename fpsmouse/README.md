@@ -10,19 +10,29 @@ Programa de configuración de mouse para Windows, de la familia **FPS tools**. J
 |---|---|
 | ![CHEATS](docs/cheats.png) | ![Entrenamiento](docs/entrenamiento.png) |
 
+| Punteros | Ajustes (colores) |
+|---|---|
+| ![Punteros](docs/punteros.png) | ![Ajustes](docs/ajustes.png) |
+
+| Windows | |
+|---|---|
+| ![Windows](docs/windows.png) | |
+
+<!-- -->
 | Ajustes (colores) | Windows |
 |---|---|
 | ![Ajustes](docs/ajustes.png) | ![Windows](docs/windows.png) |
 
 ## Qué hace
 
-El programa tiene cinco apartados, cada uno con su botón arriba:
+El programa tiene seis apartados, cada uno con su botón arriba:
 
 | Apartado | |
 |---|---|
 | **Mi mouse** | **Con cualquier mouse, aunque no tenga marca ni drivers:** DPI virtual por niveles (con botón lateral para cambiarlos), reasignar botones laterales y rueda (teclas, volumen, copiar/pegar, cambiar DPI…), arreglar el doble clic fantasma y medidor de polling rate. **Con mouse de marca gamer** además detecta tu mouse (y lo recuerda). DPI por niveles con botones rápidos, polling rate, sensibilidad de clic (debounce), altura de levantado, botones e iluminación. Los cambios se guardan en el mouse con un botón. Sin internet. |
 | **CHEATS** | **Clics**: Auto Clicker y Rapid Fire. **Puntería**: mira en pantalla (9 tipos y estilos rápidos) y sensibilidad por perfil con botón sniper. **Macros** con grabación, y **Automatización** (secuencias de clics y atajos). |
 | **Entrenamiento** | Aim Lab 3D con la sensibilidad y FOV de tu juego, Aim Trainer, Aim Tracking, Test de CPS con gráfico AVG/RT, práctica de jitter/butterfly/drag y contador de clics (hoy, sesión, total). |
+| **Punteros** | Cambia el puntero del mouse de Windows: catálogo propio con buscador (18 diseños originales, sin internet), importar cualquier pack (.zip, .inf, .cur, .ani; arrastrando o con un botón), crear el tuyo con colores o desde una imagen (eligiendo la punta), tamaños y exportar como .zip con install.inf para compartir. Sigue funcionando aunque cierres FPSmouse. |
 | **Windows** | Velocidad del puntero, aceleración, doble clic, rueda y botón principal. |
 | **Ajustes** | Color de toda la interfaz (9 colores o personalizado), fondo (Oscuro, Negro OLED, Grafito), animaciones, modo compacto, iniciar con Windows y bandeja. |
 
@@ -34,7 +44,7 @@ El programa tiene cinco apartados, cada uno con su botón arriba:
 
 ## Instalar
 
-Descarga **`FPSmouse-Setup-1.3.0.exe`** desde [Releases](../../releases) e instálalo, o usa **`FPSmouse-Portable-1.3.0.exe`** sin instalar. Para que las herramientas funcionen en juegos que se ejecutan como administrador, abre FPSmouse como administrador (hay un botón en CHEATS).
+Descarga **`FPSmouse-Setup-1.4.0.exe`** desde [Releases](../../releases) e instálalo, o usa **`FPSmouse-Portable-1.4.0.exe`** sin instalar. Para que las herramientas funcionen en juegos que se ejecutan como administrador, abre FPSmouse como administrador (hay un botón en CHEATS).
 
 ## Compilar
 

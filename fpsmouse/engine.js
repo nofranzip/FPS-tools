@@ -95,6 +95,12 @@ class Engine extends EventEmitter {
       this.emit('sniper', rest[0] === '1');
     } else if (kind === 'cursor') {
       this.emit('cursor', { x: +rest[0], y: +rest[1] });
+    } else if (kind === 'cursors') {
+      const map = {};
+      Buffer.from(rest[0] || '', 'base64').toString('utf8').split('|').forEach((p) => { const i = p.indexOf('='); if (i > 0) map[p.slice(0, i)] = p.slice(i + 1); });
+      this.emit('cursors', map);
+    } else if (kind === 'cursorsset') {
+      this.emit('cursorsset');
     } else if (kind === 'dpistage') {
       this.emit('dpistage', +rest[0]);
     } else if (kind === 'bounce') {

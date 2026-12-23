@@ -198,7 +198,7 @@
   function activeCount(c) { return toolsFor(c).filter((t) => !['activity', 'counter'].includes(t.kind) && isOn(t.key)).length; }
 
   // ---------- Barra superior con apartados ----------
-  const VIEWS = [['mouse', 'mouse', 'Mi mouse'], ['cheats', 'bolt', 'CHEATS'], ['training', 'target', 'Entrenamiento'], ['windows', 'monitor', 'Windows'], ['settings', 'gear', 'Ajustes']];
+  const VIEWS = [['mouse', 'mouse', 'Mi mouse'], ['cheats', 'bolt', 'CHEATS'], ['training', 'target', 'Entrenamiento'], ['cursors', 'pointer', 'Punteros'], ['windows', 'monitor', 'Windows'], ['settings', 'gear', 'Ajustes']];
   function renderEngine() {
     const e = S.engine;
     const st = { ready: ['ok', 'Motor activo'], starting: ['warn pulse', 'Iniciando motor…'], error: ['bad', 'Motor con error'], unsupported: ['bad', 'No compatible'], stopped: ['', 'Detenido'] }[e.state] || ['', e.state];
@@ -239,6 +239,7 @@
     if (v === 'mouse') { host.innerHTML = '<div class="mz" id="mz"></div>'; window.MouseView.mount($('#mz')); }
     if (v === 'training') renderTraining(host);
     if (v === 'windows') window.AppViews.mountWindows(host);
+    if (v === 'cursors') window.CursorsView.mount(host);
     if (v === 'settings') window.AppViews.mountSettings(host);
   }
   window.fpsSetView = setView;

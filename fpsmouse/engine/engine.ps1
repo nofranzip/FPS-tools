@@ -47,6 +47,8 @@ while ($true) {
       'getsens'  { [FpsEngine]::GetSensitivity() }
       'debounce' { [FpsEngine]::SetDebounce([int]$c.l, [int]$c.r, [int]$c.m) }
       'dpistages' { [FpsEngine]::SetDpiStages([string]$c.speeds, [int]$c.active) }
+      'setcursors' { [FpsEngine]::SetCursors([string]$c.map, [string]$c.scheme, [int]$c.size) }
+      'getcursors' { [FpsEngine]::GetCursors() }
       'record'   { [FpsEngine]::Record([bool]$c.on) }
       'cursor'   { [FpsEngine]::ReportCursor() }
       'stopall'  { [FpsEngine]::StopAll() }

@@ -108,7 +108,7 @@
         <section class="mz-card"><header>${icon('rapid')}<div><h3>Rendimiento</h3><p>Para que FPSmouse no le quite recursos a tus juegos.</p></div></header>
           <div class="hint">• Al cerrar la ventana, FPSmouse la quita de la memoria y sigue en la bandeja solo con lo necesario.<br>• Corre con prioridad baja para no quitarle CPU a los juegos.<br>• No revisa los movimientos del mouse, solo los clics.</div>
           </section>
-        <section class="mz-card"><header>${icon('info')}<div><h3>Acerca de</h3><p>FPSmouse 1.3.0 · FPS tools</p></div></header>
+        <section class="mz-card"><header>${icon('info')}<div><h3>Acerca de</h3><p>FPSmouse 1.4.0 · FPS tools</p></div></header>
           <div class="hint">Los drivers de cada marca de mouse vienen del proyecto libre OpenMouse (licencia AGPL-3.0). La interfaz y CHEATS son de FPSmouse.</div>
           <div class="mz-row"><button class="btn sm" data-link="https://github.com/nofranzip/FPS-tools">${icon('link')} FPS tools en GitHub</button><button class="btn sm" data-link="https://github.com/OpenMouse-Project/openmouse">${icon('link')} Código de los drivers</button></div></section>
       </div>`;

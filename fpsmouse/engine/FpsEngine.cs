@@ -614,6 +614,53 @@ public static class FpsEngine
         Emit("dpistage " + dpiIndex);
     }
 
+    // ---------- Punteros de Windows ----------
+    static readonly string[] CursorRoles = { "Arrow", "Help", "AppStarting", "Wait", "Crosshair", "IBeam", "NWPen", "No", "SizeNS", "SizeWE", "SizeNWSE", "SizeNESW", "SizeAll", "UpArrow", "Hand" };
+
+    // map: "Rol=ruta|Rol=ruta" en base64 UTF-8. Ruta vacía = puntero de Windows por defecto.
+    public static void SetCursors(string map64, string scheme, int baseSize)
+    {
+        string map = Encoding.UTF8.GetString(Convert.FromBase64String(map64 ?? ""));
+        Dictionary<string, string> m = new Dictionary<string, string>();
+        foreach (string part in map.Split('|'))
+        {
+            int eq = part.IndexOf('='); if (eq <= 0) continue;
+            m[part.Substring(0, eq)] = part.Substring(eq + 1);
+        }
+        using (Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey("Control Panel\\Cursors"))
+        {
+            foreach (string role in CursorRoles)
+            {
+                string v; if (!m.TryGetValue(role, out v)) v = "";
+                k.SetValue(role, v, Microsoft.Win32.RegistryValueKind.ExpandString);
+            }
+            k.SetValue("", scheme ?? "", Microsoft.Win32.RegistryValueKind.String);
+            k.SetValue("Scheme Source", string.IsNullOrEmpty(scheme) ? 2 : 1, Microsoft.Win32.RegistryValueKind.DWord);
+            if (baseSize >= 32 && baseSize <= 256) k.SetValue("CursorBaseSize", baseSize, Microsoft.Win32.RegistryValueKind.DWord);
+        }
+        SpiPtr(0x57, 0, IntPtr.Zero, 3); // SPI_SETCURSORS: recargar punteros
+        Emit("cursorsset");
+    }
+
+    public static void GetCursors()
+    {
+        StringBuilder sb = new StringBuilder();
+        using (Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey("Control Panel\\Cursors"))
+        {
+            if (k != null)
+            {
+                foreach (string role in CursorRoles)
+                {
+                    object v = k.GetValue(role, "", Microsoft.Win32.RegistryValueOptions.DoNotExpandEnvironmentNames);
+                    sb.Append(role).Append('=').Append(Convert.ToString(v)).Append('|');
+                }
+                sb.Append("__scheme=").Append(Convert.ToString(k.GetValue("", ""))).Append('|');
+                sb.Append("__size=").Append(Convert.ToString(k.GetValue("CursorBaseSize", 32)));
+            }
+        }
+        Emit("cursors " + Convert.ToBase64String(Encoding.UTF8.GetBytes(sb.ToString())));
+    }
+
     // ---------- Hook ----------
     static LowLevelProc hookProc = HookCallback; // referencia fija para el GC
     static IntPtr hookHandle = IntPtr.Zero;

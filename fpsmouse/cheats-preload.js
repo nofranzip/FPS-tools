@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('cheats', {
   state: () => ipcRenderer.invoke('cheats:state'),
@@ -33,5 +33,16 @@ contextBridge.exposeInMainWorld('cheats', {
   universalSet: (patch) => ipcRenderer.invoke('mouse:universal-set', patch),
   mouseDevices: () => ipcRenderer.invoke('mouse:devices'),
   onUniversal: (fn) => ipcRenderer.on('mouse:universal', (_e, u) => fn(u)),
+  cursorsList: () => ipcRenderer.invoke('cursors:list'),
+  cursorsRead: (id, role) => ipcRenderer.invoke('cursors:read', id, role),
+  cursorsSave: (meta, files) => ipcRenderer.invoke('cursors:save', meta, files),
+  cursorsApply: (id, size) => ipcRenderer.invoke('cursors:apply', id, size),
+  cursorsRestore: (windowsDefault) => ipcRenderer.invoke('cursors:restore', windowsDefault),
+  cursorsDelete: (id) => ipcRenderer.invoke('cursors:delete', id),
+  cursorsRename: (id, name) => ipcRenderer.invoke('cursors:rename', id, name),
+  cursorsImport: (paths) => ipcRenderer.invoke('cursors:import', paths),
+  cursorsExport: (id) => ipcRenderer.invoke('cursors:export', id),
+  cursorsPickImage: () => ipcRenderer.invoke('cursors:pick-image'),
+  pathForFile: (file) => { try { return webUtils.getPathForFile(file); } catch { return null; } },
   onUpdate: (fn) => ipcRenderer.on('cheats:update', (_e, s) => fn(s)),
 });

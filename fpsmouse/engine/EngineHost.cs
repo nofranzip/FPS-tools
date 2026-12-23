@@ -99,6 +99,8 @@ public static class EngineHost
                     case "getsens": FpsEngine.GetSensitivity(); break;
                     case "debounce": FpsEngine.SetDebounce(I(c, "l"), I(c, "r"), I(c, "m")); break;
                     case "dpistages": FpsEngine.SetDpiStages(S(c, "speeds"), I(c, "active")); break;
+                    case "setcursors": FpsEngine.SetCursors(S(c, "map"), S(c, "scheme"), I(c, "size")); break;
+                    case "getcursors": FpsEngine.GetCursors(); break;
                     case "record": FpsEngine.Record(B(c, "on")); break;
                     case "cursor": FpsEngine.ReportCursor(); break;
                     case "stopall": FpsEngine.StopAll(); break;

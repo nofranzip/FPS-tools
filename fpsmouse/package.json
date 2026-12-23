@@ -1,7 +1,7 @@
 {
   "name": "fpsmouse",
   "productName": "FPSmouse",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "FPSmouse: configuración de mouse y CHEATS (familia FPS tools)",
   "author": "Nova_323",
   "homepage": "https://github.com/nofranzip/FPS-tools",
@@ -38,7 +38,9 @@
       "engine/**",
       "icon.png",
       "icon.ico",
-      "LICENSE"
+      "LICENSE",
+      "cursors-main.js",
+      "cursors/**"
     ],
     "asarUnpack": [
       "engine/**"
