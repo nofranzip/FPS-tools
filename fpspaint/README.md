@@ -8,6 +8,9 @@ Programa de dibujo, animación y manga para **Android** y **Windows**, hecho por
   - Importa imágenes de pinceles de **ibisPaint** (lee el código QR y detecta la forma).
   - Importa formas desde cualquier imagen PNG o JPG.
 - Capas con carpetas, arrastrar para ordenar, máscara de recorte, bloqueos, modos de mezcla y tramas de manga.
+- **Figuras 3D para posar** estilo anime (chica, chico y chibi) con huesos, manos, 21 poses, peinados, caras y luz; también cubos, esferas y otras formas. Dibujas encima en otra capa.
+- **Fondos y panoramas** listos: cielo, atardecer, cerezos, playa, bosque, ciudad de noche, sala de clases…
+- **Sombreado automático** en 2 o 3 tonos o suave.
 - Color: selector, RGB y HSB, colores recientes y paletas propias (.gpl).
 - Selección (rectángulo, lazo y varita), regla, simetría, estabilizador y atenuación.
 - Globos de texto (12 estilos: normal, pensamiento, grito, impacto, susurro, electrónico…)
@@ -24,6 +27,7 @@ Programa de dibujo, animación y manga para **Android** y **Windows**, hecho por
 | `app/` | La aplicación (HTML, CSS y JS sin dependencias). Se abre con cualquier navegador. |
 | `desktop/` | Envoltorio Electron e instalador NSIS para Windows. |
 | `android/` | App Android (WebView) que carga `app/`. |
+| `tools/` | Generan los modelos 3D (`gen_anime.py`, `obj2maniqui.py`). |
 | `build.sh` | Compila el APK y el instalador. |
 
 ## Probar sin compilar

@@ -155,7 +155,7 @@ const MAT = {
       ['Etiqueta', (x, w, h) => { x.fillStyle = '#fff'; x.strokeStyle = '#222'; x.lineWidth = w / 120; x.beginPath(); x.roundRect(w * .2, h * .38, w * .6, h * .24, w * .03); x.fill(); x.stroke() }],
     ],
     degradados: Object.keys(GRADS).map(n => [n, null, 'grad']),
-    '3d': [['Figura 3D (cuerpo)', null, 'fig'], ['Figura chibi', null, 'figchibi'], ['Mano 3D', null, 'hand'], ['Cubo', null, 'p:cubo'], ['Esfera', null, 'p:esfera'], ['Cilindro', null, 'p:cilindro'], ['Cono', null, 'p:cono'], ['Pirámide', null, 'p:piramide'], ['Plano', null, 'p:plano'], ['Toroide', null, 'p:toro'], ['Panorama: cielo', null, 'pan:cielo'], ['Panorama: atardecer', null, 'pan:atardecer'], ['Panorama: noche', null, 'pan:noche'], ['Panorama: bosque', null, 'pan:bosque'], ['Panorama: ciudad', null, 'pan:ciudad'], ['Panorama: habitación', null, 'pan:cuarto']],
+    '3d': [['Chica anime', null, 'fig'], ['Chico anime', null, 'figh'], ['Chibi', null, 'figchibi'], ['Mano 3D', null, 'hand'], ['Cubo', null, 'p:cubo'], ['Esfera', null, 'p:esfera'], ['Cilindro', null, 'p:cilindro'], ['Cono', null, 'p:cono'], ['Pirámide', null, 'p:piramide'], ['Plano', null, 'p:plano'], ['Toroide', null, 'p:toro'], ['Panorama: cielo', null, 'pan:cielo'], ['Panorama: atardecer', null, 'pan:atardecer'], ['Panorama: noche', null, 'pan:noche'], ['Panorama: bosque', null, 'pan:bosque'], ['Panorama: ciudad', null, 'pan:ciudad'], ['Panorama: habitación', null, 'pan:cuarto']],
   },
   stars(x, w, h, n, seed) { const r = rng(seed); for (let i = 0; i < n; i++) { const s = r() ** 3 * Math.max(1.5, w / 500); x.fillStyle = `rgba(255,255,255,${.4 + r() * .6})`; x.beginPath(); x.arc(r() * w, r() * h, s, 0, 7); x.fill() } },
   clouds(x, w, h, col, seed) { const r = rng(seed); x.fillStyle = col; for (let k = 0; k < 7; k++) { const cx = r() * w, cy = h * (.1 + r() * .45), s = w * (.04 + r() * .05); for (let i = 0; i < 9; i++) { x.beginPath(); x.ellipse(cx + (i - 4) * s * .55, cy + Math.sin(i) * s * .2, s * (.7 + r() * .5), s * (.45 + r() * .25), 0, 0, 7); x.fill() } } },
@@ -171,12 +171,14 @@ const MAT = {
     if (it[1]) { if (cat === 'tramas' || cat === 'manga' || cat === 'imagen') { x.fillStyle = '#fff'; x.fillRect(0, 0, 160, 160); } it[1](x, 160, 160); }
     else if (it[2] === 'grad') { x.fillStyle = GRAD.make(x, { x: 0, y: 0 }, { x: 0, y: 160 }, 'lineal', GRADS[it[0]]()); x.fillRect(0, 0, 160, 160); }
     else if (it[2] === 'mosaic') { for (let j = 0; j < 8; j++) for (let i2 = 0; i2 < 8; i2++) { const v = 120 + ((i2 * 37 + j * 91) % 90); x.fillStyle = `rgb(${v},${v},${v})`; x.fillRect(i2 * 20, j * 20, 20, 20); } }
+    else if (window.THUMB3D && THUMB3D[it[2]]) return (this.thumbCache[key] = THUMB3D[it[2]]);
     else { x.fillStyle = '#2b2f35'; x.fillRect(0, 0, 160, 160); x.fillStyle = '#cfd3da'; x.font = '600 64px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(it[2].startsWith('pan') ? '360°' : it[2].startsWith('p:') ? '◆' : it[2] === 'hand' ? '✋' : '🧍', 80, 84); }
     return (this.thumbCache[key] = c.toDataURL());
   },
   use(cat, i) {
     const it = this.ITEMS[cat][i], name = it[0], kind = it[2];
     if (kind === 'fig') return FIG.open();
+    if (kind === 'figh') return FIG.open(null, { body: 'hombre' });
     if (kind === 'figchibi') return FIG.open(null, { body: 'chibi' });
     if (kind === 'hand') return FIG.open(null, { only: 'hand' });
     if (kind && kind.startsWith('p:')) return FIG.open(null, { prim: kind.slice(2) });

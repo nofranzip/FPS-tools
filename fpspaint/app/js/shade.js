@@ -21,42 +21,33 @@ const SHADE = {
     const D = new Float32Array(n), INF = 1e9; for (let i = 0; i < n; i++) D[i] = m[i] ? INF : 0;
     for (let y = 0; y < h; y++) for (let xx = 0; xx < w; xx++) { const i = y * w + xx; if (!D[i]) continue; let v = D[i]; if (xx) v = Math.min(v, D[i - 1] + 1); if (y) { v = Math.min(v, D[i - w] + 1); if (xx) v = Math.min(v, D[i - w - 1] + 1.414); if (xx < w - 1) v = Math.min(v, D[i - w + 1] + 1.414); } D[i] = v; }
     for (let y = h - 1; y >= 0; y--) for (let xx = w - 1; xx >= 0; xx--) { const i = y * w + xx; if (!D[i]) continue; let v = D[i]; if (xx < w - 1) v = Math.min(v, D[i + 1] + 1); if (y < h - 1) { v = Math.min(v, D[i + w] + 1); if (xx < w - 1) v = Math.min(v, D[i + w + 1] + 1.414); if (xx) v = Math.min(v, D[i + w - 1] + 1.414); } D[i] = v; }
-    // forma redondeada: altura = raíz de la distancia, y la normalizamos por zona (máximo local)
-    const H = new Float32Array(n), R = Math.max(w, h) * .12; for (let i = 0; i < n; i++) { const t = Math.min(1, D[i] / R); H[i] = m[i] ? Math.sqrt(1 - (1 - t) * (1 - t)) : 0; }
-    // suavizado barato (caja 3x3 x2)
-    for (let p = 0; p < 2; p++) { const T = H.slice(); for (let y = 1; y < h - 1; y++) for (let xx = 1; xx < w - 1; xx++) { const i = y * w + xx; if (!m[i]) continue; let s = 0, k = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const j = i + dy * w + dx; if (m[j]) { s += T[j]; k++; } } H[i] = s / k; } }
-    return { w, h, H, m, alpha: d };
+    // volumen: se "infla" cada zona como un globo (ecuación de Poisson); de ahí salen normales suaves
+    const F = new Float32Array(n), act = []; let R = 0; for (let i = 0; i < n; i++) if (m[i]) { act.push(i); if (D[i] > R) R = D[i]; } for (const i of act) F[i] = D[i] * (R * 1.1 - D[i] * .5) * .5;
+    const A = Int32Array.from(act), it = Math.min(260, Math.max(60, Math.round(R * 2.2))), om = 2 / (1 + Math.PI / Math.max(12, R * 1.6)); for (let k = 0; k < it; k++) for (let q = 0; q < A.length; q++) { const i = A[k & 1 ? A.length - 1 - q : q]; F[i] += om * ((F[i - 1] + F[i + 1] + F[i - w] + F[i + w] + 1) * .25 - F[i]); }
+    return { w, h, F, m, A };
   },
-  /* luz: valor de sombreado por píxel (0 = sombra, 1 = iluminado) */
+  /* luz: valor de sombreado por píxel (0 = sombra, 1 = iluminado); se extiende un poco fuera de cada zona */
   light(an) {
-    const { w, h, H, m } = an, c = this.cfg, a = c.ang * Math.PI / 180, e = c.elev * Math.PI / 180, L = [Math.cos(a) * Math.cos(e), Math.sin(a) * Math.cos(e), Math.sin(e)], k = 6 + c.depth * 30, out = new Float32Array(w * h);
-    for (let y = 1; y < h - 1; y++) for (let xx = 1; xx < w - 1; xx++) { const i = y * w + xx; if (!m[i]) { out[i] = -1; continue; } const nx = -(H[i + 1] - H[i - 1]) * k, ny = -(H[i + w] - H[i - w]) * k, nl = Math.hypot(nx, ny, 1); out[i] = (nx * L[0] + ny * L[1] + L[2]) / nl; }
+    const { w, h, F, m, A } = an, c = this.cfg, a = c.ang * Math.PI / 180, e = c.elev * Math.PI / 180, L = [Math.cos(a) * Math.cos(e), Math.sin(a) * Math.cos(e), Math.sin(e)], k = .25 + c.depth * 1.3; let out = new Float32Array(w * h).fill(-1);
+    for (const i of A) { const s = 1 / Math.sqrt(Math.max(F[i], .12)), nx = -(F[i + 1] - F[i - 1]) * .5 * s * k, ny = -(F[i + w] - F[i - w]) * .5 * s * k, nl = Math.hypot(nx, ny, 1); out[i] = (nx * L[0] + ny * L[1] + L[2]) / nl; }
+    for (let p = 0; p < 5; p++) { const T = out.slice(); for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; if (p > 1 && m[i]) continue; if (p > 1 && out[i] > -.99) continue; let s = 0, q = 0; for (const j of [i, i - 1, i + 1, i - w, i + w]) if (out[j] > -.99) { s += out[j]; q++; } if (q) T[i] = s / q; } out = T; }
     return out;
   },
   render() {
     const l = this.base, an = this.an, c = this.cfg, sh = this.light(an), { w, h } = an;
-    const small = mkCanvas(w, h), sx = small.getContext('2d'), id = sx.createImageData(w, h), d = id.data;
-    // canal R = cantidad de sombra (0..255), G = brillo
-    const t1 = .78 - c.amount * .7, t2 = t1 - .28, hiT = .97 - c.hiAmt * .12;
-    for (let i = 0; i < w * h; i++) { const v = sh[i]; if (v < -.5) continue; let s = 0, hi = 0;
-      if (c.style === 'suave') s = clamp((t1 + .12 - v) / .3, 0, 1); else { s = v < t1 ? (c.style === 'anime3' && v < t2 ? 1 : c.style === 'anime3' ? .55 : 1) : 0; }
-      if (c.hi) hi = c.style === 'suave' ? clamp((v - hiT) / .06, 0, 1) : v > hiT ? 1 : 0;
-      d[i * 4] = s * 255; d[i * 4 + 1] = hi * 255; d[i * 4 + 3] = 255; }
-    sx.putImageData(id, 0, 0);
-    // a tamaño real, con bordes suaves o duros
-    const big = mkCanvas(doc.w, doc.h), bx = big.getContext('2d', { willReadFrequently: true }); bx.imageSmoothingQuality = 'high'; if (c.soft) bx.filter = `blur(${c.soft * Math.max(doc.w, doc.h) / 400}px)`; bx.drawImage(small, 0, 0, doc.w, doc.h); bx.filter = 'none';
-    const B = bx.getImageData(0, 0, doc.w, doc.h).data, base = l.ctx.getImageData(0, 0, doc.w, doc.h).data;
-    const so = this.shadow.ctx.createImageData(doc.w, doc.h), ho = this.hilite.ctx.createImageData(doc.w, doc.h), SD = so.data, HD = ho.data, hard = c.style !== 'suave' && !c.soft, tone = parseHex(c.tone), cache = new Map();
-    for (let i = 0; i < B.length; i += 4) { const ba = base[i + 3]; if (!ba) continue; let s = B[i] / 255, g = B[i + 1] / 255; if (hard) { s = s > .5 ? (c.style === 'anime3' && B[i] < 200 ? .55 : 1) : 0; g = g > .5 ? 1 : 0; }
-      if (s > 0) { let r, gg, b; if (c.color === 'auto') { const key = base[i] << 16 | base[i + 1] << 8 | base[i + 2], deep = c.style === 'anime3' && s > .7 ? 1 : 0; let rp = cache.get(key); if (!rp) { rp = HARM.ramp([base[i], base[i + 1], base[i + 2]], 5); cache.set(key, rp); } [r, gg, b] = rp[deep ? 0 : 1]; } else [r, gg, b] = tone; SD[i] = r; SD[i + 1] = gg; SD[i + 2] = b; SD[i + 3] = (c.color === 'auto' ? (c.style === 'suave' ? 255 * s : 255) : 150 * s) * ba / 255; }
-      if (g > 0) { HD[i] = 255; HD[i + 1] = 255; HD[i + 2] = 250; HD[i + 3] = 150 * g * ba / 255; } }
+    const t1 = .78 - c.amount * .7, t2 = t1 - .28, hiT = .985 - c.hiAmt * .10, W = doc.w, Hh = doc.h, base = l.ctx.getImageData(0, 0, W, Hh).data, sw = c.style === 'suave' ? .16 : .006 + c.soft * .05, st = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
+    const so = this.shadow.ctx.createImageData(doc.w, doc.h), ho = this.hilite.ctx.createImageData(doc.w, doc.h), SD = so.data, HD = ho.data, tone = parseHex(c.tone), cache = new Map();
+    for (let y = 0, i = 0; y < Hh; y++) { const fy = clamp((y + .5) * h / Hh - .5, 0, h - 1.001), y0 = fy | 0, vy = fy - y0; for (let xx = 0; xx < W; xx++, i += 4) { const ba = base[i + 3]; if (!ba) continue; const fx = clamp((xx + .5) * w / W - .5, 0, w - 1.001), x0 = fx | 0, vx = fx - x0, j = y0 * w + x0; let v = 0, q = 0; for (let k = 0; k < 4; k++) { const z = sh[j + (k & 1) + (k >> 1) * w]; if (z < -.99) continue; const o = (k & 1 ? vx : 1 - vx) * (k >> 1 ? vy : 1 - vy); v += z * o; q += o; } if (q < .001) continue; v /= q;
+      const s = 1 - st(t1 - sw, t1 + sw, v), s2 = c.style === 'anime3' ? 1 - st(t2 - sw, t2 + sw, v) : 0, g = c.hi ? st(hiT - sw * .4, hiT + sw * .4, v) : 0;
+      if (s > 0) { let r, gg, b; if (c.color === 'auto') { const key = base[i] << 16 | base[i + 1] << 8 | base[i + 2], deep = s2 * .5; let rp = cache.get(key); if (!rp) { rp = HARM.ramp([base[i], base[i + 1], base[i + 2]], 5); cache.set(key, rp); } const p = rp[1], d = rp[0]; r = p[0] + (d[0] - p[0]) * deep; gg = p[1] + (d[1] - p[1]) * deep; b = p[2] + (d[2] - p[2]) * deep; } else [r, gg, b] = tone; SD[i] = r; SD[i + 1] = gg; SD[i + 2] = b; SD[i + 3] = (c.color === 'auto' ? 255 * s : (150 + 60 * s2) * s) * ba / 255; }
+      if (g > 0) { HD[i] = 255; HD[i + 1] = 255; HD[i + 2] = 250; HD[i + 3] = 150 * g * ba / 255; } } }
     this.shadow.ctx.putImageData(so, 0, 0); this.hilite.ctx.putImageData(ho, 0, 0); this.shadow.blend = c.color === 'auto' ? 'source-over' : 'multiply'; this.shadow.ver++; this.hilite.ver++; requestRender();
   },
   async open() {
     const l = AL(); if (!l || !canEdit()) return; if (this.base) return;
     UI.toast('Analizando las formas…'); await new Promise(r => setTimeout(r, 30));
-    this.before = capStruct(); this.base = l; this.an = this.analyze(l);
-    if (!this.an.m.some(v => v)) { UI.toast('La capa no tiene colores planos para sombrear'); this.base = null; return; }
+    FIG.liftView(); this.before = capStruct(); this.base = l; this.an = this.analyze(l);
+    if (!this.an.m.some(v => v)) { UI.toast('La capa no tiene colores planos para sombrear'); this.base = null; FIG.dropView(); return; }
     const f = FR(), i = f.layers.indexOf(l); this.shadow = newLayer('Sombra (auto)'); this.hilite = newLayer('Brillo (auto)');
     for (const n of [this.shadow, this.hilite]) { n.clip = true; n.folder = l.folder || null; } this.hilite.blend = 'screen';
     f.layers.splice(i + 1, 0, this.shadow, this.hilite); changed(true); this.render(); UI.refreshLayers && UI.refreshLayers(); this.panel();
@@ -65,7 +56,7 @@ const SHADE = {
     if (!this.base) return; const f = FR();
     if (!keep) { f.layers = f.layers.filter(x => x !== this.shadow && x !== this.hilite); f.active = Math.max(0, f.layers.indexOf(this.base)); changed(true); }
     else { if (!this.cfg.hi) f.layers = f.layers.filter(x => x !== this.hilite); f.active = f.layers.indexOf(this.shadow); pushUndo({ type: 'st', before: this.before, after: capStruct() }); changed(true); UI.toast('Sombreado listo: puedes retocarlo en sus capas'); }
-    this.base = null; UI.closeSheet('shade'); UI.refreshLayers && UI.refreshLayers(); requestRender();
+    FIG.dropView(); this.base = null; UI.closeSheet('shade'); UI.refreshLayers && UI.refreshLayers(); requestRender();
   },
   panel() {
     const c = this.cfg, upd = () => { this.save(); clearTimeout(this._t); this._t = setTimeout(() => this.render(), 60); };

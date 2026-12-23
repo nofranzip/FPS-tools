@@ -17,7 +17,7 @@ const CLASSIC = {
     if (act) { this.build(); this.layoutPanel(); this.syncOpts(); this.status(); } else this.restorePanel();
     const L = this.cfg.left.length ? this.cfg.wl : 0, R = this.cfg.right.length ? this.cfg.wr : 0;
     ed.style.setProperty('--krw', (this.cfg.cols === 1 ? 40 : 72) + 'px'); ed.style.setProperty('--kwl', L + 'px'); ed.style.setProperty('--kwr', R + 'px');
-    if (doc && !ed.classList.contains('hidden')) { resizeView(); if (act) { UI.refreshLayers(); UI.refreshBrushList(); UI.renderHarm && UI.renderHarm(true); } else UI.openPanel(UI.panelTab || 'brush'); }
+    if (doc && !ed.classList.contains('hidden')) { resizeView(); if (act) { UI.refreshLayers(); UI.refreshBrushList(); UI.renderHarm && UI.renderHarm(true); } else if (this._was && document.body.classList.contains('wide')) UI.openPanel(UI.panelTab || 'brush'); this._was = act; }
   },
   sec(k) { if (k === 'sizes' || k === 'nav') return this.extra(k); return $(`.psec[data-s="${k}"]`); },
   extra(k) {
