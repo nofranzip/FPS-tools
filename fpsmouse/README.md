@@ -18,10 +18,6 @@ Programa de configuración de mouse para Windows, de la familia **FPS tools**. J
 |---|---|
 | ![Windows](docs/windows.png) | |
 
-<!-- -->
-| Ajustes (colores) | Windows |
-|---|---|
-| ![Ajustes](docs/ajustes.png) | ![Windows](docs/windows.png) |
 
 ## Qué hace
 
