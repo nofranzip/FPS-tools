@@ -8,7 +8,7 @@ Programa de dibujo, animación y manga para **Android** y **Windows**, hecho por
   - Importa imágenes de pinceles de **ibisPaint** (lee el código QR y detecta la forma).
   - Importa formas desde cualquier imagen PNG o JPG.
 - Capas con carpetas, arrastrar para ordenar, máscara de recorte, bloqueos, modos de mezcla y tramas de manga.
-- **Figuras 3D para posar** estilo anime (chica, chico y chibi) con huesos, manos, 21 poses, peinados, caras y luz; también cubos, esferas y otras formas. Dibujas encima en otra capa.
+- **Figuras 3D para posar**: maniquí anatómico con proporciones anime (mujer, hombre y chibi), sin cara, con líneas de construcción, huesos, dedos, 21 poses y luz. También armado con formas geométricas, y cubos, esferas y otras formas. Dibujas encima en otra capa.
 - **Fondos y panoramas** listos: cielo, atardecer, cerezos, playa, bosque, ciudad de noche, sala de clases…
 - **Sombreado automático** en 2 o 3 tonos o suave.
 - Color: selector, RGB y HSB, colores recientes y paletas propias (.gpl).

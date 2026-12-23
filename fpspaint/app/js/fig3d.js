@@ -15,11 +15,11 @@ const FIG = {
   BODY: {
     mujer: { h: 1, head: 1, sh: 1, hip: 1, th: 1, bust: 1, chibi: 0 },
     hombre: { h: 1, head: 1, sh: 1, hip: 1, th: 1, bust: 1, chibi: 0 },
-    chibi: { h: .8, head: 1.62, sh: .84, hip: .92, th: 1.06, bust: .25, chibi: 1 },
+    chibi: { h: .8, head: 1.62, sh: .84, hip: .92, th: 1.06, bust: 0, chibi: 1 },
   },
   defState() {
     return { model: 'anime', body: 'mujer', bp: Object.assign({}, this.BODY.mujer), pose: {}, root: [0, 0, 0], rootR: [0, 0, 0], hands: { L: 'relajada', R: 'relajada' },
-      cam: { th: .35, ph: 1.47, dist: 3.6, tx: 0, ty: .84, tz: 0, fov: 32 }, style: { shade: 'anime', outline: true, guides: false, color: '#ffe2d1', light: 38 } };
+      cam: { th: .35, ph: 1.47, dist: 3.6, tx: 0, ty: .84, tz: 0, fov: 32 }, style: { shade: 'anime', outline: true, guides: false, color: '#e8e4e4', light: 38 } };
   },
   /* huesos: [nombre, padre, posición en el padre, dirección del hueso (eje), largo, radio] */
   SK(bp) {
@@ -223,12 +223,14 @@ const FIG = {
     if (this.st.kind === 'pano') { cam.position.set(0, 0, 0); cam.rotation.set(c.pitch, c.yaw, 0, 'YXZ'); return; }
     const t = new T.Vector3(c.tx, c.ty, c.tz); cam.position.set(t.x + c.dist * Math.sin(c.ph) * Math.sin(c.th), t.y + c.dist * Math.cos(c.ph), t.z + c.dist * Math.sin(c.ph) * Math.cos(c.th)); cam.lookAt(t);
     const pr = this.st.kind === 'prim'; this.amb.intensity = pr ? .66 : 1; this.sun.intensity = 1; if (pr) this.sun.color.setRGB(.44, .44, .44); else this.sun.color.setRGB(.20, .315, .235);
-    const a = this.st.style.light * Math.PI / 180; this.sun.position.set(Math.sin(a) * 3 + cam.position.x * .3, 3, Math.cos(a) * 3);
+    const an = !pr && this.st.model === 'anime', sf = an && this.st.style.shade === 'suave'; if (an) { if (sf) { this.amb.color.setRGB(.52, .485, .535); this.sun.color.setRGB(.56, .59, .54); } else this.amb.color.setRGB(.80, .685, .765); } else this.amb.color.setRGB(.80, .685, .765);
+    const a = this.st.style.light * Math.PI / 180 + (an ? c.th : 0); if (an) this.sun.position.set(Math.sin(a) * 3, 2.6, Math.cos(a) * 3); else this.sun.position.set(Math.sin(a) * 3 + cam.position.x * .3, 3, Math.cos(a) * 3); // en la figura la luz acompaña a la cámara
   },
   draw(final) {
     if (!this.R) return; const lite = !final && this.drag && this.ptrs.size, sc = Math.min(1, (lite ? 900 : 1600) / Math.max(doc.w, doc.h)), W = Math.round(doc.w * sc), H = Math.round(doc.h * sc);
     if (this.cv.width !== W || this.cv.height !== H) this.R.setSize(W, H, false);
     this.handles.forEach(h => { h.visible = !final; h.material.color.setHex(h.userData.bone === this.sel ? 0xffffff : (this.IK[h.userData.bone] || h.userData.bone === 'hips' || h.userData.bone === 'head' ? 0xff8a3d : 0x3daee9)); });
+    if (this.bl) { if (this.bl.mesh.parent === this.root && !this.st.kind) this.linesUpdate(); else { this.scene.remove(this.bl.o); this.bl = null; } }
     this.camUpdate(); if (this.uPx) this.uPx.value.set(2 / W * Math.max(W, H) / 1150, 2 / H * Math.max(W, H) / 1150); this.R.render(this.scene, this.cam);
     const l = this.layer; if (!l) return; l.ctx.clearRect(0, 0, doc.w, doc.h); l.ctx.imageSmoothingQuality = 'high'; l.ctx.drawImage(this.cv, 0, 0, doc.w, doc.h); l.ver++; requestRender();
   },
@@ -242,7 +244,7 @@ const FIG = {
     let l = layer;
     if (!l) { structOp(() => { const f = FR(), n = newLayer('Figura 3D'); n.opacity = 1; f.layers.splice(f.active + 1, 0, n); f.active++; l = n; }); }
     this.layer = l; this.backup = cloneCanvas(l.canvas); this.st = l.fig3d ? JSON.parse(JSON.stringify(l.fig3d)) : this.defState(); const fresh = !l.fig3d;
-    if (fresh) { if (opts.body) { this.st.body = opts.body; this.st.bp = Object.assign({}, this.BODY[opts.body]); } if (opts.only) { this.st.only = opts.only; this.st.style.guides = false; } if (opts.prim) Object.assign(this.st, { kind: 'prim', prim: opts.prim, ps: [1, 1, 1], pr: [0, -.32, 0] }), this.st.style.color = '#dfe3ec', this.st.style.guides = true, this.st.style.shade = 'suave'; if (opts.pano) Object.assign(this.st, { kind: 'pano', pano: opts.pano, cam: { yaw: 0, pitch: 0, fov: 70 } }); if (opts.prim || opts.pano) { l.name = opts.prim ? 'Forma 3D' : 'Panorama 3D'; l.opacity = opts.pano ? 1 : .6; } if (opts.only) l.name = 'Mano 3D'; } this.hist = []; this.fut = []; this.sel = null; this.mode = 'pose';
+    if (fresh) { if (opts.body) { this.st.body = opts.body; this.st.bp = Object.assign({}, this.BODY[opts.body]); } if (opts.look) this.st.ani = { ...ANI.def(), look: opts.look }; if (opts.only) { this.st.only = opts.only; this.st.style.guides = false; } if (opts.prim) Object.assign(this.st, { kind: 'prim', prim: opts.prim, ps: [1, 1, 1], pr: [0, -.32, 0] }), this.st.style.color = '#dfe3ec', this.st.style.guides = true, this.st.style.shade = 'suave'; if (opts.pano) Object.assign(this.st, { kind: 'pano', pano: opts.pano, cam: { yaw: 0, pitch: 0, fov: 70 } }); if (opts.prim || opts.pano) { l.name = opts.prim ? 'Forma 3D' : 'Panorama 3D'; l.opacity = opts.pano ? 1 : .6; } if (opts.only) l.name = 'Mano 3D'; } this.hist = []; this.fut = []; this.sel = null; this.mode = 'pose';
     this.on = true; this.liftView(); this.build(); if (fresh && !this.st.kind) { this.setPreset(this.st.only ? '_mano' : 'De pie'); if (this.st.only) this.focusHand(); this.hist = []; } this.draw(); UI.updDock && UI.updDock(); this.panel();
   },
   finish(keep) {
@@ -341,7 +343,7 @@ const FIG = {
         body.appendChild(el('<div class="sec-t">Cámara</div>')); const cp = el('<div class="hm-chips"></div>'); for (const [n, th, ph] of [['Frente', 0, 1.5], ['3/4', .6, 1.2], ['Lado', 1.57, 1.5], ['Desde arriba', .5, .6], ['Desde abajo', .4, 2.3]]) { const b = el(`<button>${n}</button>`); b.onclick = () => { this.push(); Object.assign(st.cam, { th, ph }); this.draw(); }; cp.appendChild(b); } body.appendChild(cp);
         body.appendChild(SRow('Perspectiva', { min: 12, max: 90, step: 1, value: st.cam.fov, fmt: v => Math.round(v) + '°', onInput: v => { const c = st.cam; c.dist *= Math.tan(c.fov * Math.PI / 360) / Math.tan(v * Math.PI / 360); c.fov = v; this.draw(); } }).el);
         body.appendChild(el('<div class="sec-t">Estilo</div>'));
-        body.appendChild(Seg([['anime', 'Sombra anime'], ['suave', 'Suave'], ['plano', 'Plano']], st.style.shade, v => { st.style.shade = v; this.build(); this.draw(); }));
+        body.appendChild(Seg([['anime', 'Sombra anime'], ['suave', 'Suave'], ['plano', 'Solo líneas']], st.style.shade, v => { st.style.shade = v; this.build(); this.draw(); }));
         const tg = (lbl, k) => { const r = el(`<div class="row"><span class="lbl">${lbl}</span></div>`); r.appendChild(Toggle(st.style[k], v => { st.style[k] = v; this.build(); this.draw(); })); body.appendChild(r); }; tg('Contorno', 'outline'); tg('Aristas (guías)', 'guides');
         body.appendChild(SRow('Luz', { min: -90, max: 90, step: 1, value: st.style.light, fmt: v => Math.round(v) + '°', onInput: v => { st.style.light = v; this.draw(); } }).el);
       } else {
@@ -366,18 +368,14 @@ const FIG = {
       for (const s of ['L', 'R']) { const r = el(`<div class="hm-row" style="margin-bottom:6px"><span class="hm-note" style="width:62px">${s === 'L' ? 'Izquierda' : 'Derecha'}</span></div>`), ch = el('<div class="hm-chips" style="flex:1"></div>'); for (const h of Object.keys(this.HANDS)) { const b = el(`<button class="${st.hands[s] === h ? 'on' : ''}">${h}</button>`); b.onclick = () => { this.push(); st.hands[s] = h; this.applyHands(); this.draw(); [...ch.children].forEach(x => x.classList.toggle('on', x === b)); }; ch.appendChild(b); } r.appendChild(ch); body.appendChild(r); }
       if (st.only === 'hand') { st.fing = st.fing || [20, 20, 26, 30, 34]; ['Pulgar', 'Índice', 'Medio', 'Anular', 'Meñique'].forEach((n, f) => body.appendChild(SRow(n + ' (doblar)', { min: 0, max: 110, step: 1, value: st.fing[f], fmt: v => Math.round(v) + '°', onInput: v => { st.fing[f] = v; st.hands.R = '_custom'; this.applyHands(); this.draw(); } }).el)); this.panelEnd(body); return; }
       body.appendChild(el('<div class="sec-t">Cuerpo</div>'));
-      body.appendChild(Seg([['mujer', 'Mujer'], ['hombre', 'Hombre'], ['chibi', 'Chibi']], st.body, v => { this.push(); this.savePose(); st.body = v; st.bp = Object.assign({}, this.BODY[v]); if (st.model === 'anime') { const o = st.ani || {}; st.ani = Object.assign(ANI.def(v), { face: o.face || 'neutral', suit: o.suit !== false, eyeCol: o.eyeCol || '#4f86c6' }); } this.build(); if (st.model === 'anime') { this.ground(); this.frame(); } else Object.assign(st.cam, v === 'chibi' ? { dist: 2.4, ty: .55 } : { dist: 3.6, ty: .84 }); this.draw(); this.panel(); }));
+      body.appendChild(Seg([['mujer', 'Mujer'], ['hombre', 'Hombre'], ['chibi', 'Chibi']], st.body, v => { this.push(); this.savePose(); st.body = v; st.bp = Object.assign({}, this.BODY[v]); this.build(); if (st.model === 'anime') { this.ground(); this.frame(); } else Object.assign(st.cam, v === 'chibi' ? { dist: 2.4, ty: .55 } : { dist: 3.6, ty: .84 }); this.draw(); this.panel(); }));
       if (st.model === 'anime') {
-        const redo = () => { this.savePose(); this.build(); this.draw(); }, chips = (t, list, k) => { body.appendChild(el(`<div class="sec-t">${t}</div>`)); const w = el('<div class="hm-chips"></div>'); for (const [id, n] of list) { const b = el(`<button class="${st.ani[k] === id ? 'on' : ''}">${n}</button>`); b.onclick = () => { this.push(); st.ani[k] = id; [...w.children].forEach(x => x.classList.toggle('on', x === b)); redo(); }; w.appendChild(b); } body.appendChild(w); };
+        const redo = () => { this.savePose(); this.build(); this.draw(); }, chips = (t, list, k) => { body.appendChild(el(`<div class="sec-t">${t}</div>`)); const w = el('<div class="hm-chips"></div>'); for (const [id, n] of list) { const b = el(`<button class="${st.ani[k] === id ? 'on' : ''}">${n}</button>`); b.onclick = () => { this.push(); st.ani[k] = id; redo(); this.panel(); }; w.appendChild(b); } body.appendChild(w); };
         const cols = (t, list, get, set) => { const r = el(`<div class="hm-row" style="margin:6px 2px"><span class="hm-note" style="width:62px">${t}</span><div class="hm-sw" style="flex:1"></div></div>`), w = r.lastChild; for (const c of list) { const b = el(`<button class="hsw ${get() === c ? 'base' : ''}" style="background:${c}"></button>`); b.onclick = () => { this.push(); set(c); [...w.children].forEach(x => x.classList.toggle('base', x === b)); redo(); }; w.appendChild(b); } const mine = el('<button class="btn sm">Mi color</button>'); mine.onclick = () => { this.push(); set(colStr()); redo(); }; w.appendChild(mine); body.appendChild(r); };
-        chips('Cara', ANI.FACES, 'face'); chips('Cabello', ANI.HAIR, 'hair');
-        body.appendChild(el('<div class="sec-t">Colores</div>'));
-        cols('Piel', ['#ffe2d1', '#f3c9a8', '#c98f68', '#8a5a40', '#e4e6ec'], () => st.style.color, c => { st.style.color = c; });
-        cols('Cabello', ['#8c6f9e', '#4a4f63', '#7a4a35', '#e8c58a', '#e79ab4', '#c9ccd6'], () => st.ani.hairCol, c => { st.ani.hairCol = c; });
-        cols('Ojos', ['#4f86c6', '#4f9e76', '#8a5a36', '#8c5fc0', '#c2464f'], () => st.ani.eyeCol, c => { st.ani.eyeCol = c; });
-        const sr = el('<div class="row"><span class="lbl">Traje de práctica</span></div>'); sr.appendChild(Toggle(st.ani.suit, v => { st.ani.suit = v; redo(); })); body.appendChild(sr);
-        cols('Traje', ['#7d86a8', '#59647a', '#b9808f', '#5f9a94', '#e4e6ec', '#3d4150'], () => st.ani.suitCol, c => { st.ani.suitCol = c; });
-        const lb = el('<button class="btn" style="width:100%;margin:6px 0 2px">Maniquí liso (sin cara, pelo ni traje)</button>'); lb.onclick = () => { this.push(); Object.assign(st.ani, { face: 'no', hair: 'no', suit: false }); st.style.guides = true; st.style.color = '#e4e6ec'; redo(); this.panel(); }; body.appendChild(lb);
+        chips('Tipo de cuerpo', ANI.LOOKS, 'look');
+        const tr = (lbl, k) => { const r = el(`<div class="row"><span class="lbl">${lbl}</span></div>`); r.appendChild(Toggle(st.ani[k], v => { this.push(); st.ani[k] = v; redo(); })); body.appendChild(r); };
+        if (st.ani.look !== 'geo') { tr('Líneas de construcción', 'lines'); tr('Marcar músculos', 'relief'); }
+        cols('Color', ['#e8e4e4', '#f3d9c8', '#d3a585', '#a9b8cc', '#8f929c'], () => st.style.color, c => { st.style.color = c; });
         body.appendChild(el('<div class="sec-t">Proporciones</div>'));
       }
       const bs = (lbl, k, mn, mx) => body.appendChild(SRow(lbl, { min: mn, max: mx, step: .01, value: st.bp[k], fmt: v => Math.round(v * 100) + '%', onInput: v => { this.savePose(); st.bp[k] = v; this.build(); this.draw(); } }).el);
@@ -390,7 +388,7 @@ const FIG = {
       body.appendChild(el('<div class="sec-t">Estilo</div>'));
       body.appendChild(Seg([['anime', 'Sombra anime'], ['suave', 'Suave'], ['plano', 'Plano']], st.style.shade, v => { st.style.shade = v; this.savePose(); this.build(); this.draw(); }));
       const tg = (lbl, k) => { const r = el(`<div class="row"><span class="lbl">${lbl}</span></div>`); r.appendChild(Toggle(st.style[k], v => { st.style[k] = v; this.savePose(); this.build(); this.draw(); })); body.appendChild(r); };
-      tg('Contorno', 'outline'); tg('Guías de la cara', 'guides');
+      tg('Contorno', 'outline'); if (st.model !== 'anime') tg('Guías de la cabeza', 'guides');
       body.appendChild(SRow('Luz', { min: -90, max: 90, step: 1, value: st.style.light, fmt: v => Math.round(v) + '°', onInput: v => { st.style.light = v; this.draw(); } }).el);
       const cr = el('<div class="hm-sw" style="margin:6px 0"></div>'); if (st.model !== 'anime') for (const c of ['#d9dbe0', '#f1d3bd', '#9fb3c8', '#6c7078']) { const b = el(`<button class="hsw" style="background:${c}"></button>`); b.onclick = () => { st.style.color = c; this.savePose(); this.build(); this.draw(); }; cr.appendChild(b); } body.appendChild(cr);
       this.panelEnd(body);

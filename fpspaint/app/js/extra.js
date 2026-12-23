@@ -155,7 +155,7 @@ const MAT = {
       ['Etiqueta', (x, w, h) => { x.fillStyle = '#fff'; x.strokeStyle = '#222'; x.lineWidth = w / 120; x.beginPath(); x.roundRect(w * .2, h * .38, w * .6, h * .24, w * .03); x.fill(); x.stroke() }],
     ],
     degradados: Object.keys(GRADS).map(n => [n, null, 'grad']),
-    '3d': [['Chica anime', null, 'fig'], ['Chico anime', null, 'figh'], ['Chibi', null, 'figchibi'], ['Mano 3D', null, 'hand'], ['Cubo', null, 'p:cubo'], ['Esfera', null, 'p:esfera'], ['Cilindro', null, 'p:cilindro'], ['Cono', null, 'p:cono'], ['Pirámide', null, 'p:piramide'], ['Plano', null, 'p:plano'], ['Toroide', null, 'p:toro'], ['Panorama: cielo', null, 'pan:cielo'], ['Panorama: atardecer', null, 'pan:atardecer'], ['Panorama: noche', null, 'pan:noche'], ['Panorama: bosque', null, 'pan:bosque'], ['Panorama: ciudad', null, 'pan:ciudad'], ['Panorama: habitación', null, 'pan:cuarto']],
+    '3d': [['Mujer', null, 'fig'], ['Hombre', null, 'figh'], ['Chibi', null, 'figchibi'], ['Formas geométricas', null, 'figgeo'], ['Mano 3D', null, 'hand'], ['Cubo', null, 'p:cubo'], ['Esfera', null, 'p:esfera'], ['Cilindro', null, 'p:cilindro'], ['Cono', null, 'p:cono'], ['Pirámide', null, 'p:piramide'], ['Plano', null, 'p:plano'], ['Toroide', null, 'p:toro'], ['Panorama: cielo', null, 'pan:cielo'], ['Panorama: atardecer', null, 'pan:atardecer'], ['Panorama: noche', null, 'pan:noche'], ['Panorama: bosque', null, 'pan:bosque'], ['Panorama: ciudad', null, 'pan:ciudad'], ['Panorama: habitación', null, 'pan:cuarto']],
   },
   stars(x, w, h, n, seed) { const r = rng(seed); for (let i = 0; i < n; i++) { const s = r() ** 3 * Math.max(1.5, w / 500); x.fillStyle = `rgba(255,255,255,${.4 + r() * .6})`; x.beginPath(); x.arc(r() * w, r() * h, s, 0, 7); x.fill() } },
   clouds(x, w, h, col, seed) { const r = rng(seed); x.fillStyle = col; for (let k = 0; k < 7; k++) { const cx = r() * w, cy = h * (.1 + r() * .45), s = w * (.04 + r() * .05); for (let i = 0; i < 9; i++) { x.beginPath(); x.ellipse(cx + (i - 4) * s * .55, cy + Math.sin(i) * s * .2, s * (.7 + r() * .5), s * (.45 + r() * .25), 0, 0, 7); x.fill() } } },
@@ -179,6 +179,7 @@ const MAT = {
     const it = this.ITEMS[cat][i], name = it[0], kind = it[2];
     if (kind === 'fig') return FIG.open();
     if (kind === 'figh') return FIG.open(null, { body: 'hombre' });
+    if (kind === 'figgeo') return FIG.open(null, { look: 'geo' });
     if (kind === 'figchibi') return FIG.open(null, { body: 'chibi' });
     if (kind === 'hand') return FIG.open(null, { only: 'hand' });
     if (kind && kind.startsWith('p:')) return FIG.open(null, { prim: kind.slice(2) });
