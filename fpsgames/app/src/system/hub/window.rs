@@ -315,6 +315,11 @@ pub(super) fn show_window_for(cx: &mut App, console: bool) -> Option<WeakEntity<
         t.set_window_open(true);
     }
     log::info!("main window opened");
+    drop(s);
+    #[cfg(windows)]
+    if let Some(stream) = crate::services::session::stream_of(cx) {
+        stream.window(true);
+    }
     Some(view)
 }
 
@@ -399,6 +404,12 @@ pub(super) fn on_window_closed(cx: &mut App, id: WindowId) {
         }
         s.has_tray() && (hiding || settings.exit_to_tray)
     };
+    // FPSgames: the music and chat boxes leave with the window (they stay
+    // only for a running game).
+    #[cfg(windows)]
+    if let Some(stream) = crate::services::session::stream_of(cx) {
+        stream.window(false);
+    }
     if keep {
         log::info!("window closed, staying in the tray");
         // Past an extension's boot intro, with the app still up.

@@ -36,8 +36,11 @@ impl SysSettings {
             exit_to_tray: flag("exitToTray"),
             start_in_tray: flag("startInTray"),
             no_tray_icon: flag("noTrayIcon"),
-            minimize_on_launch: flag("minimizeOnLaunch"),
-            restore_after_game: flag(KEY_RESTORE_AFTER_GAME),
+            // FPSgames on Windows: the window closes while a game runs (its
+            // textures and caches go, the game gets the PC) and comes back
+            // after, unless turned off.
+            minimize_on_launch: m.get("minimizeOnLaunch").and_then(Value::as_bool).unwrap_or(cfg!(windows)),
+            restore_after_game: m.get(KEY_RESTORE_AFTER_GAME).and_then(Value::as_bool).unwrap_or(cfg!(windows)),
             dark_tray_icon: flag("darkTrayIcon"),
             hide_window_on_protocol_launch: flag("hideWindowOnProtocolLaunch"),
             start_with_system: flag("startWithSystem"),

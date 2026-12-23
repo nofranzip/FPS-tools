@@ -154,8 +154,16 @@ pub fn init(
     // Windows ends the process right after these callbacks at log-off or
     // shutdown, without the graceful quit: the start guard's file goes here
     // too (the same rule as any quit).
-    cx.on_app_quit(|_| {
+    cx.on_app_quit(|cx| {
         crate::system::start_guard::quit("the app quit");
+        // FPSgames: the music and chat boxes go at once.
+        #[cfg(windows)]
+        if let Some(stream) = crate::services::session::stream_of(cx) {
+            stream.window(false);
+            stream.quit();
+        }
+        #[cfg(not(windows))]
+        let _ = cx;
         async {}
     })
     .detach();

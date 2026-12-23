@@ -30,6 +30,8 @@ pub enum Which {
 
 enum Cmd {
     Game { running: bool, pid: Option<u32> },
+    /// FPSgames' window opened or closed (to the tray).
+    Window(bool),
     Move(Option<Which>),
     Changed,
     Quit,
@@ -52,10 +54,10 @@ struct ThreadGuard {
 
 impl Drop for ThreadGuard {
     fn drop(&mut self) {
+        // Not waited for: quitting must never hang on a box (the process
+        // ending takes its windows with it).
         let _ = self.tx.send(Cmd::Quit);
-        if let Some(t) = self.thread.lock().unwrap().take() {
-            let _ = t.join();
-        }
+        drop(self.thread.lock().unwrap().take());
     }
 }
 
@@ -90,6 +92,17 @@ impl StreamOverlays {
 
     pub fn game(&self, running: bool, pid: Option<u32>) {
         let _ = self.tx.send(Cmd::Game { running, pid });
+    }
+
+    /// FPSgames' window was opened or closed: with it closed the boxes only
+    /// show while a game runs, whatever "without a game" says.
+    pub fn window(&self, open: bool) {
+        let _ = self.tx.send(Cmd::Window(open));
+    }
+
+    /// The app is quitting: the boxes go now.
+    pub fn quit(&self) {
+        let _ = self.tx.send(Cmd::Quit);
     }
 
     /// Starts moving a box (or stops, with `None`).
@@ -196,6 +209,7 @@ fn run(rx: Receiver<Cmd>, prefs: &Mutex<StreamPrefs>, moving_slot: &Mutex<Option
     let mut games = 0u32;
     let mut game_pid: Option<u32> = None;
     let mut moving: Option<Which> = None;
+    let mut window_open = true;
     let mut chat: Option<TwitchChat> = None;
     let mut playing = Playing::default();
     let (lyrics_tx, lyrics_rx) = mpsc::channel::<(String, Option<Lyrics>)>();
@@ -217,7 +231,15 @@ fn run(rx: Receiver<Cmd>, prefs: &Mutex<StreamPrefs>, moving_slot: &Mutex<Option
         }
         while let Ok(cmd) = rx.try_recv() {
             match cmd {
-                Cmd::Quit => return,
+                Cmd::Quit => {
+                    if let Some(b) = music_box.as_mut() {
+                        b.hide();
+                    }
+                    if let Some(b) = chat_box.as_mut() {
+                        b.hide();
+                    }
+                    return;
+                }
                 Cmd::Game { running: true, pid } => {
                     games += 1;
                     game_pid = pid.or(game_pid);
@@ -233,6 +255,17 @@ fn run(rx: Receiver<Cmd>, prefs: &Mutex<StreamPrefs>, moving_slot: &Mutex<Option
                     for (b, which) in [(&music_box, Which::Music), (&chat_box, Which::Chat)] {
                         if let Some(b) = b {
                             b.set_movable(moving == Some(which));
+                        }
+                    }
+                }
+                Cmd::Window(open) => {
+                    window_open = open;
+                    if !open {
+                        // Nobody left to press "Done": the move ends here.
+                        moving = None;
+                        *moving_slot.lock().unwrap() = None;
+                        for bx in [&music_box, &chat_box].into_iter().flatten() {
+                            bx.set_movable(false);
                         }
                     }
                 }
@@ -281,7 +314,7 @@ fn run(rx: Receiver<Cmd>, prefs: &Mutex<StreamPrefs>, moving_slot: &Mutex<Option
         }
 
         let p = prefs.lock().unwrap().clone();
-        let active = games > 0 || p.without_game;
+        let active = games > 0 || (p.without_game && window_open);
 
         if last_fullscreen.elapsed() >= Duration::from_secs(2) {
             last_fullscreen = Instant::now();

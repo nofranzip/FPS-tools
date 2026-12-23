@@ -139,7 +139,10 @@ impl Session {
                 self.begin_capture(app_name, cx);
                 self.begin_fps(app_name, cx);
                 #[cfg(windows)]
-                self.stream.game(true, self.runtime.pid_of(app_name));
+                {
+                    self.stream.game(true, self.runtime.pid_of(app_name));
+                    heronite_platform::recording::launcher_steps_aside(true);
+                }
                 self.begin_periodic(app_name, cx);
                 self.tell_client(app_name, true, cx);
                 crate::services::sync::game_started(cx);
@@ -149,7 +152,12 @@ impl Session {
                 self.end_capture(app_name);
                 self.end_fps(app_name, cx);
                 #[cfg(windows)]
-                self.stream.game(false, None);
+                {
+                    self.stream.game(false, None);
+                    if self.running.is_empty() {
+                        heronite_platform::recording::launcher_steps_aside(false);
+                    }
+                }
                 // Before the session is taken out.
                 self.tell_client(app_name, false, cx);
                 self.tell_extensions(app_name, Some((*elapsed, record.is_some())), cx);
@@ -161,7 +169,12 @@ impl Session {
                 self.end_capture(app_name);
                 self.end_fps(app_name, cx);
                 #[cfg(windows)]
-                self.stream.game(false, None);
+                {
+                    self.stream.game(false, None);
+                    if self.running.is_empty() {
+                        heronite_platform::recording::launcher_steps_aside(false);
+                    }
+                }
                 // Dropping cancels them; one still copying ends on its own.
                 self.periodic.remove(app_name);
             }
@@ -171,7 +184,10 @@ impl Session {
                 self.begin_capture(app_name, cx);
                 self.begin_fps(app_name, cx);
                 #[cfg(windows)]
-                self.stream.game(true, self.runtime.pid_of(app_name));
+                {
+                    self.stream.game(true, self.runtime.pid_of(app_name));
+                    heronite_platform::recording::launcher_steps_aside(true);
+                }
                 self.begin_periodic(app_name, cx);
                 self.tell_client(app_name, true, cx);
                 crate::services::sync::game_started(cx);

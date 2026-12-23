@@ -64,10 +64,10 @@ impl TwitchChat {
 
 impl Drop for TwitchChat {
     fn drop(&mut self) {
+        // The thread sees it within half a second; not waited for (a slow
+        // connection must not hold anything up).
         self.shared.stop.store(true, Ordering::Relaxed);
-        if let Some(t) = self.thread.take() {
-            let _ = t.join();
-        }
+        drop(self.thread.take());
     }
 }
 

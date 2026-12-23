@@ -308,3 +308,31 @@ unsafe fn open_loopback() -> Result<(IAudioClient, IAudioCaptureClient, AudioFor
     let capture: IAudioCaptureClient = client.GetService().map_err(|e| e.to_string())?;
     Ok((client, capture, format))
 }
+
+/// FPSgames steps aside while a game runs: its own process goes to "below
+/// normal" priority and asks Windows to run it on the efficient cores at a
+/// low clock (EcoQoS / execution-speed throttling), so the game gets the
+/// CPU. `false` puts it back. Only FPSgames' own process: the game's is never
+/// touched.
+pub fn launcher_steps_aside(on: bool) {
+    use windows_sys::Win32::System::Threading::{
+        GetCurrentProcess, ProcessPowerThrottling, SetPriorityClass, SetProcessInformation, BELOW_NORMAL_PRIORITY_CLASS, NORMAL_PRIORITY_CLASS,
+        PROCESS_POWER_THROTTLING_CURRENT_VERSION, PROCESS_POWER_THROTTLING_EXECUTION_SPEED, PROCESS_POWER_THROTTLING_STATE,
+    };
+    // SAFETY: our own process' pseudo-handle and a local struct.
+    unsafe {
+        let me = GetCurrentProcess();
+        SetPriorityClass(me, if on { BELOW_NORMAL_PRIORITY_CLASS } else { NORMAL_PRIORITY_CLASS });
+        let state = PROCESS_POWER_THROTTLING_STATE {
+            Version: PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+            ControlMask: PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
+            StateMask: if on { PROCESS_POWER_THROTTLING_EXECUTION_SPEED } else { 0 },
+        };
+        SetProcessInformation(
+            me,
+            ProcessPowerThrottling,
+            &state as *const _ as *const core::ffi::c_void,
+            std::mem::size_of::<PROCESS_POWER_THROTTLING_STATE>() as u32,
+        );
+    }
+}

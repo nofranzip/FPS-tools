@@ -131,7 +131,7 @@ french.OldVersion=L’ancien FPSgames (version 1) est installé. Le désinstalle
 french.FpsPermission=Autoriser le compteur de FPS (demande une fois les droits d’administrateur ; déconnectez-vous puis reconnectez-vous ensuite)
 
 [Tasks]
-Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 Name: "fpspermission"; Description: "{cm:FpsPermission}"
 
 [Files]
