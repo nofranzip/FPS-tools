@@ -209,8 +209,10 @@ impl GridGap {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum DrawerMode {
-    #[default]
     Reflow,
+    /// FPSgames' default: the game's panel floats over the grid, which keeps
+    /// all its width.
+    #[default]
     Overlay,
 }
 

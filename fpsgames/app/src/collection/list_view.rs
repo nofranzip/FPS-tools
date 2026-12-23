@@ -65,7 +65,9 @@ impl CollectionView {
     /// about the same area: a square or a banner card of the same "size"
     /// does not shrink to a strip.
     pub(super) fn card_widen(&self) -> f32 {
-        (1.5 / self.card_aspect).sqrt()
+        // FPSgames: wide pictures get bigger cards still, to be read at a glance.
+        let wide = if self.card_aspect < 1. { 1.25 } else { 1. };
+        (1.5 / self.card_aspect).sqrt() * wide
     }
 
     /// Size the covers are requested at. The grid's cards change width with

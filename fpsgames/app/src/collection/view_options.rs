@@ -904,6 +904,21 @@ impl CollectionView {
         cx.notify();
     }
 
+    /// FPSgames 2.2.2: once, the new look (wide 16:9 game pictures, the game's
+    /// panel floating over the grid) also for those who had the old one. A
+    /// marker file keeps it to once: what is picked afterwards stays.
+    pub(super) fn fpsgames_look_once(&mut self, cx: &mut Context<Self>) {
+        let marker = self.data_paths.root.join("fpsgames-look-2.2.2");
+        if marker.exists() {
+            return;
+        }
+        let _ = std::fs::write(&marker, b"");
+        self.ui.grid_drawer_mode = DrawerMode::Overlay;
+        self.save_ui();
+        self.save_card_shape(CoverAspect::Banner, cx);
+        self.relayout_cards(cx);
+    }
+
     /// Settings → Appearance → "Cover aspect" (`settings.json`), saved at once.
     fn save_card_shape(&mut self, shape: CoverAspect, cx: &mut Context<Self>) {
         if self.card_shape == shape {

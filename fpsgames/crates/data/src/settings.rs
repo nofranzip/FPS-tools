@@ -137,12 +137,13 @@ pub fn default_field_priority(field: &str) -> Vec<String> {
 /// Cover aspect preset of the card grid (`data-cover-aspect`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum CoverAspect {
-    #[default]
     Steam,
     Igdb,
     Gog,
     Square,
     Dvd,
+    /// FPSgames' default: wide 16:9 pictures of the games.
+    #[default]
     Banner,
 }
 
@@ -154,8 +155,8 @@ impl CoverAspect {
             "gog" => Self::Gog,
             "square" => Self::Square,
             "dvd" => Self::Dvd,
-            "banner" => Self::Banner,
-            _ => Self::Steam,
+            "steam" => Self::Steam,
+            _ => Self::Banner,
         }
     }
 
@@ -724,7 +725,7 @@ mod tests {
         assert_eq!(s.screenshots.cache_limit_mb.get(), 500.0);
         assert_eq!(s.screenshots.capture_accelerator, "F10");
         assert!(!s.screenshots.capture_enabled);
-        assert_eq!(s.cover_aspect, CoverAspect::Steam);
+        assert_eq!(s.cover_aspect, CoverAspect::Banner);
         assert!(s.metadata.auto_fill_missing);
         assert!(!s.metadata.download_images);
         assert_eq!(s.metadata.field_priority["cover"], ["igdb", "steam", "lutris", "playnite", "store", "launchbox", "libretro"]);
