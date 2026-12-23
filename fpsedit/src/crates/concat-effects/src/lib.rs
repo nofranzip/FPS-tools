@@ -124,6 +124,21 @@ mod tests {
     }
 
     #[test]
+    fn every_built_in_shader_compiles_when_first_drawn() {
+        // The built-ins wait to compile until they are drawn; this is where
+        // each one is made to, so a broken shader fails here and not in
+        // front of someone.
+        for package in Catalogue::builtin().packages() {
+            if package.manifest.wgsl.is_some() {
+                assert!(package.shader().is_some(), "{}: its shader does not compile", package.id());
+            }
+            if package.manifest.transition.is_some() {
+                assert!(package.transition().is_some(), "{}: its transition does not compile", package.id());
+            }
+        }
+    }
+
+    #[test]
     fn every_built_in_package_loads_and_its_fixtures_pass() {
         let catalogue = Catalogue::builtin();
         assert!(catalogue.packages().count() >= 28);

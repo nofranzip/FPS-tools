@@ -21,26 +21,55 @@ impl Studio {
     /// Plans every picture package's card against the catalogue as it
     /// stands, sweeps away the cards no package draws any more, and draws
     /// the missing ones on a thread of their own, on a compositor sharing
-    /// the monitor's device - or, while a round is drawing already, asks
+    /// the monitor's device - or, while a round is under way already, asks
     /// for another when it ends.
+    ///
+    /// FPSedit: the planning itself is on that thread too. Each card's
+    /// name comes from its shader, so planning compiles every built-in's;
+    /// with several hundred of them that was the window opening seconds
+    /// late on a slow disk. The shelves show their cards as they land.
     fn plan_cards(&mut self) {
-        let dir = Self::cards_dir(&self.host.dirs);
-        let cards = concat_host::cards::cards(Catalogue::builtin(), &dir);
-        concat_host::cards::prune(&dir, &cards);
-        self.card_paths = cards
-            .iter()
-            .map(|card| (card.id.clone(), card.path.clone()))
-            .collect();
-        let missing: Vec<concat_host::cards::Card> =
-            cards.into_iter().filter(|card| !card.is_drawn()).collect();
-        if missing.is_empty() {
-            return;
-        }
         if self.cards_busy {
             self.cards_again = true;
             return;
         }
         self.cards_busy = true;
+        let dir = Self::cards_dir(&self.host.dirs);
+        let spawned = std::thread::Builder::new()
+            .name("concat card plan".to_owned())
+            .spawn(move || {
+                let cards = concat_host::cards::cards(Catalogue::builtin(), &dir);
+                concat_host::cards::prune(&dir, &cards);
+                let paths: HashMap<String, std::path::PathBuf> = cards
+                    .iter()
+                    .map(|card| (card.id.clone(), card.path.clone()))
+                    .collect();
+                let missing: Vec<concat_host::cards::Card> =
+                    cards.into_iter().filter(|card| !card.is_drawn()).collect();
+                crate::host::on_ui(move |studio, _, _| studio.cards_planned(dir, paths, missing));
+            });
+        if let Err(error) = spawned {
+            log::warn!("effects: wanted a thread to plan the effect cards and got none: {error}");
+            self.cards_busy = false;
+        }
+    }
+
+    /// The plan is back: the cards there are, and the ones still to draw.
+    fn cards_planned(
+        &mut self,
+        dir: std::path::PathBuf,
+        paths: HashMap<String, std::path::PathBuf>,
+        missing: Vec<concat_host::cards::Card>,
+    ) {
+        self.card_paths = paths;
+        self.look_art.borrow_mut().clear();
+        if missing.is_empty() {
+            self.cards_busy = false;
+            if std::mem::take(&mut self.cards_again) {
+                self.plan_cards();
+            }
+            return;
+        }
         // On a thread of its own, so not on the window's device on Vulkan
         // (#324).
         let compositor = self.host.monitor.off_thread();

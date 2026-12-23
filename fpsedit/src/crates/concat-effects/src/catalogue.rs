@@ -46,10 +46,15 @@ pub struct Package {
     chain: Option<Chain>,
     /// The shader, when the package has one: the GPU renders it, and the
     /// chain - if the package has that too - is the CPU's fallback.
-    shader: Option<Shader>,
+    shader: std::sync::OnceLock<Option<Shader>>,
     /// The two-input shader, when the package is a transition: the GPU
     /// combines the outgoing and incoming pictures with it.
-    transition: Option<TransitionShader>,
+    transition: std::sync::OnceLock<Option<TransitionShader>>,
+    /// FPSedit: a built-in's shader source, compiled the first time the
+    /// package is drawn rather than at start. Several hundred shaders
+    /// parsed and validated before the window opened were most of a slow
+    /// launch; the tests compile every one of them.
+    later: Option<&'static str>,
     /// The pinned outputs shipped with the package.
     pub fixtures: Vec<Fixture>,
     /// The pinned colours shipped with the package: what its shader makes
@@ -188,6 +193,50 @@ impl Package {
         Package::from_manifest(Manifest::parse(manifest)?, fixtures, shader, None)
     }
 
+    /// A built-in, whose shader waits to be compiled until it is drawn:
+    /// everything else is read and checked now, as [`Package::from_sources`]
+    /// does.
+    pub fn from_builtin(
+        manifest: &str,
+        fixtures: Option<&str>,
+        shader: Option<&'static str>,
+    ) -> Result<Package, Error> {
+        let manifest = Manifest::parse(manifest)?;
+        let mut package = Package::from_manifest_with(manifest, fixtures, shader, None, true)?;
+        package.later = shader;
+        Ok(package)
+    }
+
+    /// The shader compiled now, if it waited.
+    fn compile_later(&self) -> Option<Shader> {
+        let (Some(_), Some(body)) = (&self.manifest.wgsl, self.later) else {
+            return None;
+        };
+        Shader::compile(&self.manifest, body)
+            .map_err(|message| log::error!("effects: {}: shader: {message}", self.id()))
+            .ok()
+    }
+
+    /// The transition shader compiled now, if it waited.
+    fn compile_transition_later(&self) -> Option<TransitionShader> {
+        let (Some(_), Some(body)) = (&self.manifest.transition, self.later) else {
+            return None;
+        };
+        TransitionShader::compile(&self.manifest, body)
+            .map_err(|message| log::error!("effects: {}: transition shader: {message}", self.id()))
+            .ok()
+    }
+
+    fn shader_ref(&self) -> Option<&Shader> {
+        self.shader.get_or_init(|| self.compile_later()).as_ref()
+    }
+
+    fn transition_ref(&self) -> Option<&TransitionShader> {
+        self.transition
+            .get_or_init(|| self.compile_transition_later())
+            .as_ref()
+    }
+
     /// `from_sources` with the manifest already parsed, and the table its
     /// `[lut]` names read from `folder`, when it has one.
     fn from_manifest(
@@ -195,6 +244,18 @@ impl Package {
         fixtures: Option<&str>,
         shader: Option<&str>,
         table: Option<(std::path::PathBuf, Arc<Lut>)>,
+    ) -> Result<Package, Error> {
+        Package::from_manifest_with(manifest, fixtures, shader, table, false)
+    }
+
+    /// [`Package::from_manifest`], with the shaders left to compile on
+    /// first use when `later` is set.
+    fn from_manifest_with(
+        manifest: Manifest,
+        fixtures: Option<&str>,
+        shader: Option<&str>,
+        table: Option<(std::path::PathBuf, Arc<Lut>)>,
+        later: bool,
     ) -> Result<Package, Error> {
         let invalid = |message: String| Error::Invalid {
             id: manifest.effect.id.clone(),
@@ -225,6 +286,7 @@ impl Package {
         // A `[wgsl]` table without the file, or the file without the table,
         // is a package that does not know what it is.
         let shader = match (&manifest.wgsl, body) {
+            (Some(_), Some(_)) if later => None,
             (Some(_), Some(body)) => Some(
                 Shader::compile(&manifest, body)
                     .map_err(|message| invalid(format!("shader: {message}")))?,
@@ -246,6 +308,7 @@ impl Package {
             (None, None) => None,
         };
         let transition = match (&manifest.transition, body) {
+            (Some(_), Some(_)) if later => None,
             (Some(_), Some(body)) => Some(
                 TransitionShader::compile(&manifest, body)
                     .map_err(|message| invalid(format!("transition shader: {message}")))?,
@@ -258,8 +321,11 @@ impl Package {
             }
             (None, _) => None,
         };
-        if shader.is_none()
-            && transition.is_none()
+        // Whether it draws, known before a waiting shader is compiled.
+        let draws = shader.is_some() || (later && manifest.wgsl.is_some() && body.is_some());
+        let cuts = transition.is_some() || (later && manifest.transition.is_some() && body.is_some());
+        if !draws
+            && !cuts
             && manifest.ffmpeg.is_none()
             && manifest.effect.kind != Kind::Audio
         {
@@ -342,7 +408,7 @@ impl Package {
                 (file.cases, file.probes)
             }
         };
-        if !probes.is_empty() && shader.is_none() && transition.is_none() {
+        if !probes.is_empty() && !draws && !cuts {
             return Err(invalid(
                 "fixtures: a [[probe]] pins what a shader draws, and the package has none"
                     .to_owned(),
@@ -350,13 +416,13 @@ impl Package {
         }
         for (n, probe) in probes.iter().enumerate() {
             let cut = probe.to.is_some() || probe.progress.is_some();
-            if transition.is_some() && (probe.to.is_none() || probe.progress.is_none()) {
+            if cuts && (probe.to.is_none() || probe.progress.is_none()) {
                 return Err(invalid(format!(
                     "fixtures: probe `{}` of a transition needs `to` and `progress`",
                     probe.label(n)
                 )));
             }
-            if transition.is_none() && cut {
+            if !cuts && cut {
                 return Err(invalid(format!(
                     "fixtures: probe `{}` sets `to` or `progress`, which only a transition has",
                     probe.label(n)
@@ -389,8 +455,17 @@ impl Package {
         let package = Package {
             manifest,
             chain,
-            shader,
-            transition,
+            shader: match shader {
+                Some(shader) => std::sync::OnceLock::from(Some(shader)),
+                None if later => std::sync::OnceLock::new(),
+                None => std::sync::OnceLock::from(None),
+            },
+            transition: match transition {
+                Some(transition) => std::sync::OnceLock::from(Some(transition)),
+                None if later => std::sync::OnceLock::new(),
+                None => std::sync::OnceLock::from(None),
+            },
+            later: None,
             fixtures,
             probes,
             folder,
@@ -493,7 +568,7 @@ impl Package {
         set: &BTreeMap<String, f64>,
         reveal_map: Option<Arc<RevealMap>>,
     ) -> Option<ShaderPass> {
-        let shader = self.shader.as_ref()?;
+        let shader = self.shader_ref()?;
         let intensity = if self.kind() == Kind::Filter {
             (set.get(INTENSITY).copied().unwrap_or(100.0) / 100.0).clamp(0.0, 1.0) as f32
         } else {
@@ -518,7 +593,7 @@ impl Package {
     /// The combine a transition's probe checks, at its progress. None for
     /// a package that is not a transition.
     pub fn probe_transition(&self, probe: &Probe) -> Option<TransitionPass> {
-        let shader = self.transition.as_ref()?;
+        let shader = self.transition_ref()?;
         let values = self.resolve(&self.set_at(probe.at, &probe.params));
         Some(shader.pass(
             &values,
@@ -530,12 +605,17 @@ impl Package {
 
     /// The shader, when the package renders on the GPU.
     pub fn shader(&self) -> Option<&Shader> {
-        self.shader.as_ref()
+        self.shader_ref()
     }
 
     /// The two-input shader, when the package is a transition.
     pub fn transition(&self) -> Option<&TransitionShader> {
-        self.transition.as_ref()
+        self.transition_ref()
+    }
+
+    /// Whether the package is a transition, without compiling its shader.
+    pub fn is_transition(&self) -> bool {
+        self.manifest.transition.is_some()
     }
 
     /// Whether `id` is this package's id or one of its aliases.
@@ -1041,7 +1121,7 @@ impl Catalogue {
                     scope.spawn(move || {
                         part.iter()
                             .map(|(folder, manifest, fixtures, shader)| {
-                                (*folder, Package::from_sources(manifest, *fixtures, *shader))
+                                (*folder, Package::from_builtin(manifest, *fixtures, *shader))
                             })
                             .collect::<Vec<_>>()
                     })

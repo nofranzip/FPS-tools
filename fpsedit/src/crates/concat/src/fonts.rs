@@ -102,6 +102,31 @@ pub fn register() {
     register_base(&mut collection);
     let registered = register_fallbacks(&mut collection);
     log::debug!("fonts: {} fallback families registered", registered.len());
+    register_extra_later(collection);
+}
+
+/// FPSedit's extra faces - a couple of hundred files in the fonts folder
+/// beside the program - lent to the window from a thread of its own once
+/// it is up: read before it, they kept it from opening for seconds on a
+/// hard disk. The collection is Slint's shared one, so what lands here is
+/// seen by the window; only the picker's preview of those faces waits.
+fn register_extra_later(collection: fontique::Collection) {
+    let spawned = std::thread::Builder::new()
+        .name("fpsedit fonts".to_owned())
+        .spawn(move || {
+            let mut collection = collection;
+            let mut count = 0;
+            for path in concat_text::extra_font_files() {
+                if let Some(map) = concat_text::map_font(path) {
+                    let blob = fontique::Blob::new(map);
+                    count += collection.register_fonts(blob, None).len();
+                }
+            }
+            log::debug!("fonts: {count} extra families lent to the window");
+        });
+    if let Err(error) = spawned {
+        log::warn!("fonts: no thread for the extra fonts: {error}; the window goes without them");
+    }
 }
 
 /// Registers the base fonts with `collection`, and puts Inter on the
@@ -114,13 +139,6 @@ fn register_base(
     for face in concat_text::BASE_FONTS {
         let blob = fontique::Blob::new(Arc::new(face));
         registered.extend(collection.register_fonts(blob, None));
-    }
-    // FPSedit's extra faces, mapped from the fonts folder beside the program.
-    for path in concat_text::extra_font_files() {
-        if let Some(map) = concat_text::map_font(path) {
-            let blob = fontique::Blob::new(map);
-            registered.extend(collection.register_fonts(blob, None));
-        }
     }
     let inter = registered
         .iter()

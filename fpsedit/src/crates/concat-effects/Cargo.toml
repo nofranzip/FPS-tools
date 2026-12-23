@@ -14,6 +14,7 @@ serde = { version = "1", features = ["derive"] }
 # for its layout, with the same front end the renderer's wgpu uses.
 naga = { version = "30", features = ["wgsl-in"] }
 thiserror.workspace = true
+log = "0.4"
 # Manifests are TOML: the format people hand-write. Project files stay JSON.
 toml = "1.1"
 
