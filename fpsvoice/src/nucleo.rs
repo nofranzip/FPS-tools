@@ -1,5 +1,6 @@
 //! El corazón de la app: ajustes, voces y sonidos. La ventana y las teclas pasan por aquí.
 use crate::ajustes::Ajustes;
+use crate::clics::{self, Clicador, Golpe};
 use crate::efectos::{self, Receta};
 use crate::motor::{es_audio, leer_audio, Engine};
 use crate::voces::{self, Voz};
@@ -20,6 +21,7 @@ pub struct Core {
     pub voces: Mutex<Vec<Voz>>,
     pub sonidos: Mutex<Vec<String>>,
     pub motor: Arc<Engine>,
+    pub clicador: Clicador,
     pub cambios: AtomicU32,
     ultima_voz: Mutex<String>,
     por_guardar: AtomicBool,
@@ -41,12 +43,15 @@ impl Core {
             aj.sonidos_puestos = true;
             aj.guardar();
         }
+        let clicador = Clicador::new(&aj.clics);
         let core = Arc::new(Core {
+            clicador,
             aj: Mutex::new(aj), voces: Mutex::new(voces::cargar()), sonidos: Mutex::default(), motor: Engine::new(), cambios: AtomicU32::new(1),
             ultima_voz: Mutex::default(), por_guardar: AtomicBool::new(false), cerrando: AtomicBool::new(false),
         });
         core.releer_sonidos();
         sistema::teclas(core.get().teclas);
+        sistema::oir_entrada(core.get().clics.teclado, core.get().clics.mouse);
         core
     }
 
@@ -94,12 +99,16 @@ impl Core {
         if antes.teclas != a.teclas {
             sistema::teclas(a.teclas.clone());
         }
+        if antes.clics != a.clics {
+            self.clicador.aplicar(&a.clics, false);
+            sistema::oir_entrada(a.clics.teclado, a.clics.mouse);
+        }
         if antes.con_windows != a.con_windows {
             sistema::con_windows(a.con_windows);
         }
         if antes.auriculares != a.auriculares && !self.motor.con_cable() {
             self.motor.arrancar(&a, self.receta(&a));
-        } else if (&antes.mic, &antes.auriculares, antes.oirme, antes.oir_sonidos) != (&a.mic, &a.auriculares, a.oirme, a.oir_sonidos) {
+        } else if (&antes.mic, &antes.auriculares, antes.oirme, antes.oir_sonidos, antes.oir_clics()) != (&a.mic, &a.auriculares, a.oirme, a.oir_sonidos, a.oir_clics()) {
             self.motor.tick(&a, self.receta(&a), true);
         }
     }
@@ -197,6 +206,30 @@ impl Core {
                 a.teclas.remove(&clave);
             });
         }
+    }
+
+    // --- teclado y mouse simulados ---
+
+    /// Un ratito de tecleo (o de clics) solo por los audífonos.
+    pub fn probar_clics(&self, teclado: bool) {
+        // con el flujo de los audífonos cerrado, primero hay que abrirlo
+        self.escuchar(&[0.0; 48000]);
+        std::thread::sleep(Duration::from_millis(250));
+        let teclas: &[u16] = if teclado { &[0x46, 0x50, 0x53, 0x20, 0x56, 0x4F, 0x49, 0x43, 0x45, 0x0D] } else { &[0, 0, 1, 0] };
+        for (i, k) in teclas.iter().enumerate() {
+            for baja in [true, false] {
+                let g = if teclado { Golpe::Tecla { vk: *k, baja } } else { Golpe::Mouse { boton: *k as u8, baja } };
+                self.clicador.sonar(&self.motor, g, true);
+                std::thread::sleep(Duration::from_millis(if baja { 60 } else { 50 + 23 * (i as u64 % 3) + if teclado { 0 } else { 180 } }));
+            }
+        }
+    }
+
+    pub fn clic_propio(&self, cual: &str, p: &Path) -> Result<(), String> {
+        clics::poner_propio(cual, p)?;
+        self.editar(|a| if cual == "teclado" { a.clics.tipo_teclado = clics::PROPIO } else { a.clics.tipo_mouse = clics::PROPIO });
+        self.clicador.aplicar(&self.get().clics, true);
+        Ok(())
     }
 
     // --- sonidos ---

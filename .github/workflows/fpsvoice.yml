@@ -66,7 +66,7 @@ jobs:
           $exe = "$env:LOCALAPPDATA\Programs\FPS Voice\fpsvoice.exe"
           if (-not (Test-Path $exe)) { Write-Host 'no se instalo'; exit 1 }
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          foreach ($n in 0..3) {
+          foreach ($n in 0..4) {
             $p = Start-Process $exe -ArgumentList "--pagina=$n" -PassThru
             Start-Sleep 10
             $p.Refresh()
@@ -103,6 +103,9 @@ jobs:
           **FPSVoice-Portable-x86_64.exe**: sin instalar, se abre directo.
           El micrófono virtual (VB-CABLE, de VB-Audio) se instala desde el botón que aparece al abrir el programa.
           Windows puede avisar porque no está firmado: Más información → Ejecutar de todas formas."
+          # capturas del runner, aparte de la version, para la vista previa
+          gh release view fpsvoice-capturas >/dev/null 2>&1 || gh release create fpsvoice-capturas --prerelease --title "FPS Voice: capturas de CI" --notes "Capturas automaticas, no es una version."
+          gh release upload fpsvoice-capturas dist/captura-*.png --clobber
           for TAG in "fpsvoice-v$V" fpsvoice-latest; do
             if gh release view "$TAG" >/dev/null 2>&1; then
               gh release edit "$TAG" --title "FPS Voice $V" --notes "$NOTES"

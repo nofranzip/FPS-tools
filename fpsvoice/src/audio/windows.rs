@@ -341,7 +341,7 @@ impl Backend {
         let _ = wasapi::initialize_mta();
         self.checked = Some(Instant::now());
         self.sync_mic(&ajustes.mic);
-        self.sync_monitor(self.con_cable && (ajustes.oir_sonidos || ajustes.oirme || escuchar), &ajustes.auriculares);
+        self.sync_monitor(self.con_cable && (ajustes.oir_sonidos || ajustes.oirme || ajustes.oir_clics() || escuchar), &ajustes.auriculares);
     }
 
     fn sync_mic(&mut self, wanted: &str) {

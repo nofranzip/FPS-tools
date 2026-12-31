@@ -3,6 +3,7 @@ import { ScrollView } from "std-widgets.slint";
 
 export struct Ficha { id: string, nombre: string, propia: bool, puesta: bool, tecla: string }
 export struct Sonido { nombre: string, titulo: string, tecla: string, avance: float }
+export struct Clics { teclado: bool, mouse: bool, tipo-teclado: int, tipo-mouse: int, vol-teclado: float, vol-mouse: float, lados: bool, soltar: bool, oir: bool }
 export struct Efecto { id: string, nombre: string, puesto: bool }
 export struct Mic { ruido: int, fuerza: float, solo: bool, estudio: bool, preset: string, cuerpo: float, claridad: float, brillo: float, compresor: float, eses: float, cuarto: float, calidez: float, nivel: bool, zumbido: bool, volumen: float }
 export struct Receta { tono: float, garganta: float, aire: float, robot: float, grunido: float, temblor: float, eco: float, sala: float, timbre: bool }
@@ -104,6 +105,7 @@ export component App inherits Window {
     in property <float> elegido-volumen;
     in property <float> vol-sonidos;
     in property <bool> oir-sonidos;
+    in property <Clics> clics;
     in property <[string]> mics;
     in property <int> mic-actual;
     in property <[string]> salidas;
@@ -127,6 +129,8 @@ export component App inherits Window {
     in property <string> persona-error;
 
     callback instalar-cable();
+    callback probar-clics(bool);
+    callback clic-propio(string);
     callback cambiar(string, float);      // un ajuste con número (o sí/no)
     callback preset(string);
     callback probar(string);              // grabar, antes, despues
@@ -166,7 +170,8 @@ export component App inherits Window {
                 Pestana { text: "Micrófono"; icono: "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3"; actual: root.pagina == 0; clicked => { root.pagina = 0; } }
                 Pestana { text: "Voces"; icono: "M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"; actual: root.pagina == 1; clicked => { root.pagina = 1; } }
                 Pestana { text: "Sonidos"; icono: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"; actual: root.pagina == 2; clicked => { root.pagina = 2; } }
-                Pestana { text: "Ajustes"; icono: "M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5"; actual: root.pagina == 3; clicked => { root.pagina = 3; root.ajustes-abiertos(); } }
+                Pestana { text: "Teclado y mouse"; icono: "M3 7h18v10H3zM6 10h1M10 10h1M14 10h1M18 10h0.500M8 14h8"; actual: root.pagina == 3; clicked => { root.pagina = 3; } }
+                Pestana { text: "Ajustes"; icono: "M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5"; actual: root.pagina == 4; clicked => { root.pagina = 4; root.ajustes-abiertos(); } }
                 Rectangle { vertical-stretch: 1; }
                 HorizontalLayout {
                     spacing: 8px;
@@ -510,8 +515,54 @@ export component App inherits Window {
                 }
             }
 
-            // --- ajustes
+            // --- teclado y mouse
             if root.pagina == 3: ScrollView {
+                vertical-stretch: 1;
+                horizontal-scrollbar-policy: always-off;
+                content-width: self.width;
+                content-height: pc.preferred-height;
+                pc := VerticalLayout {
+                    width: parent.width;
+                    padding: 22px;
+                    spacing: 16px;
+                    alignment: start;
+                    Nota { font-size: 14px; text: "Cada tecla y cada clic que hagas suena por tu micrófono, también dentro del juego. Con el ruido en Fuerte se borra tu teclado de verdad y solo queda este."; }
+                    Interruptor { text: "Sonido de teclado"; nota: "Suena al apretar cualquier tecla"; checked: root.clics.teclado; cambiar(v) => { root.cambiar("teclado", v ? 1 : 0); } }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Opcion { text: "Mecánico"; nota: "Clic marcado"; actual: root.clics.tipo-teclado == 0; clicked => { root.cambiar("tipo_teclado", 0); } }
+                        Opcion { text: "Suave"; nota: "Grave y apagado"; actual: root.clics.tipo-teclado == 1; clicked => { root.cambiar("tipo_teclado", 1); } }
+                        Opcion { text: "Máquina"; nota: "De escribir, antigua"; actual: root.clics.tipo-teclado == 2; clicked => { root.cambiar("tipo_teclado", 2); } }
+                        Opcion { text: "Mi sonido"; nota: root.clics.tipo-teclado == 9 ? "Aprieta para cambiarlo" : "Usa un audio tuyo"; actual: root.clics.tipo-teclado == 9; clicked => { root.clic-propio("teclado"); } }
+                    }
+                    HorizontalLayout {
+                        spacing: 28px;
+                        Control { text: "Volumen del teclado"; valor: root.pct(root.clics.vol-teclado); value: root.clics.vol-teclado; maximum: 1.5; mover(v) => { root.cambiar("vol_teclado", v); } }
+                        VerticalLayout { alignment: center; Boton { text: "Probar, solo yo"; icono: "M8 5l11 7l-11 7z"; enabled: root.andando; clicked => { root.probar-clics(true); } } }
+                    }
+                    Rectangle { height: 1px; background: Tema.borde; }
+                    Interruptor { text: "Sonido de mouse"; nota: "Suena con el clic izquierdo, el derecho y la rueda"; checked: root.clics.mouse; cambiar(v) => { root.cambiar("mouse", v ? 1 : 0); } }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Opcion { text: "Clásico"; nota: "Clic seco"; actual: root.clics.tipo-mouse == 0; clicked => { root.cambiar("tipo_mouse", 0); } }
+                        Opcion { text: "Suave"; nota: "Clic silencioso"; actual: root.clics.tipo-mouse == 1; clicked => { root.cambiar("tipo_mouse", 1); } }
+                        Opcion { text: "Mi sonido"; nota: root.clics.tipo-mouse == 9 ? "Aprieta para cambiarlo" : "Usa un audio tuyo"; actual: root.clics.tipo-mouse == 9; clicked => { root.clic-propio("mouse"); } }
+                    }
+                    HorizontalLayout {
+                        spacing: 28px;
+                        Control { text: "Volumen del mouse"; valor: root.pct(root.clics.vol-mouse); value: root.clics.vol-mouse; maximum: 1.5; mover(v) => { root.cambiar("vol_mouse", v); } }
+                        VerticalLayout { alignment: center; Boton { text: "Probar, solo yo"; icono: "M8 5l11 7l-11 7z"; enabled: root.andando; clicked => { root.probar-clics(false); } } }
+                    }
+                    Rectangle { height: 1px; background: Tema.borde; }
+                    Interruptor { text: "Sonido de lado a lado"; nota: "La Q suena a la izquierda y la P a la derecha. Se nota con audífonos en un video; Discord lo junta"; checked: root.clics.lados; cambiar(v) => { root.cambiar("lados", v ? 1 : 0); } }
+                    Interruptor { text: "Que también suene al soltar"; checked: root.clics.soltar; cambiar(v) => { root.cambiar("soltar", v ? 1 : 0); } }
+                    Interruptor { text: "Oírlo yo también"; checked: root.clics.oir; cambiar(v) => { root.cambiar("oir_clics", v ? 1 : 0); } }
+                    Nota { text: "Lo que escribes no se guarda ni sale de tu PC: solo se usa para saber cuándo sonar y de qué lado."; }
+                }
+            }
+
+            // --- ajustes
+            if root.pagina == 4: ScrollView {
                 vertical-stretch: 1;
                 horizontal-scrollbar-policy: always-off;
                 content-width: self.width;

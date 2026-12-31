@@ -1,4 +1,5 @@
 //! Ajustes guardados.
+use crate::clics::Clics;
 use crate::efectos;
 use crate::estudio::AppSettings;
 use crate::rutas;
@@ -77,6 +78,7 @@ pub struct Ajustes {
     pub con_windows: bool,
     pub bandeja: bool,
     pub sonidos_puestos: bool,
+    pub clics: Clics,
 }
 
 impl Default for Ajustes {
@@ -85,7 +87,7 @@ impl Default for Ajustes {
             mic: String::new(), auriculares: String::new(), vol_mic: 1.0, vol_sonidos: 0.7, silencio: false, ruido: FUERTE, ruido_fuerza: 1.0,
             solo_voz: false, estudio: Estudio::default(), voz: String::new(), efectos: vec![], intensidad: 0.5, oirme: false, oir_sonidos: true,
             volumenes: BTreeMap::new(), teclas: BTreeMap::from([("silencio".into(), "Ctrl+Alt+M".into()), ("voz".into(), "Ctrl+Alt+V".into())]),
-            con_windows: false, bandeja: true, sonidos_puestos: false,
+            con_windows: false, bandeja: true, sonidos_puestos: false, clics: Clics::default(),
         }
     }
 }
@@ -111,6 +113,8 @@ impl Ajustes {
         a.vol_mic = a.vol_mic.clamp(0.0, 2.0);
         a.vol_sonidos = a.vol_sonidos.clamp(0.0, 1.5);
         a.ruido = a.ruido.min(FUERTE);
+        a.clics.vol_teclado = a.clics.vol_teclado.clamp(0.0, 1.5);
+        a.clics.vol_mouse = a.clics.vol_mouse.clamp(0.0, 1.5);
         a.efectos.retain(|e| efectos::index_of(e).is_some_and(|_| !efectos::is_voice(e)));
         // al abrir nunca aparece mudo ni escuchándose a sí mismo
         (a.silencio, a.oirme) = (false, false);
@@ -121,6 +125,11 @@ impl Ajustes {
         if let Err(e) = serde_json::to_vec_pretty(self).map_err(std::io::Error::other).and_then(|t| rutas::guardar(&rutas::ajustes(), &t)) {
             eprintln!("ajustes: {e}");
         }
+    }
+
+    /// ¿Hay teclas o clics simulados que el usuario quiera oír?
+    pub fn oir_clics(&self) -> bool {
+        self.clics.oir && (self.clics.teclado || self.clics.mouse)
     }
 
     pub fn cadena(&self) -> AppSettings {

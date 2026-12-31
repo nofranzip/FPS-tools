@@ -12,7 +12,8 @@ fn main() {
         let core = core.clone();
         std::thread::spawn(move || core.vigilar())
     };
-    sistema::iniciar(ventana::pedido);
+    let suena = core.clone();
+    sistema::iniciar(ventana::pedido, move |g| suena.clicador.golpe(&suena.motor, g));
     if let Some(n) = args.iter().find_map(|a| a.strip_prefix("--pagina=")).and_then(|n| n.parse().ok()) {
         std::thread::spawn(move || {
             std::thread::sleep(std::time::Duration::from_secs(1));

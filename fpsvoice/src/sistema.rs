@@ -1,4 +1,5 @@
 //! Lo que depende de Windows: bandeja, teclas globales, inicio automático y el micrófono virtual.
+use crate::clics::Golpe;
 use std::collections::BTreeMap;
 
 /// Lo que piden la bandeja o las teclas.
@@ -50,7 +51,8 @@ pub fn sirve(texto: &str) -> bool {
 #[cfg(not(windows))]
 mod so {
     use super::*;
-    pub fn iniciar(_: impl Fn(Pedido) + Send + 'static) {}
+    pub fn iniciar(_: impl Fn(Pedido) + Send + Sync + 'static, _: impl Fn(Golpe) + Send + Sync + 'static) {}
+    pub fn oir_entrada(_: bool, _: bool) {}
     pub fn primera() -> bool {
         true
     }
@@ -77,6 +79,10 @@ mod so {
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::System::Registry::{RegDeleteKeyValueW, RegSetKeyValueW, HKEY_CURRENT_USER, REG_SZ};
     use windows::Win32::System::Threading::CreateMutexW;
+    use windows::Win32::UI::Input::{
+        GetRawInputData, RegisterRawInputDevices, HRAWINPUT, RAWINPUT, RAWINPUTDEVICE, RAWINPUTHEADER, RIDEV_INPUTSINK, RIDEV_REMOVE, RID_INPUT,
+        RIM_TYPEKEYBOARD, RIM_TYPEMOUSE,
+    };
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, RegisterHotKey, UnregisterHotKey, HOT_KEY_MODIFIERS, MOD_NOREPEAT};
     use windows::Win32::UI::Shell::{Shell_NotifyIconW, NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NOTIFYICONDATAW};
     use windows::Win32::UI::WindowsAndMessaging::*;
@@ -85,12 +91,16 @@ mod so {
     const ICONO: u32 = WM_APP + 1;
     const TECLAS: u32 = WM_APP + 2;
     const MOSTRAR: u32 = WM_APP + 3;
+    const ENTRADA: u32 = WM_APP + 4;
 
     static VENTANA: AtomicIsize = AtomicIsize::new(0);
     static PAUSA: AtomicBool = AtomicBool::new(false);
     static MAPA: Mutex<BTreeMap<String, String>> = Mutex::new(BTreeMap::new());
     static PUESTAS: Mutex<Vec<String>> = Mutex::new(Vec::new());
     static AVISA: OnceLock<Box<dyn Fn(Pedido) + Send + Sync>> = OnceLock::new();
+    static GOLPEA: OnceLock<Box<dyn Fn(Golpe) + Send + Sync>> = OnceLock::new();
+    static OIR: [AtomicBool; 2] = [AtomicBool::new(false), AtomicBool::new(false)]; // teclado, mouse
+    static OYENDO: [AtomicBool; 2] = [AtomicBool::new(false), AtomicBool::new(false)];
     static REINICIO: OnceLock<u32> = OnceLock::new();
 
     fn ventana() -> Option<HWND> {
@@ -112,8 +122,9 @@ mod so {
         true
     }
 
-    pub fn iniciar(avisa: impl Fn(Pedido) + Send + Sync + 'static) {
+    pub fn iniciar(avisa: impl Fn(Pedido) + Send + Sync + 'static, golpea: impl Fn(Golpe) + Send + Sync + 'static) {
         let _ = AVISA.set(Box::new(avisa));
+        let _ = GOLPEA.set(Box::new(golpea));
         std::thread::spawn(|| unsafe {
             let Ok(modulo) = GetModuleHandleW(None) else { return };
             let clase = WNDCLASSW { lpfnWndProc: Some(proceso), hInstance: modulo.into(), lpszClassName: CLASE, ..Default::default() };
@@ -123,6 +134,7 @@ mod so {
             VENTANA.store(h.0 as isize, Relaxed);
             icono(h, true);
             registrar(h);
+            entrada(h);
             let mut m = MSG::default();
             while GetMessageW(&mut m, None, 0, 0).as_bool() {
                 DispatchMessageW(&m);
@@ -182,6 +194,11 @@ mod so {
                 }
             }
             TECLAS => registrar(h),
+            ENTRADA => entrada(h),
+            WM_INPUT => {
+                leer_entrada(l);
+                return DefWindowProcW(h, msg, w, l);
+            }
             MOSTRAR => avisa(Pedido::Mostrar),
             ICONO => match l.0 as u32 {
                 WM_LBUTTONUP => avisa(Pedido::Mostrar),
@@ -212,6 +229,55 @@ mod so {
             3 => avisa(Pedido::Accion("voz".into())),
             4 => avisa(Pedido::Salir),
             _ => {}
+        }
+    }
+
+    /// Oír teclas y clics mientras otro programa está al frente. Se pide con Raw Input, lo mismo que
+    /// usan los juegos: nada de ganchos que un antitrampas pueda tomar a mal, y solo si está encendido.
+    pub fn oir_entrada(teclado: bool, mouse: bool) {
+        OIR[0].store(teclado, Relaxed);
+        OIR[1].store(mouse, Relaxed);
+        if let Some(h) = ventana() {
+            let _ = unsafe { PostMessageW(Some(h), ENTRADA, WPARAM(0), LPARAM(0)) };
+        }
+    }
+
+    unsafe fn entrada(h: HWND) {
+        for (i, uso) in [(0, 6), (1, 2)] {
+            let quiere = OIR[i].load(Relaxed);
+            if OYENDO[i].swap(quiere, Relaxed) != quiere {
+                let d = RAWINPUTDEVICE {
+                    usUsagePage: 1, usUsage: uso, dwFlags: if quiere { RIDEV_INPUTSINK } else { RIDEV_REMOVE },
+                    hwndTarget: if quiere { h } else { HWND::default() },
+                };
+                let _ = RegisterRawInputDevices(&[d], size_of::<RAWINPUTDEVICE>() as u32);
+            }
+        }
+    }
+
+    unsafe fn leer_entrada(l: LPARAM) {
+        let Some(golpea) = GOLPEA.get() else { return };
+        let mut r = RAWINPUT::default();
+        let mut n = size_of::<RAWINPUT>() as u32;
+        let leido = GetRawInputData(HRAWINPUT(l.0 as _), RID_INPUT, Some((&mut r as *mut RAWINPUT).cast()), &mut n, size_of::<RAWINPUTHEADER>() as u32);
+        if leido == u32::MAX || leido == 0 {
+            return;
+        }
+        if r.header.dwType == RIM_TYPEKEYBOARD.0 {
+            let k = r.data.keyboard;
+            if k.VKey != 0xFF {
+                golpea(Golpe::Tecla { vk: k.VKey, baja: k.Flags as u32 & RI_KEY_BREAK == 0 });
+            }
+        } else if r.header.dwType == RIM_TYPEMOUSE.0 {
+            let b = r.data.mouse.Anonymous.Anonymous.usButtonFlags as u32;
+            for (bit, boton, baja) in [
+                (RI_MOUSE_LEFT_BUTTON_DOWN, 0, true), (RI_MOUSE_LEFT_BUTTON_UP, 0, false), (RI_MOUSE_RIGHT_BUTTON_DOWN, 1, true),
+                (RI_MOUSE_RIGHT_BUTTON_UP, 1, false), (RI_MOUSE_MIDDLE_BUTTON_DOWN, 2, true), (RI_MOUSE_MIDDLE_BUTTON_UP, 2, false),
+            ] {
+                if b & bit != 0 {
+                    golpea(Golpe::Mouse { boton, baja });
+                }
+            }
         }
     }
 

@@ -5,6 +5,7 @@ Micrófono limpio, cambiador de voz y sonidos para Windows 10 y 11. Parte de [FP
 - **Micrófono:** quita ruido con IA (suave o fuerte), "Solo mi voz", sonido de estudio con 4 ajustes listos, y comparación de antes y después.
 - **Voces:** 14 de fábrica, 12 efectos, voces propias que se crean, exportan e importan (`.fpsvoz`), y voces sacadas de la grabación de una persona (con su permiso).
 - **Sonidos:** tus mp3, wav, ogg, flac o m4a, con volumen y tecla para cada uno.
+- **Teclado y mouse:** simula el sonido de cada tecla y clic (ASMR, videos): mecánico, suave, máquina de escribir o tu propio audio, de lado a lado según la tecla.
 - Sigue en la bandeja al cerrar. Todo pasa en tu PC: nada de tu voz sale a internet.
 
 ## Usarlo

@@ -5,7 +5,7 @@ use crate::efectos::{self, Receta as R};
 use crate::motor::{es_audio, leer_audio, Toma, TIPOS};
 use crate::nucleo::Core;
 use crate::sistema::{self, Pedido};
-use crate::{rutas, voces};
+use crate::{clics, rutas, voces};
 use slint::winit_030::{winit, EventResult, WinitWindowAccessor};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use std::cell::{Cell, RefCell};
@@ -182,6 +182,15 @@ impl Ui {
                     "oir_sonidos" => a.oir_sonidos = si,
                     "con_windows" => a.con_windows = si,
                     "bandeja" => a.bandeja = si,
+                    "teclado" => a.clics.teclado = si,
+                    "mouse" => a.clics.mouse = si,
+                    "tipo_teclado" => a.clics.tipo_teclado = v as u8,
+                    "tipo_mouse" => a.clics.tipo_mouse = v as u8,
+                    "vol_teclado" => a.clics.vol_teclado = v,
+                    "vol_mouse" => a.clics.vol_mouse = v,
+                    "lados" => a.clics.lados = si,
+                    "soltar" => a.clics.soltar = si,
+                    "oir_clics" => a.clics.oir = si,
                     _ => {}
                 }
             }));
@@ -242,6 +251,27 @@ impl Ui {
                     ui.hacer(move |c| c.escuchar(&x));
                 },
             }
+        });
+        con!(ui.on_probar_clics(teclado) { ui.hacer(move |c| {
+            // en su propio hilo: dura un par de segundos y no debe frenar los demás controles
+            let c = c.clone();
+            std::thread::spawn(move || c.probar_clics(teclado));
+        }); });
+        con!(ui.on_clic_propio(cual) {
+            // si ya hay uno se usa ese; apretar de nuevo lo cambia
+            let a = ui.core.get().clics;
+            let puesto = if cual == "teclado" { a.tipo_teclado } else { a.tipo_mouse } == clics::PROPIO;
+            let _ = &ui;
+            if clics::tiene_propio(&cual) && !puesto {
+                ui.w.invoke_cambiar(format!("tipo_{cual}").into(), clics::PROPIO as f32);
+                return;
+            }
+            std::thread::spawn(move || {
+                let p = rfd::FileDialog::new().set_title("Elegir el sonido (menos de 2 segundos)").add_filter("Audio", &filtro()).pick_file();
+                if let Some(p) = p {
+                    luego(move |ui| ui.hacer(move |c| c.motor.avisar(c.clic_propio(&cual, &p).err().unwrap_or_default())));
+                }
+            });
         });
         con!(ui.on_persona_hace(que) { ui.persona_hace(&que); });
         con!(ui.on_pedir_tecla(para) {
@@ -623,6 +653,12 @@ impl Ui {
         w.set_vol_sonidos(a.vol_sonidos);
         w.set_oir_sonidos(a.oir_sonidos);
 
+        let k = &a.clics;
+        w.set_clics(Clics {
+            teclado: k.teclado, mouse: k.mouse, tipo_teclado: k.tipo_teclado as i32, tipo_mouse: k.tipo_mouse as i32, vol_teclado: k.vol_teclado,
+            vol_mouse: k.vol_mouse, lados: k.lados, soltar: k.soltar, oir: k.oir,
+        });
+
         // ajustes
         let d = self.disp.borrow();
         let lista = |todos: &[String], defecto: &str| textos([format!("El de Windows{}", if defecto.is_empty() { String::new() } else { format!(" ({defecto})") })].into_iter().chain(todos.iter().cloned()));
@@ -655,7 +691,7 @@ fn poner<T: Clone + PartialEq + 'static>(ya: ModelRc<T>, l: Vec<T>, nuevo: impl 
 pub fn pagina(n: i32) {
     luego(move |ui| {
         ui.w.set_pagina(n % 10);
-        if n % 10 == 3 {
+        if n % 10 == 4 {
             ui.leer_dispositivos();
         }
         if n >= 10 {

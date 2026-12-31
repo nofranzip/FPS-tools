@@ -1,6 +1,7 @@
 //! FPS Voice: micrófono limpio, cambiador de voz y sonidos.
 pub mod ajustes;
 pub mod audio;
+pub mod clics;
 pub mod decodificar;
 pub mod efectos;
 pub mod estudio;

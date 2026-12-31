@@ -79,3 +79,32 @@ fn todo() {
     assert!(voces::medir(&vec![0.0; 48000 * 5]).is_err());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Las teclas simuladas salen por el micrófono virtual, cada una por su lado, y repetir no suma.
+#[test]
+fn clics() {
+    use fpsvoice::clics::{Clicador, Clics, Golpe};
+    use fpsvoice::motor;
+    let a = fpsvoice::ajustes::Ajustes { ruido: 0, clics: Clics { teclado: true, ..Default::default() }, ..Default::default() };
+    let (mut m, motor) = motor::suelto_con_mando(&a);
+    let c = Clicador::new(&a.clics);
+    let mut suena = |g: &[Golpe]| {
+        g.iter().for_each(|g| c.golpe(&motor, *g));
+        let mut e = [0f32; 2];
+        for _ in 0..30 {
+            let mut o = [[0f32; 480]; 4];
+            let [l, r, ml, mr] = &mut o;
+            m.render([&[0.0; 480], &[0.0; 480]], [l, r, ml, mr]);
+            (0..2).for_each(|k| e[k] += o[k].iter().map(|v| v * v).sum::<f32>());
+        }
+        e
+    };
+    let q = suena(&[Golpe::Tecla { vk: b'Q' as u16, baja: true }]);
+    assert!(q[0] > 0.05 && q[0] > 3.0 * q[1], "{q:?}");
+    assert!(suena(&[Golpe::Tecla { vk: b'Q' as u16, baja: true }])[0] < 1e-9); // sostenida
+    let suelta = suena(&[Golpe::Tecla { vk: b'Q' as u16, baja: false }]);
+    assert!(suelta[0] > 0.0 && suelta[0] < q[0]);
+    let p = suena(&[Golpe::Tecla { vk: b'P' as u16, baja: true }]);
+    assert!(p[1] > 3.0 * p[0], "{p:?}");
+    assert!(suena(&[Golpe::Mouse { boton: 0, baja: true }])[0] < 1e-9); // el mouse está apagado
+}

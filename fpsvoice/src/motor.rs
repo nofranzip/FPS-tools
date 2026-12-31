@@ -39,6 +39,7 @@ pub struct Params {
     intensidad: f32,
     oirme: bool,
     oir_sonidos: bool,
+    oir_clics: bool,
 }
 
 impl Params {
@@ -51,7 +52,7 @@ impl Params {
             vol_mic: a.vol_mic, vol_sonidos: a.vol_sonidos, silencio: a.silencio, ruido: a.ruido,
             resto: if a.ruido_fuerza >= 0.99 { 0.0 } else { 10f32.powf(-limite(a.ruido_fuerza) / 20.0) },
             solo_voz: a.solo_voz, estudio: a.estudio.on.then(|| a.cadena()), fx: mask_of(&fx), receta, intensidad: a.intensidad,
-            oirme: a.oirme, oir_sonidos: a.oir_sonidos,
+            oirme: a.oirme, oir_sonidos: a.oir_sonidos, oir_clics: a.clics.oir,
         }
     }
 }
@@ -66,8 +67,15 @@ pub struct Player {
     data: Arc<Vec<[i16; 2]>>,
     pos: AtomicUsize,
     done: AtomicBool,
-    vol: f32,
-    solo_yo: bool,
+    vol: [f32; 2], // izquierda y derecha
+    canal: Canal,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Canal {
+    Sonido,
+    SoloYo,
+    Clic,
 }
 
 /// Unos segundos grabados del micrófono: como entra, ya limpio, y como sale.
@@ -110,7 +118,7 @@ pub struct Mixer {
     gains: [f32; 3],
     niveles: [f32; 4],
     voz: Vec<f32>,
-    previa: [Vec<f32>; 2],
+    previa: [Vec<f32>; 4],
     listo: bool,
 }
 
@@ -119,7 +127,7 @@ impl Mixer {
         Mixer {
             shared, params, llegan, players: Vec::with_capacity(64), estudio: StudioDsp::new(RATE), suave: Suave::default(), fuerte: None,
             solo: SoloVoz::default(), fx: VoiceFx::new(RATE), gains: [0.0; 3], niveles: [0.0; 4], voz: vec![0.0; 16384],
-            previa: [vec![0.0; 16384], vec![0.0; 16384]], listo: false,
+            previa: std::array::from_fn(|_| vec![0.0; 16384]), listo: false,
         }
     }
 
@@ -191,18 +199,22 @@ impl Mixer {
         }
         mon_l.fill(0.0);
         mon_r.fill(0.0);
-        let [pre_l, pre_r] = &mut self.previa;
+        let [pre_l, pre_r, clic_l, clic_r] = &mut self.previa;
         self.players.retain(|s| {
             if s.done.load(Relaxed) {
                 return false;
             }
             let pos = s.pos.load(Relaxed).min(s.data.len());
             let fin = (pos + n).min(s.data.len());
-            let g = s.vol / 32767.0;
-            let (a, b): (&mut [f32], &mut [f32]) = if s.solo_yo { (pre_l, pre_r) } else { (mon_l, mon_r) };
+            let g = s.vol.map(|v| v / 32767.0);
+            let (a, b): (&mut [f32], &mut [f32]) = match s.canal {
+                Canal::Sonido => (mon_l, mon_r),
+                Canal::SoloYo => (pre_l, pre_r),
+                Canal::Clic => (clic_l, clic_r),
+            };
             for (i, f) in s.data[pos..fin].iter().enumerate() {
-                a[i] += f[0] as f32 * g;
-                b[i] += f[1] as f32 * g;
+                a[i] += f[0] as f32 * g[0];
+                b[i] += f[1] as f32 * g[1];
             }
             s.pos.store(fin, Relaxed);
             let sigue = fin < s.data.len();
@@ -215,8 +227,12 @@ impl Mixer {
             let g: [f32; 3] = std::array::from_fn(|k| from[k] + step[k] * i as f32);
             let (v, propia) = (voz[i] * g[0], voz[i] * g[2]);
             let (sl, sr) = (mon_l[i] * g[1], mon_r[i] * g[1]);
-            (out_l[i], out_r[i]) = (tope(v + sl), tope(v + sr));
-            let (hl, hr) = if p.oir_sonidos { (sl, sr) } else { (0.0, 0.0) };
+            (out_l[i], out_r[i]) = (tope(v + sl + clic_l[i]), tope(v + sr + clic_r[i]));
+            let (mut hl, mut hr) = if p.oir_sonidos { (sl, sr) } else { (0.0, 0.0) };
+            if p.oir_clics {
+                hl += clic_l[i];
+                hr += clic_r[i];
+            }
             (mon_l[i], mon_r[i]) = (tope(hl + propia + pre_l[i]), tope(hr + propia + pre_r[i]));
             pico[1] = pico[1].max(v.abs());
             pico[2] = pico[2].max(sl.abs()).max(sr.abs());
@@ -315,7 +331,7 @@ impl Engine {
     pub fn tick(&self, a: &Ajustes, receta: Option<Receta>, ya: bool) {
         self.sonando.lock().unwrap().retain(|(_, p)| !p.done.load(Relaxed));
         if self.andando() {
-            let escuchar = self.sonando.lock().unwrap().iter().any(|(_, p)| p.solo_yo);
+            let escuchar = self.sonando.lock().unwrap().iter().any(|(_, p)| p.canal == Canal::SoloYo);
             let mut b = self.backend.lock().unwrap();
             b.sync(a, escuchar, ya);
             let aparecio = !self.con_cable() && b.cable();
@@ -378,13 +394,23 @@ impl Engine {
     }
 
     fn soltar(&self, nombre: &str, data: Arc<Vec<[i16; 2]>>, vol: f32, solo_yo: bool) -> Result<(), String> {
-        let p = Arc::new(Player { data, pos: AtomicUsize::new(0), done: AtomicBool::new(false), vol, solo_yo });
+        let p = Arc::new(Player { data, pos: AtomicUsize::new(0), done: AtomicBool::new(false), vol: [vol; 2], canal: if solo_yo { Canal::SoloYo } else { Canal::Sonido } });
         let ok = self.andando() && self.envia.lock().unwrap().as_ref().is_some_and(|s| s.send(p.clone()).is_ok());
         if !ok {
             return Err("El audio todavía no está andando".into());
         }
         self.sonando.lock().unwrap().push((nombre.into(), p));
         Ok(())
+    }
+
+    /// Una tecla o un clic simulado. Va directo: no aparece entre los sonidos que se pueden parar.
+    pub fn clic(&self, data: Arc<Vec<[i16; 2]>>, vol: [f32; 2], solo_yo: bool) {
+        if self.andando() {
+            if let Some(s) = &*self.envia.lock().unwrap() {
+                let canal = if solo_yo { Canal::SoloYo } else { Canal::Clic };
+                let _ = s.send(Arc::new(Player { data, pos: AtomicUsize::new(0), done: AtomicBool::new(false), vol, canal }));
+            }
+        }
     }
 
     pub fn parar_sonidos(&self, nombre: Option<&str>) {
@@ -444,4 +470,13 @@ pub fn suelto(a: &Ajustes, receta: Option<Receta>) -> Mixer {
         *shared.fuerte.lock().unwrap() = Some(f);
     }
     Mixer::new(shared, channel().1, Params::de(a, receta))
+}
+
+/// Mezclador sin dispositivos junto con su mando, para probar lo que se le envía.
+pub fn suelto_con_mando(a: &Ajustes) -> (Mixer, Arc<Engine>) {
+    let e = Engine::new();
+    let (tx, rx) = channel();
+    *e.envia.lock().unwrap() = Some(tx);
+    e.shared.andando.store(true, Relaxed);
+    (Mixer::new(e.shared.clone(), rx, Params::de(a, None)), e)
 }
