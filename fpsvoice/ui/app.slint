@@ -1,0 +1,654 @@
+import { Tema, Texto, Nota, Titulo, Icono, Boton, Interruptor, Control, Elegir, Campo, Medidor } from "piezas.slint";
+import { ScrollView } from "std-widgets.slint";
+
+export struct Ficha { id: string, nombre: string, propia: bool, puesta: bool, tecla: string }
+export struct Sonido { nombre: string, titulo: string, tecla: string, avance: float }
+export struct Efecto { id: string, nombre: string, puesto: bool }
+export struct Mic { ruido: int, fuerza: float, solo: bool, estudio: bool, preset: string, cuerpo: float, claridad: float, brillo: float, compresor: float, eses: float, cuarto: float, calidez: float, nivel: bool, zumbido: bool, volumen: float }
+export struct Receta { tono: float, garganta: float, aire: float, robot: float, grunido: float, temblor: float, eco: float, sala: float, timbre: bool }
+
+component Pestana inherits Rectangle {
+    in property <string> text;
+    in property <string> icono;
+    in property <bool> actual;
+    callback clicked;
+    height: 44px;
+    border-radius: 10px;
+    background: root.actual ? Tema.pieza : t.has-hover ? #ffffff0a : transparent;
+    accessible-role: tab;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+    if root.actual: Rectangle { x: 0; width: 4px; height: 20px; background: Tema.amarillo; }
+    HorizontalLayout {
+        padding-left: 16px;
+        spacing: 12px;
+        VerticalLayout { alignment: center; Icono { commands: root.icono; color: root.actual ? Tema.amarillo : Tema.suave; } }
+        Texto { text: root.text; font-size: 15px; color: root.actual ? Tema.texto : Tema.suave; horizontal-stretch: 1; }
+    }
+    t := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component Opcion inherits Rectangle {
+    in property <string> text;
+    in property <string> nota;
+    in property <bool> actual;
+    callback clicked;
+    horizontal-stretch: 1;
+    preferred-width: 0px;
+    min-width: 120px;
+    height: 74px;
+    border-radius: 11px;
+    background: root.actual ? Tema.amarillo : t.has-hover ? Tema.pieza-encima : Tema.pieza;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-checked: root.actual;
+    accessible-action-default => { root.clicked(); }
+    VerticalLayout {
+        padding: 12px;
+        spacing: 3px;
+        alignment: center;
+        Text { text: root.text; font-size: 16px; font-weight: 600; color: root.actual ? Tema.tinta : Tema.texto; }
+        Text { text: root.nota; font-size: 12px; wrap: word-wrap; color: root.actual ? #4a3b08 : Tema.suave; }
+    }
+    t := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component Tecla inherits Rectangle {
+    in property <string> text;
+    in property <bool> clara;
+    visible: root.text != "";
+    height: 20px;
+    width: t.preferred-width + 12px;
+    border-radius: 5px;
+    background: root.clara ? #00000022 : Tema.fondo;
+    t := Text { text: root.text; font-size: 11px; color: root.clara ? Tema.tinta : Tema.suave; }
+}
+
+export component App inherits Window {
+    title: "FPS Voice";
+    icon: @image-url("../assets/logo.png");
+    preferred-width: 1080px;
+    preferred-height: 740px;
+    min-width: 920px;
+    min-height: 600px;
+    background: Tema.fondo;
+    default-font-size: 14px;
+
+    in-out property <int> pagina;
+    in property <bool> cable: true;
+    in property <bool> instalando;
+    in property <bool> andando;
+    in property <string> error;
+    in property <bool> silencio;
+    in property <bool> oirme;
+    in property <float> nivel-entra;
+    in property <float> nivel-sale;
+    in property <[float]> onda-entra;
+    in property <[float]> onda-sale;
+    in property <string> voz-actual;
+    in property <bool> voz-puesta;
+    in property <Mic> mic;
+    in property <int> prueba; // 0 nada, 1 grabando, 2 lista
+    in property <float> prueba-avance;
+    in property <[Ficha]> voces;
+    in property <[Efecto]> efectos;
+    in property <float> intensidad;
+    in property <bool> es-propia;
+    in property <Receta> receta;
+    in-out property <string> nombre-voz;
+    in property <string> tecla-voz;
+    in property <[Sonido]> sonidos;
+    in property <string> elegido; // sonido abierto a la derecha
+    in-out property <string> elegido-titulo;
+    in property <string> elegido-tecla;
+    in property <float> elegido-volumen;
+    in property <float> vol-sonidos;
+    in property <bool> oir-sonidos;
+    in property <[string]> mics;
+    in property <int> mic-actual;
+    in property <[string]> salidas;
+    in property <int> salida-actual;
+    in property <string> tecla-silencio;
+    in property <string> tecla-cambio;
+    in property <string> tecla-parar;
+    in property <bool> con-windows;
+    in property <bool> bandeja;
+    in property <string> version;
+    // elegir una tecla
+    in property <bool> capturando;
+    in property <string> captura-aviso;
+    // sacar una voz de una grabación
+    in-out property <bool> persona;
+    in property <int> persona-paso; // 0 quieto, 1 grabando tu voz, 2 grabando a la persona, 3 calculando
+    in property <float> persona-avance;
+    in property <bool> tengo-mi-voz;
+    in property <string> persona-audio;
+    in-out property <string> persona-nombre;
+    in property <string> persona-error;
+
+    callback instalar-cable();
+    callback cambiar(string, float);      // un ajuste con número (o sí/no)
+    callback preset(string);
+    callback probar(string);              // grabar, antes, despues
+    callback poner-voz(string);
+    callback efecto(string);
+    callback receta-cambia(string, float);
+    callback renombrar-voz(string);
+    callback accion-voz(string);          // crear, importar, exportar, borrar
+    callback persona-hace(string);        // mia, grabar, archivo, crear, cerrar
+    callback tocar(string);
+    callback elegir-sonido(string);
+    callback accion-sonido(string);       // agregar, carpeta, parar, solo-yo, borrar
+    callback renombrar-sonido(string);
+    callback pedir-tecla(string);         // para qué acción
+    callback fin-tecla(string);           // cancelar, quitar
+    callback dispositivo(string, int);
+    callback ajustes-abiertos();
+
+    pure function db(v: float) -> string { return (v > 0 ? "+" : "") + round(v * 10) / 10 + " dB"; }
+    pure function pct(v: float) -> string { return round(v * 100) + " %"; }
+    pure function st(v: float) -> string { return (v > 0 ? "+" : "") + round(v * 10) / 10; }
+
+    HorizontalLayout {
+        // --- barra lateral
+        Rectangle {
+            width: 206px;
+            background: Tema.barra;
+            VerticalLayout {
+                padding: 14px;
+                spacing: 6px;
+                HorizontalLayout {
+                    height: 58px;
+                    spacing: 11px;
+                    VerticalLayout { alignment: center; Image { source: @image-url("../assets/logo.png"); width: 38px; height: 38px; } }
+                    Text { text: "FPS Voice"; font-size: 19px; font-weight: 700; color: Tema.texto; vertical-alignment: center; }
+                }
+                Pestana { text: "Micrófono"; icono: "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3"; actual: root.pagina == 0; clicked => { root.pagina = 0; } }
+                Pestana { text: "Voces"; icono: "M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"; actual: root.pagina == 1; clicked => { root.pagina = 1; } }
+                Pestana { text: "Sonidos"; icono: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"; actual: root.pagina == 2; clicked => { root.pagina = 2; } }
+                Pestana { text: "Ajustes"; icono: "M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5"; actual: root.pagina == 3; clicked => { root.pagina = 3; root.ajustes-abiertos(); } }
+                Rectangle { vertical-stretch: 1; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    VerticalLayout { padding-top: 4px; alignment: start; Rectangle { width: 9px; height: 9px; border-radius: 4.5px; background: !root.andando ? Tema.rojo : root.cable ? #58d6ae : Tema.amarillo; } }
+                    Nota {
+                        horizontal-stretch: 1;
+                        font-size: 12px;
+                        text: !root.andando ? "Audio detenido" : root.cable ? "En Discord, OBS o el juego elige CABLE Output como micrófono" : "Solo te oyes tú: falta el micrófono virtual";
+                    }
+                }
+            }
+        }
+
+        VerticalLayout {
+            // --- avisos
+            if !root.cable && root.andando: Rectangle {
+                background: Tema.amarillo;
+                height: 58px;
+                HorizontalLayout {
+                    padding: 11px;
+                    padding-left: 22px;
+                    padding-right: 18px;
+                    spacing: 14px;
+                    Text { horizontal-stretch: 1; wrap: word-wrap; vertical-alignment: center; color: Tema.tinta; font-size: 13px; text: root.instalando ? "Se abrió el instalador de VB-CABLE: acepta el permiso y aprieta Install Driver." : "Falta un paso: instalar el micrófono virtual (VB-CABLE, gratis) para que los demás oigan tu voz arreglada."; }
+                    Rectangle {
+                        width: 150px;
+                        border-radius: 9px;
+                        background: Tema.tinta;
+                        opacity: root.instalando ? 0.6 : 1;
+                        accessible-role: button;
+                        accessible-label: "Instalar micrófono virtual";
+                        Texto { text: root.instalando ? "Instalando…" : "Instalar ahora"; horizontal-alignment: center; }
+                        TouchArea { enabled: !root.instalando; mouse-cursor: pointer; clicked => { root.instalar-cable(); } }
+                    }
+                }
+            }
+            if root.error != "": Rectangle {
+                background: #4a2320;
+                HorizontalLayout { padding: 11px; padding-left: 22px; padding-right: 18px; Text { text: root.error; color: #ffd9d5; font-size: 13px; wrap: word-wrap; } }
+            }
+
+            // --- micrófono
+            if root.pagina == 0: ScrollView {
+                vertical-stretch: 1;
+                horizontal-scrollbar-policy: always-off;
+                content-width: self.width;
+                content-height: pm.preferred-height;
+                pm := VerticalLayout {
+                    width: parent.width;
+                    padding: 22px;
+                    spacing: 16px;
+                    alignment: start;
+                    // lo que entra y lo que sale, en vivo
+                    Rectangle {
+                        height: 132px;
+                        border-radius: 14px;
+                        background: Tema.barra;
+                        clip: true;
+                        property <length> paso: (self.width - 28px) / max(1, root.onda-sale.length);
+                        for v[i] in root.onda-entra: Rectangle {
+                            x: 14px + i * parent.paso;
+                            width: max(2px, parent.paso - 2px);
+                            height: max(2px, v * 92px);
+                            y: 78px - self.height / 2;
+                            background: Tema.gris-onda;
+                            opacity: 0.55;
+                        }
+                        for v[i] in root.onda-sale: Rectangle {
+                            x: 14px + i * parent.paso;
+                            width: max(2px, parent.paso - 2px);
+                            height: max(2px, v * 92px);
+                            y: 78px - self.height / 2;
+                            background: root.silencio ? Tema.rojo : Tema.amarillo;
+                        }
+                        HorizontalLayout {
+                            x: 16px;
+                            y: 9px;
+                            width: parent.width - 32px;
+                            height: 18px;
+                            spacing: 8px;
+                            alignment: start;
+                            VerticalLayout { alignment: center; Rectangle { width: 10px; height: 10px; border-radius: 3px; background: Tema.gris-onda; } }
+                            Nota { text: "Entra"; font-size: 12px; vertical-alignment: center; }
+                            Rectangle { width: 6px; }
+                            VerticalLayout { alignment: center; Rectangle { width: 10px; height: 10px; border-radius: 3px; background: Tema.amarillo; } }
+                            Nota { text: root.silencio ? "Sale (silenciado)" : "Sale"; font-size: 12px; vertical-alignment: center; }
+                        }
+                    }
+
+                    Titulo { text: "Quitar ruido"; }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Opcion { text: "Apagado"; nota: "Pasa todo tal cual"; actual: root.mic.ruido == 0; clicked => { root.cambiar("ruido", 0); } }
+                        Opcion { text: "Suave"; nota: "Ventilador y soplido, casi sin usar CPU"; actual: root.mic.ruido == 1; clicked => { root.cambiar("ruido", 1); } }
+                        Opcion { text: "Fuerte"; nota: "También teclado, mouse, tele y calle"; actual: root.mic.ruido == 2; clicked => { root.cambiar("ruido", 2); } }
+                    }
+                    HorizontalLayout {
+                        spacing: 28px;
+                        Control { text: "Cuánto ruido quitar"; valor: root.pct(root.mic.fuerza); value: root.mic.fuerza; enabled: root.mic.ruido > 0; mover(v) => { root.cambiar("fuerza", v); } }
+                        Interruptor { text: "Solo mi voz"; nota: "Cierra el micrófono cuando no hablas"; checked: root.mic.solo; preferred-width: 0px; cambiar(v) => { root.cambiar("solo", v ? 1 : 0); } }
+                    }
+
+                    Rectangle { height: 1px; background: Tema.borde; }
+                    Interruptor { text: "Sonido de estudio"; nota: "Hace que tu micrófono suene más lleno, claro y parejo"; checked: root.mic.estudio; cambiar(v) => { root.cambiar("estudio", v ? 1 : 0); } }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        for p in ["Natural", "Streamer", "Radio", "Partida"]: Boton { text: p; marcado: root.mic.estudio && root.mic.preset == p; clicked => { root.preset(p); } }
+                    }
+                    HorizontalLayout {
+                        spacing: 28px;
+                        VerticalLayout {
+                            spacing: 10px;
+                            preferred-width: 0px;
+                            horizontal-stretch: 1;
+                            Control { text: "Cuerpo"; centro: true; valor: root.db(root.mic.cuerpo); value: root.mic.cuerpo; minimum: -8; maximum: 8; enabled: root.mic.estudio; mover(v) => { root.cambiar("cuerpo", v); } }
+                            Control { text: "Claridad"; centro: true; valor: root.db(root.mic.claridad); value: root.mic.claridad; minimum: -8; maximum: 8; enabled: root.mic.estudio; mover(v) => { root.cambiar("claridad", v); } }
+                            Control { text: "Brillo"; centro: true; valor: root.db(root.mic.brillo); value: root.mic.brillo; minimum: -8; maximum: 8; enabled: root.mic.estudio; mover(v) => { root.cambiar("brillo", v); } }
+                            Control { text: "Calidez"; valor: root.pct(root.mic.calidez); value: root.mic.calidez; enabled: root.mic.estudio; mover(v) => { root.cambiar("calidez", v); } }
+                        }
+                        VerticalLayout {
+                            spacing: 10px;
+                            preferred-width: 0px;
+                            horizontal-stretch: 1;
+                            Control { text: "Emparejar volumen (compresor)"; valor: root.pct(root.mic.compresor); value: root.mic.compresor; enabled: root.mic.estudio; mover(v) => { root.cambiar("compresor", v); } }
+                            Control { text: "Suavizar las eses"; valor: root.pct(root.mic.eses); value: root.mic.eses; enabled: root.mic.estudio; mover(v) => { root.cambiar("eses", v); } }
+                            Control { text: "Quitar eco de la pieza"; valor: root.pct(root.mic.cuarto); value: root.mic.cuarto; enabled: root.mic.estudio; mover(v) => { root.cambiar("cuarto", v); } }
+                            Control { text: "Volumen del micrófono"; valor: root.pct(root.mic.volumen); value: root.mic.volumen; maximum: 2; mover(v) => { root.cambiar("vol_mic", v); } }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 28px;
+                        Interruptor { text: "Volumen automático"; checked: root.mic.nivel; preferred-width: 0px; cambiar(v) => { root.cambiar("nivel", v ? 1 : 0); } }
+                        Interruptor { text: "Quitar zumbido eléctrico"; checked: root.mic.zumbido; preferred-width: 0px; cambiar(v) => { root.cambiar("zumbido", v ? 1 : 0); } }
+                    }
+
+                    Rectangle { height: 1px; background: Tema.borde; }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 3px;
+                            alignment: center;
+                            Titulo { text: "Compáralo"; }
+                            Nota { text: root.prueba == 1 ? "Habla normal, estoy grabando…" : "Graba 5 segundos y escucha cómo suenas antes y después. Solo lo oyes tú."; }
+                        }
+                        VerticalLayout { alignment: center; HorizontalLayout {
+                            spacing: 8px;
+                            Boton { text: root.prueba == 1 ? "Grabando " + round(root.prueba-avance * 100) + " %" : root.prueba == 2 ? "Grabar de nuevo" : "Grabar 5 segundos"; fuerte: root.prueba == 0; enabled: root.prueba != 1 && root.andando; clicked => { root.probar("grabar"); } }
+                            if root.prueba == 2: Boton { text: "Antes"; icono: "M8 5l11 7l-11 7z"; clicked => { root.probar("antes"); } }
+                            if root.prueba == 2: Boton { text: "Después"; icono: "M8 5l11 7l-11 7z"; fuerte: true; clicked => { root.probar("despues"); } }
+                        } }
+                    }
+                }
+            }
+
+            // --- voces
+            if root.pagina == 1: HorizontalLayout {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    padding: 22px;
+                    padding-right: 10px;
+                    spacing: 14px;
+                    horizontal-stretch: 1;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        Boton { text: "Voz de una persona"; fuerte: true; icono: "M12 4a4 4 0 0 0 0 8a4 4 0 0 0 0-8M4 21c0-4 4-6 8-6s8 2 8 6"; clicked => { root.persona-hace("abrir"); } }
+                        Boton { text: "Crear voz"; icono: "M12 5v14M5 12h14"; clicked => { root.accion-voz("crear"); } }
+                        Boton { text: "Importar"; icono: "M12 4v11M7 11l5 5l5-5M5 20h14"; clicked => { root.accion-voz("importar"); } }
+                    }
+                    ScrollView {
+                        vertical-stretch: 1;
+                        horizontal-scrollbar-policy: always-off;
+                        content-width: self.width;
+                        content-height: rejilla.height;
+                        rejilla := Rectangle {
+                            x: 0;
+                            y: 0;
+                            width: parent.width;
+                            property <int> columnas: max(2, floor((self.width - 12px) / 158px));
+                            property <length> ancho: (self.width - 12px) / self.columnas;
+                            height: ceil(root.voces.length / self.columnas) * 74px;
+                            for v[i] in root.voces: Rectangle {
+                                x: mod(i, rejilla.columnas) * rejilla.ancho;
+                                y: floor(i / rejilla.columnas) * 74px;
+                                width: rejilla.ancho - 10px;
+                                height: 64px;
+                                border-radius: 11px;
+                                clip: true;
+                                background: v.puesta ? Tema.amarillo : tv.has-hover ? Tema.pieza-encima : Tema.pieza;
+                                accessible-role: button;
+                                accessible-label: v.nombre;
+                                accessible-checked: v.puesta;
+                                accessible-action-default => { root.poner-voz(v.id); }
+                                Text { x: 14px; y: v.id == "" || v.propia || v.tecla != "" ? 12px : (parent.height - self.height) / 2; width: parent.width - 24px; text: v.nombre; overflow: elide; font-size: 15px; font-weight: 600; color: v.puesta ? Tema.tinta : Tema.texto; }
+                                Text { x: 14px; y: 36px; text: v.id == "" ? "Sin cambios" : v.propia ? "Tuya" : ""; font-size: 12px; color: v.puesta ? #4a3b08 : v.propia ? Tema.amarillo : Tema.suave; }
+                                Tecla { x: parent.width - self.width - 10px; y: 35px; text: v.tecla; clara: v.puesta; }
+                                tv := TouchArea { mouse-cursor: pointer; clicked => { root.poner-voz(v.id); } }
+                            }
+                        }
+                    }
+                }
+                Rectangle {
+                    width: 300px;
+                    ScrollView {
+                        horizontal-scrollbar-policy: always-off;
+                        content-width: self.width;
+                        content-height: lado.preferred-height;
+                        lado := VerticalLayout {
+                            width: parent.width;
+                            padding: 22px;
+                            padding-left: 12px;
+                            spacing: 12px;
+                            alignment: start;
+                            Titulo { text: root.voz-actual; font-size: 20px; overflow: elide; }
+                            if root.es-propia: Campo { text <=> root.nombre-voz; ejemplo: "Nombre de la voz"; listo(t) => { root.renombrar-voz(t); } }
+                            if root.es-propia: VerticalLayout {
+                                spacing: 6px;
+                                Control { text: "Tono"; centro: true; valor: root.st(root.receta.tono); value: root.receta.tono; minimum: -14; maximum: 14; mover(v) => { root.receta-cambia("tono", v); } }
+                                Control { text: "Tamaño de garganta"; centro: true; valor: root.receta.garganta > 0.2 ? "más chica" : root.receta.garganta < -0.2 ? "más grande" : "la tuya"; value: root.receta.garganta; minimum: -8; maximum: 8; mover(v) => { root.receta-cambia("garganta", v); } }
+                                Control { text: "Aire"; valor: root.pct(root.receta.aire); value: root.receta.aire; mover(v) => { root.receta-cambia("aire", v); } }
+                                Control { text: "Robot"; valor: root.pct(root.receta.robot); value: root.receta.robot; mover(v) => { root.receta-cambia("robot", v); } }
+                                Control { text: "Gruñido"; valor: root.pct(root.receta.grunido); value: root.receta.grunido; mover(v) => { root.receta-cambia("grunido", v); } }
+                                Control { text: "Temblor"; valor: root.pct(root.receta.temblor); value: root.receta.temblor; mover(v) => { root.receta-cambia("temblor", v); } }
+                                Control { text: "Eco"; valor: root.pct(root.receta.eco); value: root.receta.eco; mover(v) => { root.receta-cambia("eco", v); } }
+                                Control { text: "Sala"; valor: root.pct(root.receta.sala); value: root.receta.sala; mover(v) => { root.receta-cambia("sala", v); } }
+                                if root.receta.timbre: Nota { text: "Lleva el timbre sacado de una grabación."; }
+                            }
+                            if root.voz-puesta: Boton { text: root.tecla-voz == "" ? "Ponerle una tecla" : "Tecla: " + root.tecla-voz; clicked => { root.pedir-tecla("voz-actual"); } }
+                            if root.es-propia: HorizontalLayout {
+                                spacing: 8px;
+                                Boton { text: "Exportar"; horizontal-stretch: 1; clicked => { root.accion-voz("exportar"); } }
+                                Boton { text: "Borrar"; peligro: true; horizontal-stretch: 1; clicked => { root.accion-voz("borrar"); } }
+                            }
+                            Rectangle { height: 1px; background: Tema.borde; }
+                            Titulo { text: "Efectos"; }
+                            Rectangle {
+                                height: ceil(root.efectos.length / 2) * 40px;
+                                for e[i] in root.efectos: Rectangle {
+                                    x: mod(i, 2) * (parent.width / 2 + 3px);
+                                    y: floor(i / 2) * 40px;
+                                    width: parent.width / 2 - 3px;
+                                    height: 34px;
+                                    border-radius: 8px;
+                                    background: e.puesto ? Tema.amarillo : te.has-hover ? Tema.pieza-encima : Tema.pieza;
+                                    accessible-role: button;
+                                    accessible-label: e.nombre;
+                                    Text { x: 10px; width: parent.width - 16px; overflow: elide; text: e.nombre; font-size: 13px; color: e.puesto ? Tema.tinta : Tema.texto; }
+                                    te := TouchArea { mouse-cursor: pointer; clicked => { root.efecto(e.id); } }
+                                }
+                            }
+                            Control { text: "Intensidad"; valor: root.pct(root.intensidad); value: root.intensidad; mover(v) => { root.cambiar("intensidad", v); } }
+                        }
+                    }
+                }
+            }
+
+            // --- sonidos
+            if root.pagina == 2: HorizontalLayout {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    padding: 22px;
+                    padding-right: 10px;
+                    spacing: 14px;
+                    horizontal-stretch: 1;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        Boton { text: "Agregar sonidos"; fuerte: true; icono: "M12 5v14M5 12h14"; clicked => { root.accion-sonido("agregar"); } }
+                        Boton { text: "Parar todo"; icono: "M7 7h10v10H7z"; clicked => { root.accion-sonido("parar"); } }
+                        Boton { text: "Abrir carpeta"; clicked => { root.accion-sonido("carpeta"); } }
+                    }
+                    if root.sonidos.length == 0: Nota { text: "Todavía no hay sonidos. Agrega tus mp3, wav, ogg, flac o m4a, o arrástralos a esta ventana."; font-size: 15px; }
+                    ScrollView {
+                        vertical-stretch: 1;
+                        horizontal-scrollbar-policy: always-off;
+                        content-width: self.width;
+                        content-height: cuadros.height;
+                        cuadros := Rectangle {
+                            x: 0;
+                            y: 0;
+                            width: parent.width;
+                            property <int> columnas: max(2, floor((self.width - 12px) / 158px));
+                            property <length> ancho: (self.width - 12px) / self.columnas;
+                            height: ceil(root.sonidos.length / self.columnas) * 88px;
+                            for s[i] in root.sonidos: Rectangle {
+                                x: mod(i, cuadros.columnas) * cuadros.ancho;
+                                y: floor(i / cuadros.columnas) * 88px;
+                                width: cuadros.ancho - 10px;
+                                height: 78px;
+                                border-radius: 11px;
+                                clip: true;
+                                background: ts.has-hover ? Tema.pieza-encima : Tema.pieza;
+                                border-width: s.nombre == root.elegido ? 2px : 0px;
+                                border-color: Tema.amarillo;
+                                accessible-role: button;
+                                accessible-label: s.titulo;
+                                accessible-action-default => { root.tocar(s.nombre); }
+                                if s.avance >= 0: Rectangle { x: 0; width: parent.width * s.avance; background: Tema.amarillo; opacity: 0.32; }
+                                Text { x: 14px; y: 13px; width: parent.width - 24px; text: s.titulo; overflow: elide; font-size: 15px; font-weight: 600; color: Tema.texto; }
+                                Tecla { x: 12px; y: 47px; text: s.tecla; }
+                                ts := TouchArea { mouse-cursor: pointer; clicked => { root.tocar(s.nombre); } }
+                                Rectangle {
+                                    x: parent.width - 38px;
+                                    y: 42px;
+                                    width: 30px;
+                                    height: 30px;
+                                    border-radius: 8px;
+                                    background: tm.has-hover ? Tema.borde : transparent;
+                                    accessible-role: button;
+                                    accessible-label: "Opciones de " + s.titulo;
+                                    Icono { commands: "M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5"; color: Tema.suave; width: 17px; height: 17px; }
+                                    tm := TouchArea { mouse-cursor: pointer; clicked => { root.elegir-sonido(s.nombre); } }
+                                }
+                            }
+                        }
+                    }
+                }
+                Rectangle {
+                    width: 300px;
+                    VerticalLayout {
+                        padding: 22px;
+                        padding-left: 12px;
+                        spacing: 14px;
+                        alignment: start;
+                        if root.elegido != "": VerticalLayout {
+                            spacing: 12px;
+                            Titulo { text: "Opciones del sonido"; }
+                            Campo { text <=> root.elegido-titulo; ejemplo: "Nombre"; listo(t) => { root.renombrar-sonido(t); } }
+                            Control { text: "Volumen de este sonido"; valor: root.pct(root.elegido-volumen); value: root.elegido-volumen; maximum: 2; mover(v) => { root.cambiar("vol_uno", v); } }
+                            Boton { text: root.elegido-tecla == "" ? "Ponerle una tecla" : "Tecla: " + root.elegido-tecla; clicked => { root.pedir-tecla("sonido-elegido"); } }
+                            Boton { text: "Escuchar solo yo"; icono: "M8 5l11 7l-11 7z"; clicked => { root.accion-sonido("solo-yo"); } }
+                            Boton { text: "Borrar sonido"; peligro: true; clicked => { root.accion-sonido("borrar"); } }
+                            Rectangle { height: 1px; background: Tema.borde; }
+                        }
+                        Titulo { text: "Todos los sonidos"; }
+                        Control { text: "Volumen para los demás"; valor: root.pct(root.vol-sonidos); value: root.vol-sonidos; maximum: 1.5; mover(v) => { root.cambiar("vol_sonidos", v); } }
+                        Interruptor { text: "Oírlos yo también"; checked: root.oir-sonidos; cambiar(v) => { root.cambiar("oir_sonidos", v ? 1 : 0); } }
+                    }
+                }
+            }
+
+            // --- ajustes
+            if root.pagina == 3: ScrollView {
+                vertical-stretch: 1;
+                horizontal-scrollbar-policy: always-off;
+                content-width: self.width;
+                content-height: pa.preferred-height;
+                pa := VerticalLayout {
+                    width: min(parent.width, 700px);
+                    x: 0;
+                    padding: 22px;
+                    spacing: 16px;
+                    alignment: start;
+                    Titulo { text: "Dispositivos"; }
+                    VerticalLayout { spacing: 6px; Nota { text: "Tu micrófono de verdad"; } Elegir { model: root.mics; current: root.mic-actual; elegir(i) => { root.dispositivo("mic", i); } } }
+                    VerticalLayout { spacing: 6px; Nota { text: "Tus audífonos"; } Elegir { model: root.salidas; current: root.salida-actual; elegir(i) => { root.dispositivo("salida", i); } } }
+                    Rectangle { height: 1px; background: Tema.borde; }
+                    Titulo { text: "Cómo usarlo"; }
+                    Nota { font-size: 14px; text: "En Discord, OBS, FPS Stream o el juego, elige CABLE Output (VB-Audio) como micrófono. En Discord apaga también su supresión de ruido (Krisp): se confunde con los efectos y se come los sonidos."; }
+                    Rectangle { height: 1px; background: Tema.borde; }
+                    Titulo { text: "Teclas que funcionan dentro del juego"; }
+                    HorizontalLayout { Texto { text: "Silenciar el micrófono"; horizontal-stretch: 1; } Boton { text: root.tecla-silencio == "" ? "Elegir" : root.tecla-silencio; clicked => { root.pedir-tecla("silencio"); } } }
+                    HorizontalLayout { Texto { text: "Poner o quitar la última voz"; horizontal-stretch: 1; } Boton { text: root.tecla-cambio == "" ? "Elegir" : root.tecla-cambio; clicked => { root.pedir-tecla("voz"); } } }
+                    HorizontalLayout { Texto { text: "Parar todos los sonidos"; horizontal-stretch: 1; } Boton { text: root.tecla-parar == "" ? "Elegir" : root.tecla-parar; clicked => { root.pedir-tecla("parar"); } } }
+                    Rectangle { height: 1px; background: Tema.borde; }
+                    Interruptor { text: "Abrir al prender el PC"; nota: "Se abre escondido en la bandeja"; checked: root.con-windows; cambiar(v) => { root.cambiar("con_windows", v ? 1 : 0); } }
+                    Interruptor { text: "Seguir en la bandeja al cerrar"; nota: "Tu micrófono sigue funcionando con la ventana cerrada"; checked: root.bandeja; cambiar(v) => { root.cambiar("bandeja", v ? 1 : 0); } }
+                    Nota { text: "FPS Voice " + root.version + ", de Nova_323. Software libre (GPL-3.0), hecho con partes de PalMix, ClearMIC Pro, DeepFilterNet y RNNoise. VB-CABLE es de VB-Audio."; }
+                }
+            }
+
+            // --- siempre a mano
+            Rectangle {
+                height: 68px;
+                background: Tema.barra;
+                HorizontalLayout {
+                    padding: 16px;
+                    padding-left: 22px;
+                    padding-right: 22px;
+                    spacing: 10px;
+                    Boton {
+                        text: root.silencio ? "Silenciado" : "Silenciar";
+                        peligro: root.silencio;
+                        icono: root.silencio ? "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3M4 3l16 18" : "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3";
+                        clicked => { root.cambiar("silencio", root.silencio ? 0 : 1); }
+                    }
+                    Boton { text: "Escucharme"; marcado: root.oirme; icono: "M4 14v-2a8 8 0 0 1 16 0v2M4 14h4v6H5a1 1 0 0 1-1-1zM20 14h-4v6h3a1 1 0 0 0 1-1z"; clicked => { root.cambiar("oirme", root.oirme ? 0 : 1); } }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        padding-left: 14px;
+                        padding-right: 14px;
+                        alignment: center;
+                        spacing: 7px;
+                        Medidor { nivel: root.nivel-entra; tono: Tema.gris-onda; }
+                        Medidor { nivel: root.nivel-sale; }
+                    }
+                    Texto { text: "Voz: " + root.voz-actual; max-width: 190px; overflow: elide; color: root.voz-puesta ? Tema.amarillo : Tema.suave; }
+                    if root.voz-puesta: Boton { text: "Quitar"; clicked => { root.poner-voz(""); } }
+                }
+            }
+        }
+    }
+
+    // --- voz de una persona
+    if root.persona: Rectangle {
+        background: #000000b0;
+        TouchArea { }
+        Rectangle {
+            width: 540px;
+            height: caja.preferred-height;
+            border-radius: 16px;
+            background: Tema.barra;
+            border-width: 1px;
+            border-color: Tema.borde;
+            caja := VerticalLayout {
+                padding: 24px;
+                spacing: 16px;
+                Titulo { text: "Voz de una persona"; font-size: 20px; }
+                Nota { text: "Compara tu voz con la de la grabación y ajusta tono, garganta y timbre para acercarte a ella. Se parece, no es una copia exacta. Usa solo voces de gente que te dio permiso."; }
+                HorizontalLayout {
+                    spacing: 12px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 3px;
+                        alignment: center;
+                        Texto { text: "1. Tu voz"; font-weight: 600; }
+                        Nota { text: root.persona-paso == 1 ? "Habla normal, estoy grabando…" : root.tengo-mi-voz ? "Lista. Queda guardada para la próxima." : "Habla 8 segundos con tu voz de siempre."; }
+                    }
+                    VerticalLayout { alignment: center; Boton { text: root.persona-paso == 1 ? round(root.persona-avance * 100) + " %" : root.tengo-mi-voz ? "Repetir" : "Grabar mi voz"; fuerte: !root.tengo-mi-voz; enabled: root.persona-paso == 0 && root.andando; clicked => { root.persona-hace("mia"); } } }
+                }
+                HorizontalLayout {
+                    spacing: 12px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 3px;
+                        alignment: center;
+                        Texto { text: "2. La otra persona"; font-weight: 600; }
+                        Nota { text: root.persona-paso == 2 ? "Que hable cerca del micrófono…" : root.persona-audio != "" ? root.persona-audio : "Un audio de 10 segundos o más donde hable sola, sin música."; }
+                    }
+                    VerticalLayout { alignment: center; HorizontalLayout {
+                        spacing: 8px;
+                        Boton { text: root.persona-paso == 2 ? round(root.persona-avance * 100) + " %" : "Grabar"; enabled: root.persona-paso == 0 && root.andando; clicked => { root.persona-hace("grabar"); } }
+                        Boton { text: "Elegir audio"; fuerte: root.tengo-mi-voz && root.persona-audio == ""; enabled: root.persona-paso == 0; clicked => { root.persona-hace("archivo"); } }
+                    } }
+                }
+                Campo { text <=> root.persona-nombre; ejemplo: "Nombre de la voz"; }
+                if root.persona-error != "": Text { text: root.persona-error; color: Tema.rojo; font-size: 13px; wrap: word-wrap; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: end;
+                    Boton { text: "Cancelar"; clicked => { root.persona-hace("cerrar"); } }
+                    Boton { text: root.persona-paso == 3 ? "Calculando…" : "Crear voz"; fuerte: true; enabled: root.persona-paso == 0 && root.tengo-mi-voz && root.persona-audio != ""; clicked => { root.persona-hace("crear"); } }
+                }
+            }
+        }
+    }
+
+    // --- elegir una tecla
+    if root.capturando: Rectangle {
+        background: #000000b0;
+        TouchArea { }
+        Rectangle {
+            width: 420px;
+            height: ct.preferred-height;
+            border-radius: 16px;
+            background: Tema.barra;
+            border-width: 1px;
+            border-color: Tema.borde;
+            ct := VerticalLayout {
+                padding: 24px;
+                spacing: 14px;
+                Titulo { text: "Aprieta la tecla"; font-size: 20px; }
+                Nota { text: root.captura-aviso != "" ? root.captura-aviso : "Sirven F1 a F12 y el teclado numérico solos, o cualquier letra o número junto con Ctrl o Alt."; color: root.captura-aviso != "" ? Tema.rojo : Tema.suave; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: end;
+                    Boton { text: "Dejar sin tecla"; clicked => { root.fin-tecla("quitar"); } }
+                    Boton { text: "Cancelar"; clicked => { root.fin-tecla("cancelar"); } }
+                }
+            }
+        }
+    }
+}

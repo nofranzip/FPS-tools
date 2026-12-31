@@ -1,0 +1,113 @@
+name: FPSvoice (instalador de Windows)
+
+# Cada vez que cambia fpsvoice/: prueba, compila, arma el instalador, lo prueba en el runner y lo publica
+# en fpsvoice-v<VERSION> y fpsvoice-latest.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'fpsvoice/**'
+      - '.github/workflows/fpsvoice.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fpsvoice-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: fpsvoice
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: fpsvoice
+      - name: Inno Setup
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+      - name: Version
+        id: v
+        run: |
+          $v = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          "version=$v" >> $env:GITHUB_OUTPUT
+      - name: Compilar
+        run: cargo build --release --locked
+      - name: Pruebas
+        run: cargo test --release --locked --lib --tests
+      - name: La descarga del microfono virtual sigue en su sitio y viene firmada
+        shell: powershell
+        env:
+          FPSVOICE_SOLO_BAJAR: '1'
+        run: |
+          powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command (Get-Content -Raw -Encoding UTF8 installer\cable.ps1)
+          $c = $LASTEXITCODE
+          Get-ChildItem "$env:TEMP\FPSVoice-cable\cable" -ErrorAction SilentlyContinue | Format-Table Name, Length
+          Get-AuthenticodeSignature "$env:TEMP\FPSVoice-cable\cable\VBCABLE_Setup_x64.exe" -ErrorAction SilentlyContinue | Format-List Status, SignerCertificate
+          if ($c -ne 0) { Write-Host "::error::cable.ps1 salio con $c"; exit 1 }
+      - name: Instalador
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=${{ steps.v.outputs.version }}" installer\fpsvoice.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Instalar, abrir, medir, capturar y desinstalar
+        run: |
+          Start-Process dist\FPSVoice-Setup-x86_64.exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
+          $exe = "$env:LOCALAPPDATA\Programs\FPS Voice\fpsvoice.exe"
+          if (-not (Test-Path $exe)) { Write-Host 'no se instalo'; exit 1 }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          foreach ($n in 0..3) {
+            $p = Start-Process $exe -ArgumentList "--pagina=$n" -PassThru
+            Start-Sleep 10
+            $p.Refresh()
+            if ($p.HasExited) { Write-Host "se cerro con codigo $($p.ExitCode)"; exit 1 }
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("$PWD\dist\captura-$n.png")
+            if ($n -eq 0) {
+              $c = $p.TotalProcessorTime.TotalMilliseconds; Start-Sleep 10; $p.Refresh()
+              Write-Host ("RAM {0:N0} MB, CPU {1:N2} %" -f ($p.WorkingSet64 / 1MB), (($p.TotalProcessorTime.TotalMilliseconds - $c) / 10000 / [Environment]::ProcessorCount * 100))
+            }
+            Stop-Process -Id $p.Id -Force
+            Start-Sleep 1
+          }
+          Start-Process "$env:LOCALAPPDATA\Programs\FPS Voice\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
+          Start-Sleep 3
+          if (Test-Path $exe) { Write-Host 'no se desinstalo'; exit 1 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: FPSvoice-windows
+          path: fpsvoice/dist
+          retention-days: 14
+      - name: Publicar release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${{ steps.v.outputs.version }}"
+          cp target/release/fpsvoice.exe dist/FPSVoice-Portable-x86_64.exe
+          FILES="dist/FPSVoice-Setup-x86_64.exe dist/FPSVoice-Portable-x86_64.exe"
+          NOTES="**FPSVoice-Setup-x86_64.exe**: instalador (para tu usuario, sin administrador).
+          **FPSVoice-Portable-x86_64.exe**: sin instalar, se abre directo.
+          El micrófono virtual (VB-CABLE, de VB-Audio) se instala desde el botón que aparece al abrir el programa.
+          Windows puede avisar porque no está firmado: Más información → Ejecutar de todas formas."
+          for TAG in "fpsvoice-v$V" fpsvoice-latest; do
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              gh release edit "$TAG" --title "FPS Voice $V" --notes "$NOTES"
+              gh release upload "$TAG" $FILES --clobber
+            else
+              gh release create "$TAG" $FILES --target "$GITHUB_SHA" --title "FPS Voice $V" --notes "$NOTES"
+            fi
+          done

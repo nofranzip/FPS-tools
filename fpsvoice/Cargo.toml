@@ -1,0 +1,56 @@
+[package]
+name = "fpsvoice"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+description = "FPS Voice: micrófono limpio, cambiador de voz y sonidos"
+
+[[bin]]
+name = "fpsvoice"
+path = "src/main.rs"
+
+[lib]
+name = "fpsvoice"
+path = "src/lib.rs"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true
+
+# DeepFilterNet y sus redes van optimizadas también al probar: sin eso no alcanzan el tiempo real
+[profile.dev.package."*"]
+opt-level = 3
+debug-assertions = false
+overflow-checks = false
+
+[profile.dev]
+opt-level = 2
+
+[dependencies]
+deep_filter = { git = "https://github.com/Rikorose/DeepFilterNet", rev = "d375b2d8309e0935d165700c91da9de862a99c31", default-features = false, features = ["tract"] }
+# DeepFilterNet se hizo con tract 0.21.4; las 0.21.x nuevas usan otro ndarray y no compilan
+tract-core = "=0.21.4"
+tract-onnx = "=0.21.4"
+tract-pulse = "=0.21.4"
+tract-hir = "=0.21.4"
+ndarray = "0.15"
+nnnoiseless = { version = "0.5", default-features = false }
+realfft = "3.5"
+rfd = "0.18"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "accessibility", "unstable-winit-030"] }
+symphonia = { version = "0.6", default-features = false, features = ["mp3", "wav", "pcm", "ogg", "vorbis", "flac", "aac", "isomp4"] }
+
+[build-dependencies]
+slint-build = "1.19"
+winresource = "0.1"
+
+[target."cfg(windows)".dependencies]
+wasapi = "0.28"
+windows = { version = "0.62", features = [
+    "Win32_Foundation", "Win32_Security", "Win32_System_LibraryLoader", "Win32_System_Threading", "Win32_System_Registry",
+    "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_Graphics_Gdi",
+] }
