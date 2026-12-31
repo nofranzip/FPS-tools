@@ -175,7 +175,7 @@ impl Ui {
                     "zumbido" => e.zumbido = si,
                     "vol_mic" => a.vol_mic = v,
                     "vol_sonidos" => a.vol_sonidos = v,
-                    "vol_uno" => drop(a.volumenes.insert(uno, v)),
+                    "vol_uno" => { a.volumenes.insert(uno, v); }
                     "intensidad" => a.intensidad = v,
                     "silencio" => a.silencio = si,
                     "oirme" => a.oirme = si,

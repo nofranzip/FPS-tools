@@ -34,7 +34,7 @@ fn todo() {
     let bocina = rutas::sonidos().join("Bocina.wav");
     c.agregar(&[bocina.clone()]);
     assert!(c.sonidos.lock().unwrap().contains(&"Bocina 2.wav".to_string()));
-    c.editar(|a| drop(a.volumenes.insert("Bocina.wav".into(), 1.5)));
+    c.editar(|a| { a.volumenes.insert("Bocina.wav".into(), 1.5); });
     assert_eq!(c.renombrar("Bocina.wav", "Ga/nó: el?").as_deref(), Some("Ga nó  el.wav"));
     let a = c.get();
     assert_eq!((a.teclas["sonido:Ga nó  el.wav"].as_str(), a.volumenes["Ga nó  el.wav"]), ("Ctrl+Alt+1", 1.5));
