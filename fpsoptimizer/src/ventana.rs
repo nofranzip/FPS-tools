@@ -131,7 +131,7 @@ impl Ui {
 
         leer(equipo::leer, |ui, e| {
             ui.pintar_equipo(&e);
-            let (gpu, w11) = (e.gpu.clone(), e.windows.contains("Windows 11"));
+            let (gpu, w11) = (e.gpu_windows.clone(), e.windows.contains("Windows 11"));
             *ui.equipo.borrow_mut() = e;
             ui.ver_ajustes();
             leer(move || tarjeta::driver(&gpu, w11), |ui, d| ui.pintar_driver(d));
@@ -393,6 +393,7 @@ impl Ui {
         };
         w.set_driver_texto(t.into());
         w.set_driver_falta(d.falta());
+        w.set_driver_directo(d.falta() && !d.archivo.is_empty());
         *self.driver.borrow_mut() = d;
     }
 
@@ -578,6 +579,14 @@ impl Ui {
                     "https://www.nvidia.com/es-la/drivers/"
                 });
             }
+            "actualizar" => {
+                let d = self.driver.borrow().clone();
+                self.preguntar(
+                    &format!("¿Instalar el driver {}?", d.nuevo),
+                    &format!("Se bajan {} desde NVIDIA y se instala solo. Cierra los juegos y guarda lo que tengas abierto: la pantalla puede quedarse negra unos segundos. Lo que cambiaste en velocidad y energía vuelve a lo normal.", tamano(d.peso)),
+                    "Actualizar", "Cancelar", move |ui, si| if si { ui.actualizar(d) },
+                );
+            }
             "panel" => {
                 if !tarjeta::abrir_panel() {
                     self.decir("No tienes el panel de NVIDIA", "Viene con el driver. También puedes instalar NVIDIA App desde la página de NVIDIA.");
@@ -593,6 +602,26 @@ impl Ui {
             }
             _ => {}
         }
+    }
+
+    fn actualizar(self: &Rc<Self>, d: Driver) {
+        let gpu = self.equipo.borrow().gpu_windows.clone();
+        self.trabajar("Preparando la descarga", true, move |av| (tarjeta::actualizar(&gpu, &d, av), d), |ui, (r, d)| match r {
+            Ok(tarjeta::Puesta::Lista) => {
+                ui.pintar_driver(Ok(Driver { puesto: d.nuevo.clone(), ..d.clone() }));
+                ui.reiniciar(&format!("Ya tienes el driver {}.", d.nuevo));
+            }
+            Ok(tarjeta::Puesta::Detenida) => ui.decir("Se detuvo", "No se instaló nada. Tu driver sigue igual."),
+            Ok(tarjeta::Puesta::SinCambio(exe)) => ui.preguntar(
+                "El driver no cambió", "El instalador de NVIDIA terminó, pero Windows sigue con el de antes. Puedes abrirlo con su ventana para ver qué le falta.", "Abrir instalador", "Ahora no",
+                move |ui, si| if si {
+                    if let Err(e) = std::process::Command::new(exe).spawn() {
+                        ui.decir("No se pudo abrir", &e.to_string());
+                    }
+                },
+            ),
+            Err(e) => ui.decir("No se pudo actualizar", &e),
+        });
     }
 
     fn optimizar(self: &Rc<Self>, todo: bool) {
@@ -690,6 +719,9 @@ impl Ui {
                     luego(move |ui| {
                         ui.w.set_haciendo(t);
                         ui.w.set_parte(p);
+                        if p == crate::SIN_PARAR {
+                            ui.w.set_se_puede_parar(false);
+                        }
                     });
                 };
                 f(&Avance { parar: &parar, dice: &dice })

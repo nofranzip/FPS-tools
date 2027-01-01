@@ -14,6 +14,8 @@ pub struct Equipo {
     pub windows: String,
     pub cpu: String,
     pub gpu: String,
+    /// El nombre tal cual lo da Windows, para buscar su driver.
+    pub gpu_windows: String,
     pub vram: u64,
     pub ram: u64,
     pub ram_libre: u64,
@@ -106,7 +108,7 @@ pub fn leer() -> Equipo {
         .collect();
     let cpu = registro::texto(Raiz::Pc, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0", "ProcessorNameString").unwrap_or("Procesador".into());
     let cpu = limpio(cpu).split(" @").next().unwrap().replace(" CPU", "");
-    Equipo { windows: nombre_windows(), cpu, gpu: limpio(gpu), vram, ram, ram_libre, portatil, unidades }
+    Equipo { windows: nombre_windows(), cpu, gpu: limpio(gpu.clone()), gpu_windows: gpu, vram, ram, ram_libre, portatil, unidades }
 }
 
 /// Si buscar un dato le cuesta tiempo, el disco gira.
@@ -138,7 +140,7 @@ pub fn ram() -> (u64, u64) {
 pub fn leer() -> Equipo {
     let _ = (nombre_windows(), video(), limpio(String::new()));
     Equipo {
-        windows: "Windows 10 Pro 22H2".into(), cpu: "Intel Core i7-6700".into(), gpu: "NVIDIA GeForce GTX 1050 Ti".into(), vram: 4 << 30,
+        windows: "Windows 10 Pro 22H2".into(), cpu: "Intel Core i7-6700".into(), gpu: "NVIDIA GeForce GTX 1050 Ti".into(), gpu_windows: "NVIDIA GeForce GTX 1050 Ti".into(), vram: 4 << 30,
         ram: 16 << 30, ram_libre: 9 << 30, portatil: false,
         unidades: vec![
             Unidad { letra: "C:".into(), total: 1_000_000_000_000, libre: 212_000_000_000, mecanico: true },

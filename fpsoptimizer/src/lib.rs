@@ -13,6 +13,9 @@ pub mod ventana;
 
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
+/// En `dice`: no se sabe cuánto falta y ya no se puede detener.
+pub const SIN_PARAR: f32 = -2.0;
+
 /// Cómo una tarea larga cuenta por dónde va y se entera de que la cancelaron.
 pub struct Avance<'a> {
     pub parar: &'a AtomicBool,

@@ -131,6 +131,7 @@ export component App inherits Window {
     in property <bool> driver-falta;
     in property <string> driver-texto;
     in property <bool> driver-hay;
+    in property <bool> driver-directo; // se puede instalar desde aquí
     // listas
     in property <[Cosa]> basura;
     in property <string> basura-marcada;
@@ -310,19 +311,19 @@ export component App inherits Window {
                 if root.driver-hay: Rectangle {
                     background: root.driver-falta ? #3a3222 : Tema.barra;
                     border-radius: 12px;
-                    HorizontalLayout {
-                        padding: 16px;
-                        padding-left: 18px;
-                        spacing: 12px;
-                        VerticalLayout {
-                            alignment: center;
-                            horizontal-stretch: 1;
-                            spacing: 2px;
-                            Texto { text: root.driver-falta ? "Te falta actualizar el driver" : "Driver"; font-size: 15px; font-weight: 600; }
-                            Nota { text: root.driver-texto; }
+                    VerticalLayout {
+                        padding: 18px;
+                        spacing: 4px;
+                        Texto { text: root.driver-falta ? "Te falta actualizar el driver" : "Driver"; font-size: 15px; font-weight: 600; }
+                        Nota { text: root.driver-texto; }
+                        Rectangle { height: 8px; }
+                        HorizontalLayout {
+                            spacing: 10px;
+                            alignment: start;
+                            if root.driver-directo: Boton { text: "Actualizar ahora"; fuerte: true; enabled: root.libre; clicked => { root.hacer("actualizar"); } }
+                            Boton { text: "Ver en la página"; clicked => { root.hacer("driver"); } }
+                            if root.tarjeta.nvidia: Boton { text: "Abrir panel de NVIDIA"; clicked => { root.hacer("panel"); } }
                         }
-                        VerticalLayout { alignment: center; Boton { text: "Ir a la página"; fuerte: root.driver-falta; clicked => { root.hacer("driver"); } } }
-                        if root.tarjeta.nvidia: VerticalLayout { alignment: center; Boton { text: "Abrir panel de NVIDIA"; clicked => { root.hacer("panel"); } } }
                     }
                 }
                 if !root.tarjeta.control: Nota { text: root.tarjeta.nvidia ? "No se pudo leer la tarjeta. Instala el driver de NVIDIA y vuelve a abrir el programa." : "La temperatura y los controles son solo para tarjetas NVIDIA. En las de AMD e Intel se hace desde el programa de su driver."; }

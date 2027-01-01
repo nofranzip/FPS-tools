@@ -56,6 +56,9 @@ pub struct Driver {
     pub puesto: String,
     pub nuevo: String,
     pub pagina: String,
+    /// El instalador oficial y cuánto pesa.
+    pub archivo: String,
+    pub peso: u64,
     pub solo_seguridad: bool,
 }
 
@@ -114,6 +117,8 @@ pub fn ultimo(gpu: &str, windows11: bool) -> Result<Driver, String> {
     Ok(Driver {
         nuevo: i["Version"].as_str().ok_or("NVIDIA no tiene driver para esta tarjeta en este Windows")?.into(),
         pagina: if pagina.starts_with("https://www.nvidia.com/") { pagina.into() } else { "https://www.nvidia.com/es-la/drivers/".into() },
+        archivo: i["DownloadURL"].as_str().filter(|u| oficial(u)).unwrap_or_default().into(),
+        peso: peso(i["DownloadURLFileSize"].as_str().unwrap_or_default()),
         solo_seguridad: i["Name"].as_str().unwrap_or_default().contains("Security"),
         puesto: String::new(),
     })
@@ -121,7 +126,7 @@ pub fn ultimo(gpu: &str, windows11: bool) -> Result<Driver, String> {
 
 pub fn driver(gpu: &str, windows11: bool) -> Result<Driver, String> {
     if cfg!(not(windows)) {
-        return Ok(Driver { puesto: "566.36".into(), nuevo: "582.78".into(), pagina: "https://www.nvidia.com/".into(), solo_seguridad: true });
+        return Ok(Driver { puesto: "566.36".into(), nuevo: "582.78".into(), pagina: "https://www.nvidia.com/".into(), archivo: "demo".into(), peso: 850 << 20, solo_seguridad: true });
     }
     let (v, fecha) = driver_de(gpu).ok_or("Windows no dice qué driver tienes")?;
     if !es_nvidia(gpu) {
@@ -129,6 +134,103 @@ pub fn driver(gpu: &str, windows11: bool) -> Result<Driver, String> {
     }
     let puesto = version_nvidia(&v).unwrap_or(v);
     Ok(Driver { puesto, ..ultimo(gpu, windows11)? })
+}
+
+/// Solo los servidores de descarga de NVIDIA.
+fn oficial(u: &str) -> bool {
+    u.strip_prefix("https://").and_then(|r| r.split_once('/')).is_some_and(|(h, _)| h.ends_with(".download.nvidia.com") && h.chars().all(|c| c.is_ascii_alphanumeric() || ".-".contains(c)))
+}
+
+/// "912.34 MB" en bytes.
+fn peso(t: &str) -> u64 {
+    let (n, u) = t.trim().split_once(' ').unwrap_or((t, ""));
+    let por = if u.eq_ignore_ascii_case("GB") { 1u64 << 30 } else { 1 << 20 };
+    (n.replace(',', "").parse::<f64>().unwrap_or(0.0) * por as f64) as u64
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Puesta {
+    Lista,
+    Detenida,
+    /// Terminó, pero Windows sigue con el driver de antes. Queda el instalador para abrirlo con ventana.
+    SinCambio(std::path::PathBuf),
+}
+
+/// Dentro de Archivos de programa: ahí solo un administrador puede poner o cambiar archivos.
+fn descargas() -> Result<std::path::PathBuf, String> {
+    Ok(std::path::PathBuf::from(std::env::var_os("ProgramFiles").ok_or("Windows no dice dónde están los programas")?).join(r"FPS Optimizer\descargas"))
+}
+
+/// Falla si el archivo no viene firmado por NVIDIA.
+pub fn firmado(p: &std::path::Path) -> Result<(), String> {
+    let p = p.to_string_lossy().replace('\'', "''");
+    crate::proceso::powershell(&format!(
+        "$f=Get-AuthenticodeSignature -LiteralPath '{p}'
+if ($f.Status -ne 'Valid' -or $f.SignerCertificate.Subject -notmatch '(^|, )O=\"?NVIDIA Corporation') {{ throw 'sin firma' }}"
+    ))
+    .map(drop)
+    .map_err(|_| "El archivo que llegó no está firmado por NVIDIA, así que no se instaló.".into())
+}
+
+/// Baja el instalador oficial. None si se detuvo.
+pub fn descargar(d: &Driver, av: &crate::Avance) -> Result<Option<std::path::PathBuf>, String> {
+    if !oficial(&d.archivo) {
+        return Err("NVIDIA no dio la descarga directa. Usa el botón para ir a su página.".into());
+    }
+    let dir = descargas()?;
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).map_err(|e| format!("No se pudo crear la carpeta de descarga: {e}"))?;
+    let exe = dir.join(format!("driver-{}.exe", d.nuevo.replace(|c: char| !c.is_ascii_digit() && c != '.', "")));
+    let mut c = crate::proceso::herramienta("curl.exe")
+        .args(["-sSfL", "--proto", "=https", "--proto-redir", "=https", "--retry", "3", "--connect-timeout", "20", "--speed-limit", "1000", "--speed-time", "60", "-o"])
+        .arg(&exe)
+        .arg(&d.archivo)
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    loop {
+        if let Some(s) = c.try_wait().map_err(|e| e.to_string())? {
+            if s.success() {
+                return Ok(Some(exe));
+            }
+            let _ = std::fs::remove_dir_all(&dir);
+            return Err("Se cortó la descarga. Revisa tu internet y que te queden unos 5 GB libres en el disco principal.".into());
+        }
+        if av.parado() {
+            let _ = c.kill();
+            let _ = c.wait();
+            let _ = std::fs::remove_dir_all(&dir);
+            return Ok(None);
+        }
+        let n = std::fs::metadata(&exe).map_or(0, |m| m.len());
+        (av.dice)(&format!("Bajando el driver {} de NVIDIA: {} de {}", d.nuevo, crate::tamano(n), crate::tamano(d.peso)), n as f32 / d.peso.max(1) as f32);
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    }
+}
+
+/// Corre el instalador de NVIDIA sin ventanas y sin reiniciar. Devuelve su código de salida.
+pub fn instalar(exe: &std::path::Path) -> Result<i32, String> {
+    let s = std::process::Command::new(exe).args(["-s", "-noreboot"]).status().map_err(|e| format!("No se pudo abrir el instalador: {e}"))?;
+    Ok(s.code().unwrap_or(-1))
+}
+
+pub fn actualizar(gpu: &str, d: &Driver, av: &crate::Avance) -> Result<Puesta, String> {
+    if cfg!(not(windows)) {
+        return Ok(Puesta::Lista);
+    }
+    let Some(exe) = descargar(d, av)? else { return Ok(Puesta::Detenida) };
+    (av.dice)("Comprobando que el archivo sea de NVIDIA", crate::SIN_PARAR);
+    if let Err(e) = firmado(&exe) {
+        let _ = std::fs::remove_dir_all(descargas()?);
+        return Err(e);
+    }
+    (av.dice)("Instalando el driver. La pantalla puede parpadear: no apagues el PC", crate::SIN_PARAR);
+    let r = instalar(&exe);
+    // lo que vale es qué driver quedó, no lo que diga el instalador
+    if driver_de(gpu).and_then(|v| version_nvidia(&v.0)).is_some_and(|v| v == d.nuevo) {
+        let _ = std::fs::remove_dir_all(descargas()?);
+        return Ok(Puesta::Lista);
+    }
+    r.map(|_| Puesta::SinCambio(exe))
 }
 
 /// La app o el panel de NVIDIA, lo que esté instalado.
@@ -441,6 +543,11 @@ fn versiones_y_topes() {
     assert!(!Driver { puesto: "610.10".into(), nuevo: "582.78".into(), ..Default::default() }.falta());
     let l = r#"<LookupValue ParentID="101"><Name>GeForce GTX 1050</Name><Value>826</Value></LookupValue><LookupValue ParentID="101"><Name>GeForce GTX 1050 Ti</Name><Value>825</Value></LookupValue>"#;
     assert_eq!(producto(l, "NVIDIA GeForce GTX 1050 Ti"), Some((101, 825)));
+    assert!(oficial("https://us.download.nvidia.com/Windows/582.78/a.exe"));
+    for u in ["http://us.download.nvidia.com/a", "https://download.nvidia.com.malo.com/a", "https://x@malo.com/.download.nvidia.com/a", "https://malo.com#.download.nvidia.com/a", ""] {
+        assert!(!oficial(u), "{u}");
+    }
+    assert_eq!(peso("912.50 MB"), 956_825_600);
     let p = Permite { energia: Some((50, 75, 80)), nucleo: Some((-200, 1000)), memoria: None, ventilador: true };
     let m = Mando { energia: 999, nucleo: 900, memoria: 900, ventilador: 10 }.seguro(&p);
     assert_eq!(m, Mando { energia: 80, nucleo: 150, memoria: 0, ventilador: 50 });
@@ -454,7 +561,31 @@ fn pregunta_a_nvidia() {
         for w11 in [false, true] {
             let d = ultimo(g, w11);
             println!("{g} w11={w11}: {d:?}");
-            assert!(d.unwrap().nuevo.contains('.'));
+            let d = d.unwrap();
+            assert!(d.nuevo.contains('.') && !d.archivo.is_empty() && d.peso > 100 << 20);
         }
     }
+}
+
+/// Baja el driver de verdad, comprueba la firma y corre el instalador. El runner no tiene tarjeta NVIDIA,
+/// así que aquí solo se ve que el instalador acepte las opciones y termine solo.
+#[cfg(windows)]
+#[test]
+#[ignore]
+fn baja_y_abre_el_instalador() {
+    if std::env::var("FPSOPT_REAL").is_err() {
+        return;
+    }
+    let no = std::sync::atomic::AtomicBool::new(false);
+    let av = crate::Avance { parar: &no, dice: &|_, _| {} };
+    let d = ultimo("NVIDIA GeForce GTX 1050 Ti", false).unwrap();
+    let exe = descargar(&d, &av).unwrap().unwrap();
+    println!("bajado {} de {}", std::fs::metadata(&exe).unwrap().len(), d.peso);
+    firmado(&exe).unwrap();
+    let falso = exe.with_file_name("falso.exe");
+    std::fs::write(&falso, b"MZ").unwrap();
+    assert!(firmado(&falso).is_err());
+    assert!(firmado(&crate::proceso::windows().join(r"System32\curl.exe")).is_err()); // firmado, pero no por NVIDIA
+    let t = std::time::Instant::now();
+    println!("instalador: codigo {:?} en {} s", instalar(&exe), t.elapsed().as_secs());
 }

@@ -48,6 +48,9 @@ Name: "{autodesktop}\FPS Optimizer"; Filename: "{app}\fpsoptimizer.exe"; Tasks: 
 [Run]
 Filename: "{app}\fpsoptimizer.exe"; Description: "{cm:LaunchProgram,FPS Optimizer}"; Flags: nowait postinstall skipifsilent runascurrentuser
 
+[UninstallDelete]
+Type: filesandordirs; Name: "{app}\descargas"
+
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM fpsoptimizer.exe"; Flags: runhidden; RunOnceId: "cerrar"
 

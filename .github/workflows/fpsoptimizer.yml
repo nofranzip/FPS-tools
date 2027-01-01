@@ -48,7 +48,10 @@ jobs:
         env:
           FPSOPT_REAL: '1'
         run: cargo test --release --locked --lib --tests -- --nocapture --test-threads=1
-      - name: Preguntar el driver a NVIDIA
+      - name: Preguntar, bajar y abrir el driver de NVIDIA
+        timeout-minutes: 15
+        env:
+          FPSOPT_REAL: '1'
         run: cargo test --release --locked --lib -- --ignored --nocapture
       - name: Instalador
         run: |
@@ -89,6 +92,15 @@ jobs:
           name: FPSOptimizer-windows
           path: fpsoptimizer/dist
           retention-days: 14
+      - name: Version de prueba (solo desde la rama)
+        if: github.ref != 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          T=fpsoptimizer-pruebas
+          gh release view $T >/dev/null 2>&1 || gh release create $T --prerelease --target "$GITHUB_SHA" --title "FPS Optimizer: version de prueba" --notes "Compilacion y capturas automaticas de la rama fps-optimizer. Todavia no es una version publicada."
+          gh release upload $T dist/FPSOptimizer-Setup-x86_64.exe dist/captura-*.png --clobber
       - name: Publicar release
         if: github.ref == 'refs/heads/main'
         shell: bash
