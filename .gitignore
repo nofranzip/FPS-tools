@@ -6,3 +6,4 @@ fpspaint/android/assets/
 *.jks
 *.keystore
 fpsvoice/target/
+fpsoptimizer/target/

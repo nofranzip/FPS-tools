@@ -1,0 +1,286 @@
+// Piezas de la interfaz de FPS Optimizer.
+export global Tema {
+    out property <color> fondo: #15161a;
+    out property <color> barra: #1d1e23;
+    out property <color> pieza: #24262c;
+    out property <color> pieza-encima: #2d3037;
+    out property <color> borde: #353841;
+    out property <color> texto: #edeef2;
+    out property <color> suave: #a2a5b0;
+    out property <color> acento: #a6e22e;
+    out property <color> tinta: #1d1e23; // texto sobre el acento
+    out property <color> rojo: #ff6b5e;
+    out property <color> aviso: #ffc46b;
+}
+
+export component Texto inherits Text {
+    color: Tema.texto;
+    font-size: 14px;
+    vertical-alignment: center;
+}
+
+export component Nota inherits Text {
+    color: Tema.suave;
+    font-size: 13px;
+    wrap: word-wrap;
+}
+
+export component Titulo inherits Text {
+    color: Tema.texto;
+    font-size: 17px;
+    font-weight: 600;
+}
+
+export component Icono inherits Path {
+    in property <color> color: Tema.texto;
+    width: 20px;
+    height: 20px;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    stroke: root.color;
+    stroke-width: 1.8px;
+}
+
+export component Boton inherits Rectangle {
+    in property <string> text;
+    in property <string> icono;
+    in property <bool> fuerte; // el botón principal de cada parte
+    in property <bool> marcado;
+    in property <bool> peligro;
+    in property <bool> enabled: true;
+    property <bool> lleno: root.fuerte || root.marcado;
+    property <color> tinta: root.lleno ? Tema.tinta : root.peligro ? Tema.rojo : Tema.texto;
+    callback clicked;
+    height: 36px;
+    min-width: fila.preferred-width;
+    horizontal-stretch: 0;
+    border-radius: 9px;
+    background: root.lleno ? (toque.has-hover ? Tema.acento.brighter(12%) : Tema.acento) : (toque.has-hover ? Tema.pieza-encima : Tema.pieza);
+    border-width: foco.has-focus ? 2px : 1px;
+    border-color: foco.has-focus ? Tema.texto : root.lleno ? transparent : Tema.borde;
+    opacity: root.enabled ? 1 : 0.45;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { toque.clicked(); }
+    fila := HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 8px;
+        alignment: center;
+        if root.icono != "": VerticalLayout {
+            alignment: center;
+            Icono { commands: root.icono; color: root.tinta; width: 17px; height: 17px; }
+        }
+        Text { text: root.text; color: root.tinta; font-size: 14px; font-weight: root.lleno ? 600 : 400; vertical-alignment: center; }
+    }
+    foco := FocusScope {
+        focus-on-click: false;
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == Key.Space) { root.clicked(); return accept; }
+            return reject;
+        }
+    }
+    toque := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+export component Marca inherits Rectangle {
+    in property <string> text;
+    height: 20px;
+    border-radius: 5px;
+    background: #a6e22e26;
+    HorizontalLayout { padding-left: 7px; padding-right: 7px; Text { text: root.text; font-size: 11px; font-weight: 600; color: Tema.acento; vertical-alignment: center; } }
+}
+
+export component Casilla inherits Rectangle {
+    in property <string> text;
+    in property <string> nota;
+    in property <string> valor;
+    in property <bool> checked;
+    in property <bool> enabled: true;
+    callback cambiar(bool);
+    horizontal-stretch: 1;
+    border-radius: 10px;
+    background: toque.has-hover && root.enabled ? Tema.pieza-encima : Tema.barra;
+    border-width: foco.has-focus ? 2px : 0px;
+    border-color: Tema.texto;
+    opacity: root.enabled ? 1 : 0.55;
+    accessible-role: checkbox;
+    accessible-label: root.text;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-action-default => { root.cambiar(!root.checked); }
+    HorizontalLayout {
+        padding: 12px;
+        padding-left: 14px;
+        padding-right: 16px;
+        spacing: 13px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 20px;
+                height: 20px;
+                border-radius: 5px;
+                background: root.checked ? Tema.acento : transparent;
+                border-width: root.checked ? 0px : 2px;
+                border-color: Tema.suave;
+                if root.checked: Icono { commands: "M5 12l5 5L19 7"; color: Tema.tinta; stroke-width: 2.6px; width: 16px; height: 16px; }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+            Texto { text: root.text; }
+            if root.nota != "": Nota { text: root.nota; }
+        }
+        Texto { text: root.valor; horizontal-alignment: right; font-weight: 600; }
+    }
+    foco := FocusScope {
+        focus-on-click: false;
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == Key.Space) { root.cambiar(!root.checked); return accept; }
+            return reject;
+        }
+    }
+    toque := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.cambiar(!root.checked); } }
+}
+
+export component Interruptor inherits Rectangle {
+    in property <string> text;
+    in property <string> nota;
+    in property <string> ojo; // lo que se pierde
+    in property <string> marca;
+    in property <bool> checked;
+    in property <bool> enabled: true;
+    callback cambiar(bool);
+    horizontal-stretch: 1;
+    opacity: root.enabled ? 1 : 0.55;
+    accessible-role: switch;
+    accessible-label: root.text;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-action-default => { root.cambiar(!root.checked); }
+    HorizontalLayout {
+        spacing: 14px;
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+            HorizontalLayout {
+                spacing: 9px;
+                alignment: start;
+                Texto { text: root.text; font-size: 15px; }
+                if root.marca != "": Marca { text: root.marca; }
+            }
+            if root.nota != "": Nota { text: root.nota; }
+            if root.ojo != "": Nota { text: root.ojo; color: Tema.aviso; }
+        }
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 42px;
+                height: 24px;
+                border-radius: 12px;
+                background: root.checked ? Tema.acento : Tema.borde;
+                border-width: foco.has-focus ? 2px : 0px;
+                border-color: Tema.texto;
+                Rectangle {
+                    x: root.checked ? 21px : 3px;
+                    y: 3px;
+                    width: 18px;
+                    height: 18px;
+                    border-radius: 9px;
+                    background: root.checked ? Tema.tinta : Tema.texto;
+                    animate x { duration: 120ms; easing: ease-out; }
+                }
+            }
+        }
+    }
+    foco := FocusScope {
+        focus-on-click: false;
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == Key.Space) { root.cambiar(!root.checked); return accept; }
+            return reject;
+        }
+    }
+    TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.cambiar(!root.checked); } }
+}
+
+export component Control inherits Rectangle {
+    in property <string> text;
+    in property <string> valor; // cómo se lee el valor
+    in property <float> value;
+    in property <float> minimum: 0;
+    in property <float> maximum: 1;
+    in property <bool> centro; // el relleno nace en el medio (controles de más y menos)
+    in property <bool> enabled: true;
+    callback mover(float);
+    property <float> parte: max(0, min(1, (root.value - root.minimum) / (root.maximum - root.minimum)));
+    function ir(x: length) {
+        root.mover(root.minimum + max(0, min(1, x / carril.width)) * (root.maximum - root.minimum));
+    }
+    height: 46px;
+    min-width: 150px;
+    horizontal-stretch: 1;
+    opacity: root.enabled ? 1 : 0.45;
+    accessible-role: slider;
+    accessible-label: root.text;
+    accessible-value: root.valor;
+    Texto { x: 0; y: 0; height: 20px; text: root.text; font-size: 13px; }
+    Texto { x: parent.width - self.width; y: 0; height: 20px; text: root.valor; font-size: 13px; color: Tema.suave; }
+    carril := Rectangle {
+        x: 0;
+        y: 30px;
+        width: parent.width;
+        height: 6px;
+        border-radius: 3px;
+        background: Tema.borde;
+        Rectangle {
+            x: root.centro ? min(root.parte, 0.5) * parent.width : 0px;
+            width: (root.centro ? abs(root.parte - 0.5) : root.parte) * parent.width;
+            height: 6px;
+            border-radius: 3px;
+            background: Tema.acento;
+        }
+        Rectangle {
+            x: root.parte * (parent.width - 16px);
+            y: -5px;
+            width: 16px;
+            height: 16px;
+            border-radius: 8px;
+            background: Tema.texto;
+            border-width: foco.has-focus ? 3px : 0px;
+            border-color: Tema.acento;
+        }
+    }
+    foco := FocusScope {
+        focus-on-click: false;
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if (e.text == Key.LeftArrow) { root.mover(max(root.minimum, root.value - (root.maximum - root.minimum) / 20)); return accept; }
+            if (e.text == Key.RightArrow) { root.mover(min(root.maximum, root.value + (root.maximum - root.minimum) / 20)); return accept; }
+            return reject;
+        }
+    }
+    toque := TouchArea {
+        y: 18px;
+        height: 28px;
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        pointer-event(e) => { if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) { root.ir(self.mouse-x); } }
+        moved => { root.ir(self.mouse-x); }
+    }
+}
+
+export component Medidor inherits Rectangle {
+    in property <float> nivel; // 0 a 1
+    in property <color> tono: Tema.acento;
+    height: 6px;
+    border-radius: 3px;
+    background: Tema.borde;
+    clip: true;
+    Rectangle { x: 0; width: parent.width * root.nivel; height: parent.height; border-radius: 3px; background: root.nivel > 0.97 ? Tema.rojo : root.tono; }
+}

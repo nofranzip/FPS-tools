@@ -1,0 +1,488 @@
+import { Tema, Texto, Nota, Titulo, Icono, Boton, Interruptor, Casilla, Control, Medidor, Marca } from "piezas.slint";
+import { ScrollView } from "std-widgets.slint";
+
+export struct Ajuste { id: string, grupo: string, nombre: string, nota: string, ojo: string, marca: string, puesto: bool }
+export struct Cosa { nombre: string, nota: string, valor: string, marcada: bool }
+export struct Disco { letra: string, texto: string, tipo: string, lleno: float }
+export struct Tarjeta {
+    nvidia: bool, control: bool, temperatura: int, uso: int, nucleo: int, memoria: int, energia: int, ventilador: string, vram: string, vram-parte: float,
+    con-energia: bool, energia-min: float, energia-max: float, energia-fabrica: float, con-nucleo: bool, con-memoria: bool, con-ventilador: bool,
+}
+export struct Mando { energia: float, nucleo: float, memoria: float, ventilador: float }
+
+component Pestana inherits Rectangle {
+    in property <string> text;
+    in property <string> icono;
+    in property <bool> actual;
+    in property <bool> punto;
+    callback clicked;
+    height: 42px;
+    border-radius: 10px;
+    background: root.actual ? Tema.pieza : t.has-hover ? #ffffff0a : transparent;
+    accessible-role: tab;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+    if root.actual: Rectangle { x: 0; width: 4px; height: 20px; background: Tema.acento; }
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 14px;
+        spacing: 12px;
+        VerticalLayout { alignment: center; Icono { commands: root.icono; color: root.actual ? Tema.acento : Tema.suave; } }
+        Texto { text: root.text; font-size: 15px; color: root.actual ? Tema.texto : Tema.suave; horizontal-stretch: 1; }
+        if root.punto: VerticalLayout { alignment: center; Rectangle { width: 8px; height: 8px; border-radius: 4px; background: Tema.aviso; } }
+    }
+    t := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component Pagina inherits Rectangle {
+    vertical-stretch: 1;
+    ScrollView {
+        horizontal-scrollbar-policy: always-off;
+        content-width: self.width;
+        content-height: todo.preferred-height;
+        todo := VerticalLayout {
+            width: parent.width;
+            padding: 26px;
+            padding-right: 30px;
+            spacing: 14px;
+            alignment: start;
+            @children
+        }
+    }
+}
+
+component Cabeza inherits VerticalLayout {
+    in property <string> text;
+    in property <string> nota;
+    spacing: 5px;
+    padding-bottom: 6px;
+    Text { text: root.text; font-size: 25px; font-weight: 700; color: Tema.texto; }
+    Nota { text: root.nota; font-size: 14px; }
+}
+
+component Panel inherits Rectangle {
+    background: Tema.barra;
+    border-radius: 12px;
+    VerticalLayout { padding: 18px; spacing: 12px; @children }
+}
+
+component Dato inherits VerticalLayout {
+    in property <string> nombre;
+    in property <string> valor;
+    horizontal-stretch: 1;
+    spacing: 1px;
+    Text { text: root.valor; font-size: 24px; font-weight: 700; color: Tema.texto; }
+    Nota { text: root.nombre; wrap: no-wrap; }
+}
+
+component Ajustes inherits VerticalLayout {
+    in property <[Ajuste]> lista;
+    in property <bool> libre;
+    callback cambiar(string, bool);
+    spacing: 8px;
+    for a in root.lista: VerticalLayout {
+        if a.grupo != "": VerticalLayout { padding-top: 12px; padding-bottom: 6px; Titulo { text: a.grupo; } }
+        Rectangle {
+            background: Tema.barra;
+            border-radius: 10px;
+            VerticalLayout {
+                padding: 14px;
+                padding-left: 16px;
+                padding-right: 16px;
+                Interruptor { text: a.nombre; nota: a.nota; ojo: a.ojo; marca: a.marca; checked: a.puesto; enabled: root.libre; cambiar(si) => { root.cambiar(a.id, si); } }
+            }
+        }
+    }
+}
+
+export component App inherits Window {
+    title: "FPS Optimizer";
+    icon: @image-url("../assets/logo.png");
+    preferred-width: 1080px;
+    preferred-height: 760px;
+    min-width: 900px;
+    min-height: 600px;
+    background: Tema.fondo;
+    default-font-size: 14px;
+
+    in-out property <int> pagina;
+    in property <string> version;
+    // trabajo en curso
+    in property <bool> ocupado;
+    in property <string> haciendo;
+    in property <float> parte: -1; // menos de 0: no se sabe cuánto falta
+    in property <bool> se-puede-parar;
+    property <bool> libre: !root.ocupado;
+    // avisos
+    in property <bool> aviso;
+    in property <string> aviso-titulo;
+    in property <string> aviso-texto;
+    in property <string> aviso-si;
+    in property <string> aviso-no;
+    // inicio
+    in property <string> windows;
+    in property <string> cpu;
+    in property <string> gpu;
+    in property <string> ram;
+    in property <float> ram-parte;
+    in property <[Disco]> discos;
+    in property <string> basura-facil: "…";
+    in property <int> faltan: -1;
+    in property <bool> driver-falta;
+    in property <string> driver-texto;
+    in property <bool> driver-hay;
+    // listas
+    in property <[Cosa]> basura;
+    in property <string> basura-marcada;
+    in property <bool> midiendo;
+    in property <[Cosa]> basura-juegos;
+    in property <[Cosa]> viejos;
+    in property <bool> buscando-viejos;
+    in property <[Cosa]> instalados;
+    in property <string> texturas;
+    in property <string> texturas-nota;
+    in property <[Ajuste]> ajustes;
+    in property <[Ajuste]> ajustes-nvidia;
+    in property <[Cosa]> apps;
+    in property <bool> buscando-apps;
+    in property <bool> hay-edge;
+    in property <bool> hay-onedrive;
+    in property <[Cosa]> arranque;
+    in property <[string]> mios;
+    // tarjeta
+    in property <Tarjeta> tarjeta;
+    in property <Mando> mando;
+    in property <bool> mando-cambio;
+    in property <bool> avanzado;
+
+    callback abrir(int);
+    callback hacer(string);               // lo que dice el botón
+    callback marcar(string, int, bool);   // en qué lista, cuál
+    callback ajustar(string, bool);
+    callback arrancar(int, bool);
+    callback jugar(int);                  // precargar
+    callback ordenar(int);
+    callback mover(string, float);
+    callback contestar(bool);
+    callback parar();
+
+    HorizontalLayout {
+        Rectangle {
+            width: 234px;
+            background: Tema.barra;
+            VerticalLayout {
+                padding: 14px;
+                spacing: 4px;
+                HorizontalLayout {
+                    height: 58px;
+                    spacing: 11px;
+                    padding-left: 4px;
+                    VerticalLayout { alignment: center; Image { source: @image-url("../assets/logo.png"); width: 38px; height: 38px; } }
+                    Text { text: "FPS Optimizer"; font-size: 18px; font-weight: 700; color: Tema.texto; vertical-alignment: center; }
+                }
+                Pestana { text: "Inicio"; icono: "M4 11l8-7l8 7v9h-5v-6h-6v6H4z"; actual: root.pagina == 0; clicked => { root.abrir(0); } }
+                Pestana { text: "Juegos"; icono: "M7 8h10a5 5 0 0 1 5 5v1a3 3 0 0 1-5.500 1.500L15 14H9l-1.500 1.500A3 3 0 0 1 2 14v-1a5 5 0 0 1 5-5zM8 10v3M6.500 11.500h3M16 11.500h0.500"; actual: root.pagina == 1; clicked => { root.abrir(1); } }
+                Pestana { text: "Tarjeta de video"; icono: "M3 6h18v11H3zM6 17v3M10 17v3M12 9a2.500 2.500 0 1 0 0.010 0M17 9v5"; actual: root.pagina == 2; punto: root.driver-falta; clicked => { root.abrir(2); } }
+                Pestana { text: "Limpieza"; icono: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"; actual: root.pagina == 3; clicked => { root.abrir(3); } }
+                Pestana { text: "Ajustes de Windows"; icono: "M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5"; actual: root.pagina == 4; clicked => { root.abrir(4); } }
+                Pestana { text: "Quitar programas"; icono: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM14 14l6 6M20 14l-6 6"; actual: root.pagina == 5; clicked => { root.abrir(5); } }
+                Pestana { text: "Al prender el PC"; icono: "M12 3v8M7 6a8 8 0 1 0 10 0"; actual: root.pagina == 6; clicked => { root.abrir(6); } }
+                Pestana { text: "Deshacer"; icono: "M9 5L4 10l5 5M4 10h10a6 6 0 0 1 0 10h-3"; actual: root.pagina == 7; clicked => { root.abrir(7); } }
+                Rectangle { vertical-stretch: 1; }
+                Nota { text: "Al cerrarlo no queda nada abierto de fondo."; font-size: 12px; }
+                Nota { text: "Versión " + root.version; font-size: 12px; }
+            }
+        }
+
+        VerticalLayout {
+            if root.pagina == 0: Pagina {
+                if root.driver-falta: Rectangle {
+                    background: #3a3222;
+                    border-radius: 12px;
+                    HorizontalLayout {
+                        padding: 14px;
+                        padding-left: 18px;
+                        spacing: 16px;
+                        VerticalLayout {
+                            alignment: center;
+                            horizontal-stretch: 1;
+                            spacing: 2px;
+                            Texto { text: "Hay un driver nuevo para tu tarjeta de video"; font-size: 15px; font-weight: 600; }
+                            Nota { text: root.driver-texto; }
+                        }
+                        VerticalLayout { alignment: center; Boton { text: "Ver"; clicked => { root.abrir(2); } } }
+                    }
+                }
+                Rectangle {
+                    background: Tema.barra;
+                    border-radius: 14px;
+                    HorizontalLayout {
+                        padding: 26px;
+                        spacing: 26px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 9px;
+                            Text { text: root.faltan == 0 ? "Tu PC ya tiene los ajustes recomendados" : "Deja tu PC más rápido con un botón"; font-size: 25px; font-weight: 700; color: Tema.texto; wrap: word-wrap; }
+                            Nota { font-size: 14px; text: "Borra la basura segura y pone los ajustes recomendados. No toca tus archivos, tus programas ni el antivirus, y los ajustes se pueden deshacer."; }
+                            Rectangle { height: 4px; }
+                            HorizontalLayout {
+                                spacing: 34px;
+                                alignment: start;
+                                Dato { valor: root.basura-facil; nombre: "de basura segura"; }
+                                Dato { valor: root.faltan < 0 ? "…" : root.faltan; nombre: root.faltan == 1 ? "ajuste por poner" : "ajustes por poner"; }
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 9px;
+                            Rectangle {
+                                width: 190px;
+                                height: 62px;
+                                border-radius: 12px;
+                                opacity: root.libre ? 1 : 0.5;
+                                background: og.has-hover ? Tema.acento.brighter(12%) : Tema.acento;
+                                accessible-role: button;
+                                accessible-label: "Optimizar mi PC";
+                                accessible-action-default => { root.hacer("optimizar"); }
+                                Text { text: "Optimizar mi PC"; font-size: 18px; font-weight: 700; color: Tema.tinta; }
+                                og := TouchArea { enabled: root.libre; mouse-cursor: pointer; clicked => { root.hacer("optimizar"); } }
+                            }
+                            Boton { text: "Elegir yo los ajustes"; clicked => { root.abrir(4); } }
+                        }
+                    }
+                }
+                Titulo { text: "Tu PC"; }
+                Panel {
+                    HorizontalLayout {
+                        spacing: 24px;
+                        VerticalLayout { horizontal-stretch: 1; preferred-width: 0px; spacing: 3px; Nota { text: "Procesador"; } Texto { text: root.cpu; overflow: elide; } }
+                        VerticalLayout { horizontal-stretch: 1; preferred-width: 0px; spacing: 3px; Nota { text: "Tarjeta de video"; } Texto { text: root.gpu; overflow: elide; } }
+                        VerticalLayout { horizontal-stretch: 1; preferred-width: 0px; spacing: 3px; Nota { text: "Sistema"; } Texto { text: root.windows; overflow: elide; } }
+                    }
+                }
+                Panel {
+                    HorizontalLayout { Texto { text: "Memoria RAM"; horizontal-stretch: 1; } Nota { text: root.ram; } }
+                    Medidor { nivel: root.ram-parte; }
+                    for d in root.discos: VerticalLayout {
+                        spacing: 12px;
+                        HorizontalLayout { Texto { text: "Disco " + d.letra + "  " + d.tipo; horizontal-stretch: 1; } Nota { text: d.texto; } }
+                        Medidor { nivel: d.lleno; tono: d.lleno > 0.9 ? Tema.rojo : Tema.acento; }
+                    }
+                }
+            }
+
+            if root.pagina == 1: Pagina {
+                Cabeza { text: "Juegos"; nota: "Todo se hace antes de jugar y con archivos sobrantes. No cambia ningún juego ni se queda abierto mientras juegas, así que los antitrampas no tienen nada que detectar."; }
+                Panel {
+                    Titulo { text: "Precargar un juego"; }
+                    Nota { text: "Lee el juego y lo deja en la RAM libre para que cargue más rápido los mapas y las texturas. Hazlo justo antes de abrirlo: se pierde al reiniciar o si otro programa pide esa memoria. En un SSD casi no se nota."; }
+                    if root.instalados.length == 0: Nota { text: "No se encontraron juegos de Steam, Epic ni Xbox en este PC."; color: Tema.texto; }
+                    for j[i] in root.instalados: HorizontalLayout {
+                        spacing: 12px;
+                        Texto { text: j.nombre; horizontal-stretch: 1; overflow: elide; }
+                        Nota { text: j.nota; vertical-alignment: center; }
+                        Boton { text: "Precargar"; enabled: root.libre; clicked => { root.jugar(i); } }
+                    }
+                }
+                Panel {
+                    HorizontalLayout { spacing: 10px; alignment: start; Titulo { text: "Texturas que te convienen:"; } Text { text: root.texturas; font-size: 17px; font-weight: 700; color: Tema.acento; } }
+                    Nota { text: root.texturas-nota + " Se cambia dentro de cada juego, en sus opciones de gráficos."; }
+                }
+                Titulo { text: "Basura de juegos"; }
+                for b[i] in root.basura-juegos: Casilla { text: b.nombre; nota: b.nota; valor: b.valor; checked: b.marcada; enabled: root.libre; cambiar(si) => { root.marcar("juegos", i, si); } }
+                HorizontalLayout { alignment: start; Boton { text: "Limpiar lo marcado"; fuerte: true; enabled: root.libre && !root.midiendo; clicked => { root.hacer("limpiar-juegos"); } } }
+                Titulo { text: "Versiones viejas y restos de juegos"; }
+                Nota { text: root.buscando-viejos ? "Buscando…" : root.viejos.length == 0 ? "No hay versiones viejas ni restos." : "Van a la papelera, por si te arrepientes. El espacio se libera al vaciarla."; }
+                for b[i] in root.viejos: Casilla { text: b.nombre; nota: b.nota; valor: b.valor; checked: b.marcada; enabled: root.libre; cambiar(si) => { root.marcar("viejos", i, si); } }
+                if root.viejos.length > 0: HorizontalLayout { alignment: start; Boton { text: "Mandar a la papelera"; enabled: root.libre; clicked => { root.hacer("botar"); } } }
+                Panel {
+                    Titulo { text: "Ordenar el disco"; }
+                    Nota { text: "En un disco mecánico junta los pedazos de cada archivo para que los juegos carguen más seguido. En un SSD solo hace un repaso rápido. Puede tardar horas y se puede detener."; }
+                    for d[i] in root.discos: HorizontalLayout {
+                        Texto { text: "Disco " + d.letra + "  " + d.tipo; horizontal-stretch: 1; }
+                        Boton { text: "Ordenar"; enabled: root.libre; clicked => { root.ordenar(i); } }
+                    }
+                }
+            }
+
+            if root.pagina == 2: Pagina {
+                Cabeza { text: "Tarjeta de video"; nota: root.gpu; }
+                if root.driver-hay: Rectangle {
+                    background: root.driver-falta ? #3a3222 : Tema.barra;
+                    border-radius: 12px;
+                    HorizontalLayout {
+                        padding: 16px;
+                        padding-left: 18px;
+                        spacing: 12px;
+                        VerticalLayout {
+                            alignment: center;
+                            horizontal-stretch: 1;
+                            spacing: 2px;
+                            Texto { text: root.driver-falta ? "Te falta actualizar el driver" : "Driver"; font-size: 15px; font-weight: 600; }
+                            Nota { text: root.driver-texto; }
+                        }
+                        VerticalLayout { alignment: center; Boton { text: "Ir a la página"; fuerte: root.driver-falta; clicked => { root.hacer("driver"); } } }
+                        if root.tarjeta.nvidia: VerticalLayout { alignment: center; Boton { text: "Abrir panel de NVIDIA"; clicked => { root.hacer("panel"); } } }
+                    }
+                }
+                if !root.tarjeta.control: Nota { text: root.tarjeta.nvidia ? "No se pudo leer la tarjeta. Instala el driver de NVIDIA y vuelve a abrir el programa." : "La temperatura y los controles son solo para tarjetas NVIDIA. En las de AMD e Intel se hace desde el programa de su driver."; }
+                if root.tarjeta.control: Panel {
+                    HorizontalLayout {
+                        spacing: 18px;
+                        Dato { valor: root.tarjeta.temperatura + " °C"; nombre: root.tarjeta.temperatura >= 83 ? "muy caliente" : "temperatura"; }
+                        Dato { valor: root.tarjeta.uso + " %"; nombre: "uso"; }
+                        Dato { valor: root.tarjeta.nucleo + " MHz"; nombre: "núcleo"; }
+                        Dato { valor: root.tarjeta.energia + " W"; nombre: "energía"; }
+                        Dato { valor: root.tarjeta.ventilador; nombre: "ventilador"; }
+                    }
+                    HorizontalLayout { Texto { text: "Memoria de video"; horizontal-stretch: 1; } Nota { text: root.tarjeta.vram; } }
+                    Medidor { nivel: root.tarjeta.vram-parte; }
+                }
+                if root.tarjeta.control && (root.tarjeta.con-energia || root.tarjeta.con-nucleo || root.tarjeta.con-ventilador): Panel {
+                    Titulo { text: "Modo"; }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        alignment: start;
+                        if root.tarjeta.con-energia: Boton { text: "Fresca y silenciosa"; enabled: root.libre; clicked => { root.hacer("modo-fresca"); } }
+                        Boton { text: "De fábrica"; enabled: root.libre; clicked => { root.hacer("modo-fabrica"); } }
+                        if root.tarjeta.con-energia && root.tarjeta.energia-max > root.tarjeta.energia-fabrica: Boton { text: "Toda la energía"; enabled: root.libre; clicked => { root.hacer("modo-maxima"); } }
+                        Boton { text: root.avanzado ? "Ocultar controles" : "Ajustar a mano"; clicked => { root.hacer("avanzado"); } }
+                    }
+                    Nota { text: "Fresca y silenciosa gasta cerca de un 20 % menos y pierde pocos FPS. Todo vuelve a lo normal al reiniciar el PC."; }
+                    if root.tarjeta.con-energia && root.tarjeta.energia-max <= root.tarjeta.energia-fabrica: Nota { text: "Tu tarjeta ya viene con toda la energía que permite el fabricante: no se le puede dar más."; }
+                    if root.avanzado: VerticalLayout {
+                        spacing: 12px;
+                        if root.tarjeta.con-energia: Control { text: "Límite de energía"; valor: round(root.mando.energia) + " W"; minimum: root.tarjeta.energia-min; maximum: root.tarjeta.energia-max; value: root.mando.energia; enabled: root.libre; mover(v) => { root.mover("energia", v); } }
+                        if root.tarjeta.con-ventilador: Control { text: "Ventilador"; valor: root.mando.ventilador < 50 ? "Automático" : round(root.mando.ventilador) + " %"; minimum: 45; maximum: 100; value: max(45, root.mando.ventilador); enabled: root.libre; mover(v) => { root.mover("ventilador", v); } }
+                        if root.tarjeta.con-nucleo: Control { text: "Velocidad extra del núcleo"; valor: (root.mando.nucleo > 0 ? "+" : "") + round(root.mando.nucleo) + " MHz"; minimum: -150; maximum: 150; centro: true; value: root.mando.nucleo; enabled: root.libre; mover(v) => { root.mover("nucleo", v); } }
+                        if root.tarjeta.con-memoria: Control { text: "Velocidad extra de la memoria"; valor: (root.mando.memoria > 0 ? "+" : "") + round(root.mando.memoria) + " MHz"; minimum: -500; maximum: 500; centro: true; value: root.mando.memoria; enabled: root.libre; mover(v) => { root.mover("memoria", v); } }
+                        Nota { color: Tema.aviso; text: "Sube la velocidad de a poco, 25 MHz cada vez, y prueba con un juego. Si ves rayas, parpadeos o el juego se cierra, bájala. Al aplicar tienes 15 segundos para confirmar; si no, vuelve sola."; }
+                        HorizontalLayout { alignment: start; Boton { text: "Aplicar"; fuerte: true; enabled: root.libre && root.mando-cambio; clicked => { root.hacer("aplicar"); } } }
+                    }
+                }
+                Ajustes { lista: root.ajustes-nvidia; libre: root.libre; cambiar(id, si) => { root.ajustar(id, si); } }
+            }
+
+            if root.pagina == 3: Pagina {
+                Cabeza { text: "Limpieza"; nota: "Marca lo que quieras borrar. Tus documentos, fotos, descargas y partidas no están en esta lista."; }
+                for b[i] in root.basura: Casilla { text: b.nombre; nota: b.nota; valor: b.valor; checked: b.marcada; enabled: root.libre; cambiar(si) => { root.marcar("basura", i, si); } }
+                HorizontalLayout {
+                    alignment: start;
+                    spacing: 10px;
+                    Boton { text: root.midiendo ? "Midiendo…" : "Limpiar " + root.basura-marcada; fuerte: true; enabled: root.libre && !root.midiendo; clicked => { root.hacer("limpiar"); } }
+                    Boton { text: "Volver a medir"; enabled: root.libre && !root.midiendo; clicked => { root.hacer("medir"); } }
+                }
+                Panel {
+                    Titulo { text: "Limpieza profunda"; }
+                    Nota { text: "Quita piezas viejas de Windows que quedaron después de actualizar. Puede tardar entre 10 y 40 minutos en un disco mecánico. Después ya no podrás desinstalar las actualizaciones anteriores."; }
+                    HorizontalLayout { alignment: start; Boton { text: "Empezar"; enabled: root.libre; clicked => { root.hacer("profunda"); } } }
+                }
+            }
+
+            if root.pagina == 4: Pagina {
+                Cabeza { text: "Ajustes de Windows"; nota: "Cada interruptor muestra cómo está tu PC ahora. Préndelo para aplicar el ajuste y apágalo para dejarlo como estaba."; }
+                HorizontalLayout { alignment: start; Boton { text: root.faltan == 0 ? "Los recomendados ya están puestos" : "Poner los recomendados"; fuerte: root.faltan != 0; enabled: root.libre && root.faltan != 0; clicked => { root.hacer("recomendados"); } } }
+                Ajustes { lista: root.ajustes; libre: root.libre; cambiar(id, si) => { root.ajustar(id, si); } }
+            }
+
+            if root.pagina == 5: Pagina {
+                Cabeza { text: "Quitar programas de Windows"; nota: "Apps que vienen de regalo. Vienen marcadas las que casi nadie usa. Si te arrepientes, la mayoría se reinstala gratis desde Microsoft Store."; }
+                if root.buscando-apps: Nota { text: "Buscando…"; }
+                if !root.buscando-apps && root.apps.length == 0: Nota { text: "No queda ninguna de la lista en tu PC."; }
+                for b[i] in root.apps: Casilla { text: b.nombre; nota: b.nota; checked: b.marcada; enabled: root.libre; cambiar(si) => { root.marcar("apps", i, si); } }
+                if root.apps.length > 0: HorizontalLayout { alignment: start; Boton { text: "Quitar las marcadas"; fuerte: true; enabled: root.libre; clicked => { root.hacer("quitar-apps"); } } }
+                Nota { text: "Las apps de Xbox no aparecen porque sin ellas fallan los juegos de Game Pass y de la tienda."; }
+                if root.hay-edge: Panel {
+                    Titulo { text: "Microsoft Edge"; }
+                    Nota { text: "Lo desinstala por completo. Necesitas tener otro navegador. Windows puede volver a instalarlo con una actualización grande."; }
+                    HorizontalLayout { alignment: start; Boton { text: "Quitar Edge"; peligro: true; enabled: root.libre; clicked => { root.hacer("edge"); } } }
+                }
+                if !root.hay-edge: Panel {
+                    Titulo { text: "Microsoft Edge"; }
+                    Nota { text: "No está instalado."; }
+                    HorizontalLayout { alignment: start; Boton { text: "Volver a instalarlo"; clicked => { root.hacer("edge-vuelve"); } } }
+                }
+                if root.hay-onedrive: Panel {
+                    Titulo { text: "OneDrive"; }
+                    Nota { text: "Quita el programa que sincroniza con la nube. Los archivos siguen en tu cuenta, pero los que solo estén en la nube ya no se verán en el PC."; }
+                    HorizontalLayout { alignment: start; Boton { text: "Quitar OneDrive"; peligro: true; enabled: root.libre; clicked => { root.hacer("onedrive"); } } }
+                }
+            }
+
+            if root.pagina == 6: Pagina {
+                Cabeza { text: "Al prender el PC"; nota: "Estos programas se abren solos con Windows. Apaga los que no necesites al tiro: el PC prende más rápido y queda más RAM libre. No se desinstala nada."; }
+                if root.arranque.length == 0: Nota { text: "Ningún programa se abre solo."; }
+                for b[i] in root.arranque: Rectangle {
+                    background: Tema.barra;
+                    border-radius: 10px;
+                    VerticalLayout { padding: 13px; padding-left: 16px; padding-right: 16px; Interruptor { text: b.nombre; nota: b.nota; checked: b.marcada; enabled: root.libre; cambiar(si) => { root.arrancar(i, si); } } }
+                }
+            }
+
+            if root.pagina == 7: Pagina {
+                Cabeza { text: "Deshacer"; nota: "Antes de cada ajuste se guarda cómo estaba tu PC. Aquí lo devuelves."; }
+                Panel {
+                    Titulo { text: root.mios.length == 0 ? "No hay ajustes que deshacer" : "Ajustes puestos por FPS Optimizer"; }
+                    for m in root.mios: Texto { text: m; }
+                    if root.mios.length > 0: HorizontalLayout { alignment: start; Boton { text: "Deshacer todos"; enabled: root.libre; clicked => { root.hacer("deshacer"); } } }
+                }
+                Panel {
+                    Titulo { text: "Punto de restauración de Windows"; }
+                    Nota { text: "Una copia de la configuración completa de Windows, por si algo sale mal. Se intenta crear uno cada vez que usas Optimizar mi PC."; }
+                    HorizontalLayout { spacing: 10px; alignment: start; Boton { text: "Crear uno ahora"; enabled: root.libre; clicked => { root.hacer("punto"); } } Boton { text: "Volver a uno anterior"; clicked => { root.hacer("restaurar"); } } }
+                }
+                Panel {
+                    Titulo { text: "Lo que no se deshace"; }
+                    Nota { text: "La basura borrada y las apps quitadas. Las apps se reinstalan desde Microsoft Store."; }
+                }
+                Panel {
+                    Titulo { text: "Créditos"; }
+                    Nota { text: "Los ajustes vienen de WinUtil (Chris Titus Tech) y Win11Debloat (Raphire), con licencia MIT. FPS Optimizer no está afiliado a NVIDIA ni a Microsoft."; }
+                }
+            }
+
+            if root.ocupado: Rectangle {
+                height: 62px;
+                background: Tema.pieza;
+                HorizontalLayout {
+                    padding-left: 24px;
+                    padding-right: 20px;
+                    spacing: 18px;
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 8px;
+                        horizontal-stretch: 1;
+                        Texto { text: root.haciendo; overflow: elide; }
+                        if root.parte >= 0: Medidor { nivel: min(root.parte, 0.96); }
+                    }
+                    if root.se-puede-parar: VerticalLayout { alignment: center; Boton { text: "Detener"; clicked => { root.parar(); } } }
+                }
+            }
+        }
+    }
+
+    if root.aviso: Rectangle {
+        background: #000000a8;
+        TouchArea { }
+        Rectangle {
+            width: 500px;
+            height: hoja.preferred-height;
+            background: Tema.pieza;
+            border-radius: 14px;
+            accessible-role: groupbox;
+            accessible-label: root.aviso-titulo;
+            hoja := VerticalLayout {
+                padding: 24px;
+                spacing: 14px;
+                Text { text: root.aviso-titulo; font-size: 19px; font-weight: 700; color: Tema.texto; wrap: word-wrap; }
+                Nota { text: root.aviso-texto; font-size: 14px; color: Tema.texto; }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 10px;
+                    if root.aviso-no != "": Boton { text: root.aviso-no; clicked => { root.contestar(false); } }
+                    Boton { text: root.aviso-si; fuerte: true; clicked => { root.contestar(true); } }
+                }
+            }
+        }
+    }
+}

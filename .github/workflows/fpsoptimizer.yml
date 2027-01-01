@@ -1,0 +1,109 @@
+name: FPS Optimizer (instalador de Windows)
+
+# Cada vez que cambia fpsoptimizer/: prueba poniendo y deshaciendo los ajustes de verdad en el runner,
+# arma el instalador y lo prueba. Solo desde main lo publica, en fpsoptimizer-v<VERSION> y fpsoptimizer-latest.
+on:
+  push:
+    branches: [main, fps-optimizer]
+    paths:
+      - 'fpsoptimizer/**'
+      - '.github/workflows/fpsoptimizer.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fpsoptimizer-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: fpsoptimizer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: fpsoptimizer
+      - name: Inno Setup
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+      - name: Version
+        id: v
+        run: |
+          $v = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          "version=$v" >> $env:GITHUB_OUTPUT
+      - name: Compilar
+        run: cargo build --release --locked
+      - name: Poner y deshacer los ajustes de verdad
+        env:
+          FPSOPT_REAL: '1'
+        run: cargo test --release --locked --lib --tests -- --nocapture --test-threads=1
+      - name: Preguntar el driver a NVIDIA
+        run: cargo test --release --locked --lib -- --ignored --nocapture
+      - name: Instalador
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=${{ steps.v.outputs.version }}" installer\fpsoptimizer.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Instalar, abrir, medir, capturar y desinstalar
+        run: |
+          Start-Process dist\FPSOptimizer-Setup-x86_64.exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
+          $exe = "$env:ProgramFiles\FPS Optimizer\fpsoptimizer.exe"
+          if (-not (Test-Path $exe)) { Write-Host 'no se instalo'; exit 1 }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          foreach ($n in 0..7) {
+            $p = Start-Process $exe -ArgumentList "--pagina=$n" -PassThru
+            Start-Sleep 12
+            $p.Refresh()
+            if ($p.HasExited) { Write-Host "se cerro con codigo $($p.ExitCode)"; exit 1 }
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("$PWD\dist\captura-$n.png")
+            if ($n -eq 0) {
+              $c = $p.TotalProcessorTime.TotalMilliseconds; Start-Sleep 10; $p.Refresh()
+              Write-Host ("RAM {0:N0} MB, CPU {1:N2} %" -f ($p.WorkingSet64 / 1MB), (($p.TotalProcessorTime.TotalMilliseconds - $c) / 10000 / [Environment]::ProcessorCount * 100))
+            }
+            Stop-Process -Id $p.Id -Force
+            Start-Sleep 1
+          }
+          Start-Process "$env:ProgramFiles\FPS Optimizer\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
+          Start-Sleep 3
+          if (Test-Path $exe) { Write-Host 'no se desinstalo'; exit 1 }
+      - name: Quitar Edge y una app de verdad
+        env:
+          FPSOPT_REAL: '1'
+        run: cargo test --release --locked --test ajustes -- --ignored --nocapture
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: FPSOptimizer-windows
+          path: fpsoptimizer/dist
+          retention-days: 14
+      - name: Publicar release
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${{ steps.v.outputs.version }}"
+          FILES="dist/FPSOptimizer-Setup-x86_64.exe"
+          NOTES="**FPSOptimizer-Setup-x86_64.exe**: instalador para Windows 10 y 11 (pide permiso de administrador).
+          Windows puede avisar porque no está firmado: Más información → Ejecutar de todas formas."
+          for TAG in "fpsoptimizer-v$V" fpsoptimizer-latest; do
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              gh release edit "$TAG" --title "FPS Optimizer $V" --notes "$NOTES"
+              gh release upload "$TAG" $FILES --clobber
+            else
+              gh release create "$TAG" $FILES --target "$GITHUB_SHA" --title "FPS Optimizer $V" --notes "$NOTES"
+            fi
+          done
