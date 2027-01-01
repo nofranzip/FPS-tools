@@ -20,7 +20,8 @@ pub fn correr(exe: &str, args: &[&str]) -> Result<String, String> {
     if cfg!(not(windows)) {
         return Ok(String::new());
     }
-    let s = herramienta(exe).args(args).output().map_err(|e| format!("No se pudo abrir {exe}: {e}"))?;
+    // abierto desde PowerShell 7, heredar sus módulos deja a Windows PowerShell sin los suyos
+    let s = herramienta(exe).args(args).env_remove("PSModulePath").output().map_err(|e| format!("No se pudo abrir {exe}: {e}"))?;
     let texto = String::from_utf8_lossy(&s.stdout).trim().to_string();
     if s.status.success() {
         return Ok(texto);

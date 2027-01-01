@@ -144,7 +144,7 @@ fn oficial(u: &str) -> bool {
 /// "912.34 MB" en bytes.
 fn peso(t: &str) -> u64 {
     let (n, u) = t.trim().split_once(' ').unwrap_or((t, ""));
-    let por = if u.eq_ignore_ascii_case("GB") { 1u64 << 30 } else { 1 << 20 };
+    let por = if u.eq_ignore_ascii_case("GB") { 1_000_000_000u64 } else { 1_000_000 };
     (n.replace(',', "").parse::<f64>().unwrap_or(0.0) * por as f64) as u64
 }
 
@@ -166,10 +166,13 @@ pub fn firmado(p: &std::path::Path) -> Result<(), String> {
     let p = p.to_string_lossy().replace('\'', "''");
     crate::proceso::powershell(&format!(
         "$f=Get-AuthenticodeSignature -LiteralPath '{p}'
-if ($f.Status -ne 'Valid' -or $f.SignerCertificate.Subject -notmatch '(^|, )O=\"?NVIDIA Corporation') {{ throw 'sin firma' }}"
+if ($f.Status -ne 'Valid' -or $f.SignerCertificate.Subject -notmatch '(^|, )O=\"?NVIDIA Corporation') {{ throw \"sin firma: $($f.Status) $($f.SignerCertificate.Subject)\" }}"
     ))
     .map(drop)
-    .map_err(|_| "El archivo que llegó no está firmado por NVIDIA, así que no se instaló.".into())
+    .map_err(|e| match e.starts_with("sin firma") {
+        true => format!("El archivo que llegó no está firmado por NVIDIA, así que no se instaló ({e})."),
+        false => format!("Windows no pudo comprobar la firma del archivo, así que no se instaló. {e}"),
+    })
 }
 
 /// Baja el instalador oficial. None si se detuvo.
@@ -547,7 +550,7 @@ fn versiones_y_topes() {
     for u in ["http://us.download.nvidia.com/a", "https://download.nvidia.com.malo.com/a", "https://x@malo.com/.download.nvidia.com/a", "https://malo.com#.download.nvidia.com/a", ""] {
         assert!(!oficial(u), "{u}");
     }
-    assert_eq!(peso("912.50 MB"), 956_825_600);
+    assert_eq!(peso("912.50 MB"), 912_500_000);
     let p = Permite { energia: Some((50, 75, 80)), nucleo: Some((-200, 1000)), memoria: None, ventilador: true };
     let m = Mando { energia: 999, nucleo: 900, memoria: 900, ventilador: 10 }.seguro(&p);
     assert_eq!(m, Mando { energia: 80, nucleo: 150, memoria: 0, ventilador: 50 });
@@ -584,8 +587,8 @@ fn baja_y_abre_el_instalador() {
     firmado(&exe).unwrap();
     let falso = exe.with_file_name("falso.exe");
     std::fs::write(&falso, b"MZ").unwrap();
-    assert!(firmado(&falso).is_err());
-    assert!(firmado(&crate::proceso::windows().join(r"System32\curl.exe")).is_err()); // firmado, pero no por NVIDIA
+    assert!(firmado(&falso).unwrap_err().contains("sin firma"));
+    assert!(firmado(&crate::proceso::windows().join(r"System32\curl.exe")).unwrap_err().contains("sin firma: Valid")); // de Microsoft
     let t = std::time::Instant::now();
     println!("instalador: codigo {:?} en {} s", instalar(&exe), t.elapsed().as_secs());
 }
