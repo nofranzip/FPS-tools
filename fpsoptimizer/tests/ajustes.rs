@@ -43,7 +43,7 @@ fn ida_y_vuelta() {
 #[test]
 fn limpia_sin_seguir_enlaces() {
     let d = std::env::temp_dir().join(format!("fpsopt-limpia-{}", std::process::id()));
-    let (basura, fuera) = (d.join("a/b/basura"), d.join("fuera"));
+    let (basura, fuera) = (d.join("a").join("b").join("basura"), d.join("fuera"));
     std::fs::create_dir_all(basura.join("x/y")).unwrap();
     std::fs::create_dir_all(&fuera).unwrap();
     std::fs::write(basura.join("x/y/1.tmp"), [0; 1000]).unwrap();
